@@ -32,9 +32,9 @@ export default function AboutPage() {
   return (
     <main className="min-h-screen bg-background">
       <Navbar />
-      <div className="pt-20">
+      <div>
         {/* Hero */}
-        <section className="gradient-hero py-20">
+        <section className="gradient-hero pt-40 pb-20">
           <div className="container-custom">
             <div className="max-w-2xl">
               <Badge className="bg-orange-500/20 text-orange-400 border-orange-500/30 mb-4">

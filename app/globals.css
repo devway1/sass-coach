@@ -136,7 +136,9 @@
 
 @layer utilities {
   .glass {
-    @apply backdrop-blur-md bg-white/80 dark:bg-black/40 border border-white/20 dark:border-white/10;
+    /* Used only on the always-dark hero: dark glass in BOTH themes, otherwise
+       white glass + white card text becomes invisible in light mode. */
+    @apply backdrop-blur-md bg-black/40 border border-white/10;
   }
 
   .gradient-text {

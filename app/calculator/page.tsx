@@ -148,9 +148,9 @@ export default function CalculatorPage() {
   return (
     <main className="min-h-screen bg-background">
       <Navbar />
-      <div className="pt-20">
+      <div>
         {/* Header */}
-        <section className="gradient-hero py-16">
+        <section className="gradient-hero pt-36 pb-16">
           <div className="container-custom text-center">
             <div className="inline-flex items-center justify-center w-14 h-14 bg-orange-500/20 border border-orange-500/30 rounded-2xl mb-4">
               <Calculator className="w-7 h-7 text-orange-400" />

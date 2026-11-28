@@ -36,7 +36,7 @@ const navLinks = [
   { href: '/contact', label: 'تواصل معنا' },
 ];
 
-export function Navbar() {
+export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
@@ -47,11 +47,19 @@ export function Navbar() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // 'hero' pages open with an always-dark band: while the header is
+  // transparent (not scrolled) its content sits on that dark band in BOTH
+  // themes, so it must use light colors — themed foreground is near-black in
+  // light mode and disappears on the navy gradient. 'plain' pages start with
+  // themed (light) content, so the header uses its solid style from the top.
+  const overHero = variant === 'hero' && !isScrolled;
+  const solid = !overHero;
+
   return (
     <header
       className={cn(
         'fixed top-0 right-0 left-0 z-50 transition-all duration-300',
-        isScrolled
+        solid
           ? 'bg-background/95 backdrop-blur-md shadow-sm border-b border-border'
           : 'bg-transparent'
       )}
@@ -64,7 +72,7 @@ export function Navbar() {
               <Flame className="w-5 h-5 text-white" />
             </div>
             <div className="flex flex-col leading-none">
-              <span className="font-bold text-lg text-foreground">SASS-Coach</span>
+              <span className={cn('font-bold text-lg', overHero ? 'text-white' : 'text-foreground')}>SASS-Coach</span>
               <span className="text-xs text-orange-500 font-semibold tracking-wider">PRO</span>
             </div>
           </Link>
@@ -75,7 +83,7 @@ export function Navbar() {
               link.children ? (
                 <DropdownMenu key={index}>
                   <DropdownMenuTrigger asChild>
-                    <button className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium text-foreground/70 hover:text-foreground hover:bg-accent transition-all duration-200">
+                    <button className={cn('flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200', overHero ? 'text-white/75 hover:text-white hover:bg-white/10' : 'text-foreground/70 hover:text-foreground hover:bg-accent')}>
                       {link.label}
                       <ChevronDown className="w-4 h-4" />
                     </button>
@@ -97,8 +105,12 @@ export function Navbar() {
                   className={cn(
                     'px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200',
                     pathname === link.href
-                      ? 'text-primary bg-accent'
-                      : 'text-foreground/70 hover:text-foreground hover:bg-accent'
+                      ? overHero
+                        ? 'text-white bg-white/15'
+                        : 'text-primary bg-accent'
+                      : overHero
+                        ? 'text-white/75 hover:text-white hover:bg-white/10'
+                        : 'text-foreground/70 hover:text-foreground hover:bg-accent'
                   )}
                 >
                   {link.label}
@@ -109,9 +121,11 @@ export function Navbar() {
 
           {/* CTA Buttons */}
           <div className="hidden lg:flex items-center gap-3">
-            <ThemeToggle />
+            <span className={cn(overHero && '[&_button]:text-white [&_button:hover]:bg-white/10')}>
+              <ThemeToggle />
+            </span>
             <Link href="/auth/login">
-              <Button variant="ghost" size="sm" className="font-semibold">
+              <Button variant="ghost" size="sm" className={cn('font-semibold', overHero && 'text-white hover:bg-white/10 hover:text-white')}>
                 تسجيل الدخول
               </Button>
             </Link>
@@ -124,10 +138,12 @@ export function Navbar() {
 
           {/* Mobile Menu */}
           <div className="flex items-center gap-2 lg:hidden">
-            <ThemeToggle />
+            <span className={cn(overHero && '[&_button]:text-white [&_button:hover]:bg-white/10')}>
+              <ThemeToggle />
+            </span>
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="rounded-xl">
+                <Button variant="ghost" size="icon" className={cn('rounded-xl', overHero && 'text-white hover:bg-white/10 hover:text-white')}>
                   <Menu className="w-5 h-5" />
                 </Button>
               </SheetTrigger>

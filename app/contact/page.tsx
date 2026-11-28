@@ -50,9 +50,9 @@ export default function ContactPage() {
   return (
     <main className="min-h-screen bg-background">
       <Navbar />
-      <div className="pt-20">
+      <div>
         {/* Header */}
-        <section className="gradient-hero py-16">
+        <section className="gradient-hero pt-36 pb-16">
           <div className="container-custom text-center">
             <Badge className="bg-orange-500/20 text-orange-400 border-orange-500/30 mb-4">تواصل معنا</Badge>
             <h1 className="text-3xl md:text-4xl font-black text-white mb-3">كيف يمكننا مساعدتك؟</h1>

@@ -105,7 +105,7 @@ export function HeroSection() {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="border-white/20 text-white hover:bg-white/10 hover:border-white/40 font-semibold px-8 py-6 text-base rounded-2xl backdrop-blur-sm transition-all duration-300 w-full sm:w-auto"
+                  className="bg-transparent border-white/20 text-white hover:bg-white/10 hover:border-white/40 font-semibold px-8 py-6 text-base rounded-2xl backdrop-blur-sm transition-all duration-300 w-full sm:w-auto"
                 >
                   <Play className="w-4 h-4 ml-2" />
                   شاهد نتائج العملاء

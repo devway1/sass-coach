@@ -4,7 +4,7 @@ import { Footer } from '@/components/shared/footer';
 export default function PrivacyPage() {
   return (
     <main className="min-h-screen bg-background">
-      <Navbar />
+      <Navbar variant="plain" />
       <div className="pt-24 pb-16">
         <div className="container-custom max-w-3xl">
           <h1 className="text-3xl font-black text-foreground mb-2">سياسة الخصوصية</h1>

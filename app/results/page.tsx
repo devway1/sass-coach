@@ -117,9 +117,9 @@ export default function ResultsPage() {
   return (
     <main className="min-h-screen bg-background">
       <Navbar />
-      <div className="pt-20">
+      <div>
         {/* Hero */}
-        <section className="gradient-hero py-16">
+        <section className="gradient-hero pt-36 pb-16">
           <div className="container-custom text-center">
             <p className="text-orange-400 font-semibold text-sm uppercase tracking-widest mb-3">نتائج حقيقية</p>
             <h1 className="text-3xl md:text-4xl font-black text-white mb-3">

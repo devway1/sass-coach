@@ -71,7 +71,7 @@ export default function BlogPostPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      <Navbar />
+      <Navbar variant="plain" />
       <div className="pt-20">
         <div className="container-custom py-12 max-w-4xl">
           <Link
