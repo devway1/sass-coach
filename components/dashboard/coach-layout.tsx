@@ -19,6 +19,7 @@ import {
   Flame,
   ChevronLeft,
   DollarSign,
+  ClipboardCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -33,6 +34,7 @@ import {
 
 const navItems = [
   { href: '/coach/dashboard', label: 'الرئيسية', icon: LayoutDashboard },
+  { href: '/coach/dashboard/check-ins', label: 'مراجعة المتدربين', icon: ClipboardCheck },
   { href: '/coach/dashboard/nutrition-plans', label: 'الأنظمة الغذائية', icon: Utensils },
   { href: '/coach/dashboard/training-programs', label: 'البرامج التدريبية', icon: Dumbbell },
   { href: '/coach/dashboard/messages', label: 'الرسائل', icon: MessageCircle, badge: 12 },

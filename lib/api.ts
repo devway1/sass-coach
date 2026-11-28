@@ -192,6 +192,57 @@ export async function uploadImage(file: File): Promise<{ url: string }> {
   return apiUpload<{ url: string }>('/uploads/image', fd);
 }
 
+/** A trainee as returned by GET /coaches/me/trainees (public user + profile). */
+export interface CoachTrainee {
+  id: string;
+  email: string;
+  fullName: string;
+  phone?: string | null;
+  avatarUrl?: string | null;
+  role: string;
+  traineeProfile?: Record<string, any> | null;
+}
+
+/** A weekly check-in as returned by GET /check-ins (photos included by the API). */
+export interface CheckIn {
+  id: string;
+  traineeId: string;
+  coachId?: string | null;
+  weekNumber: number;
+  weight: number;
+  bodyFat?: number | null;
+  measurements?: {
+    chest?: number;
+    waist?: number;
+    hips?: number;
+    arm?: number;
+    thigh?: number;
+  } | null;
+  notes?: string | null;
+  coachFeedback?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  photos: ProgressPhoto[];
+}
+
+/** Trainees assigned to the currently logged-in coach. */
+export async function getMyTrainees(): Promise<CoachTrainee[]> {
+  return apiRequest<CoachTrainee[]>('/coaches/me/trainees');
+}
+
+/** Check-ins of one trainee (coach/admin pass traineeId; the API enforces access). */
+export async function getTraineeCheckIns(traineeId: string): Promise<CheckIn[]> {
+  return apiRequest<CheckIn[]>(`/check-ins?traineeId=${encodeURIComponent(traineeId)}`);
+}
+
+/** Send/replace the coach feedback on a check-in. Resolves with the updated check-in. */
+export async function sendCheckInFeedback(checkInId: string, coachFeedback: string): Promise<CheckIn> {
+  return apiRequest<CheckIn>(`/check-ins/${checkInId}/feedback`, {
+    method: 'POST',
+    body: { coachFeedback },
+  });
+}
+
 export const api = {
   get: <T = any>(path: string, options?: RequestOptions) => apiRequest<T>(path, { ...options, method: 'GET' }),
   post: <T = any>(path: string, body?: unknown, options?: RequestOptions) => apiRequest<T>(path, { ...options, method: 'POST', body }),

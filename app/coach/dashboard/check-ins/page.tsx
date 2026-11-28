@@ -1,0 +1,354 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ApiError,
+  CheckIn,
+  CoachTrainee,
+  PHOTO_TYPE_LABELS,
+  ProgressPhotoType,
+  getMyTrainees,
+  getTraineeCheckIns,
+  sendCheckInFeedback,
+  tokenStore,
+} from '@/lib/api';
+import { toast } from 'sonner';
+import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { CoachLayout } from '@/components/dashboard/coach-layout';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Camera,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  Clock,
+  Ruler,
+  Scale,
+  Send,
+  Users,
+} from 'lucide-react';
+
+type ReviewCheckIn = CheckIn & { traineeName: string; traineeAvatar?: string | null };
+
+/** Angle slots in display order (legacy SIDE kept for photos uploaded before the left/right split). */
+const PHOTO_SLOTS: ProgressPhotoType[] = ['FRONT', 'SIDE_LEFT', 'SIDE_RIGHT', 'SIDE', 'BACK'];
+
+const MEASUREMENT_LABELS: Record<string, string> = {
+  chest: 'الصدر',
+  waist: 'الخصر',
+  hips: 'الأرداف',
+  arm: 'الذراع',
+  thigh: 'الفخذ',
+};
+
+/** Only real URLs may render as images — bare filenames/demo placeholders are skipped. */
+function isRealUrl(url?: string | null): url is string {
+  return !!url && /^(https?:\/\/|data:image\/)/i.test(url);
+}
+
+function formatDate(iso: string) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+export default function CoachCheckInsPage() {
+  const [trainees, setTrainees] = useState<CoachTrainee[]>([]);
+  const [checkIns, setCheckIns] = useState<ReviewCheckIn[]>([]);
+  const [fromApi, setFromApi] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('all');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [sendingId, setSendingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!tokenStore.access) { setLoading(false); return; }
+      try {
+        const mine = await getMyTrainees();
+        if (cancelled) return;
+        setTrainees(Array.isArray(mine) ? mine : []);
+        // Check-ins are per-trainee on the API (GET /check-ins?traineeId=), so
+        // fetch each trainee's list and merge them newest-first.
+        const lists = await Promise.all(
+          (Array.isArray(mine) ? mine : []).map(async (t) => {
+            try {
+              const rows = await getTraineeCheckIns(t.id);
+              return (Array.isArray(rows) ? rows : []).map((c) => ({
+                ...c,
+                photos: Array.isArray(c.photos) ? c.photos : [],
+                traineeName: t.fullName,
+                traineeAvatar: t.avatarUrl,
+              }));
+            } catch { return [] as ReviewCheckIn[]; }
+          })
+        );
+        if (cancelled) return;
+        const merged = lists.flat().sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+        setCheckIns(merged);
+        setExpanded(Object.fromEntries(merged.map((c) => [c.id, !c.coachFeedback])));
+        setDrafts(Object.fromEntries(merged.map((c) => [c.id, c.coachFeedback || ''])));
+        setFromApi(true);
+      } catch { /* API unreachable / not a coach — honest empty state below */ } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const visible = useMemo(
+    () => (filter === 'all' ? checkIns : checkIns.filter((c) => c.traineeId === filter)),
+    [checkIns, filter]
+  );
+  const pendingCount = checkIns.filter((c) => !c.coachFeedback).length;
+
+  const handleSendFeedback = async (checkIn: ReviewCheckIn) => {
+    const text = (drafts[checkIn.id] || '').trim();
+    if (!text) { toast.error('اكتب ردك أولاً قبل الإرسال'); return; }
+    setSendingId(checkIn.id);
+    try {
+      const updated = await sendCheckInFeedback(checkIn.id, text);
+      setCheckIns((prev) =>
+        prev.map((c) => (c.id === checkIn.id ? { ...c, coachFeedback: updated?.coachFeedback ?? text } : c))
+      );
+      toast.success('تم إرسال ردك إلى المتدرب بنجاح');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إرسال الرد، حاول مرة أخرى');
+    } finally {
+      setSendingId(null);
+    }
+  };
+
+  return (
+    <CoachLayout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div>
+          <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+            <ClipboardCheck className="w-6 h-6 text-orange-500" />
+            مراجعة المتدربين
+          </h1>
+          <p className="text-muted-foreground text-sm mt-0.5">
+            راجع المتابعات الأسبوعية وصور التقدم لمتدربيك ورد عليهم من مكان واحد
+          </p>
+          <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center">
+              <Users className="w-5 h-5 text-orange-500" />
+            </div>
+            <div>
+              <div className="text-xl font-black text-foreground">{fromApi ? trainees.length : '—'}</div>
+              <div className="text-xs text-muted-foreground">متدرب مرتبط بك</div>
+            </div>
+          </div>
+          <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
+              <ClipboardCheck className="w-5 h-5 text-blue-500" />
+            </div>
+            <div>
+              <div className="text-xl font-black text-foreground">{fromApi ? checkIns.length : '—'}</div>
+              <div className="text-xs text-muted-foreground">إجمالي المتابعات</div>
+            </div>
+          </div>
+          <div className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center">
+              <Clock className="w-5 h-5 text-amber-500" />
+            </div>
+            <div>
+              <div className="text-xl font-black text-foreground">{fromApi ? pendingCount : '—'}</div>
+              <div className="text-xs text-muted-foreground">بانتظار المراجعة</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Trainee filter */}
+        {fromApi && trainees.length > 0 && (
+          <div className="flex items-center gap-3">
+            <label htmlFor="trainee-filter" className="text-sm font-semibold text-foreground">تصفية حسب المتدرب:</label>
+            <select
+              id="trainee-filter"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground"
+            >
+              <option value="all">كل المتدربين</option>
+              {trainees.map((t) => (
+                <option key={t.id} value={t.id}>{t.fullName}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* Honest empty states */}
+        {fromApi && trainees.length === 0 && (
+          <div className="bg-card border border-border rounded-2xl p-8 text-center">
+            <Users className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+            <p className="font-bold text-foreground">لا يوجد متدربون مرتبطون بك بعد</p>
+            <p className="text-sm text-muted-foreground mt-1">عند إسناد متدربين إليك ستظهر متابعاتهم الأسبوعية هنا.</p>
+          </div>
+        )}
+        {fromApi && trainees.length > 0 && visible.length === 0 && (
+          <div className="bg-card border border-border rounded-2xl p-8 text-center">
+            <ClipboardCheck className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+            <p className="font-bold text-foreground">لا توجد متابعات بعد</p>
+            <p className="text-sm text-muted-foreground mt-1">لم يرسل المتدربون المحددون أي متابعة أسبوعية حتى الآن.</p>
+          </div>
+        )}
+        {!fromApi && !loading && (
+          <div className="bg-card border border-border rounded-2xl p-8 text-center">
+            <ClipboardCheck className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+            <p className="font-bold text-foreground">سجّل الدخول كمدرب لعرض متابعات متدربيك</p>
+            <p className="text-sm text-muted-foreground mt-1">لا تُعرض أي بيانات تجريبية هنا — المتابعات والصور الحقيقية تظهر بعد الاتصال بالخادم.</p>
+          </div>
+        )}
+
+        {/* Check-in cards */}
+        <div className="space-y-4">
+          {visible.map((checkIn) => {
+            const reviewed = !!checkIn.coachFeedback;
+            const isOpen = !!expanded[checkIn.id];
+            const measurements = checkIn.measurements
+              ? Object.entries(checkIn.measurements).filter(([, v]) => typeof v === 'number')
+              : [];
+            return (
+              <div key={checkIn.id} className="bg-card border border-border rounded-2xl p-5">
+                {/* Card header */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <Avatar className="h-11 w-11">
+                    {isRealUrl(checkIn.traineeAvatar) && <AvatarImage src={checkIn.traineeAvatar} alt={checkIn.traineeName} />}
+                    <AvatarFallback>{(checkIn.traineeName || 'م').slice(0, 2)}</AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-[140px]">
+                    <p className="font-bold text-foreground">{checkIn.traineeName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      الأسبوع {checkIn.weekNumber} · {formatDate(checkIn.createdAt)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4 text-sm">
+                    <span className="flex items-center gap-1.5 font-bold text-foreground">
+                      <Scale className="w-4 h-4 text-orange-500" />
+                      {checkIn.weight} كجم
+                    </span>
+                    {typeof checkIn.bodyFat === 'number' && (
+                      <span className="text-muted-foreground">الدهون: <b className="text-foreground">{checkIn.bodyFat}%</b></span>
+                    )}
+                  </div>
+                  {reviewed ? (
+                    <Badge className="bg-green-500/15 text-green-600 dark:text-green-400 border border-green-500/30 font-semibold">
+                      <CheckCircle2 className="w-3.5 h-3.5 ml-1" /> تمت المراجعة
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="border-amber-400 text-amber-600 dark:text-amber-400 font-semibold">
+                      <Clock className="w-3.5 h-3.5 ml-1" /> بانتظار المراجعة
+                    </Badge>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="rounded-lg"
+                    onClick={() => setExpanded((prev) => ({ ...prev, [checkIn.id]: !prev[checkIn.id] }))}
+                  >
+                    {isOpen ? (<>إخفاء التفاصيل <ChevronUp className="w-4 h-4 mr-1" /></>) : (<>عرض التفاصيل <ChevronDown className="w-4 h-4 mr-1" /></>)}
+                  </Button>
+                </div>
+
+                {isOpen && (
+                  <div className="mt-5 space-y-4">
+                    {/* Measurements */}
+                    {measurements.length > 0 && (
+                      <div className="p-4 bg-secondary/20 rounded-xl">
+                        <p className="text-xs font-bold text-muted-foreground mb-3 flex items-center gap-1.5">
+                          <Ruler className="w-4 h-4" /> القياسات (سم)
+                        </p>
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                          {measurements.map(([key, value]) => (
+                            <div key={key} className="bg-card border border-border rounded-lg p-2.5 text-center">
+                              <div className="text-xs text-muted-foreground mb-0.5">{MEASUREMENT_LABELS[key] || key}</div>
+                              <div className="font-bold text-foreground">{value}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Photos grouped by angle */}
+                    <div className="p-4 bg-secondary/20 rounded-xl">
+                      <p className="text-xs font-bold text-muted-foreground mb-3">📸 صور التقدم</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        {PHOTO_SLOTS.map((type) => {
+                          const photos = (checkIn.photos || []).filter((p) => p.type === type && isRealUrl(p.url));
+                          // The legacy SIDE slot only appears when such a photo actually exists.
+                          if (type === 'SIDE' && photos.length === 0) return null;
+                          return (
+                            <div key={type}>
+                              <div className="aspect-square bg-secondary rounded-lg overflow-hidden flex items-center justify-center border-2 border-dashed border-border">
+                                {photos.length > 0 ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={photos[0].url} alt={PHOTO_TYPE_LABELS[type]} className="w-full h-full object-cover" />
+                                ) : (
+                                  <Camera className="w-5 h-5 text-muted-foreground" />
+                                )}
+                              </div>
+                              <p className="text-xs text-muted-foreground text-center mt-1.5 font-medium">
+                                {PHOTO_TYPE_LABELS[type]}{photos.length > 1 ? ` (${photos.length})` : ''}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {(checkIn.photos || []).some((p) => isRealUrl(p.url)) && (
+                        <p className="text-[11px] text-muted-foreground mt-2">
+                          تُعرض أول صورة لكل زاوية؛ الصور الإضافية من نفس الزاوية مذكورة بعددها.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Trainee notes */}
+                    {checkIn.notes && (
+                      <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 rounded-xl p-4">
+                        <p className="text-xs font-bold text-blue-700 dark:text-blue-400 mb-2">📝 ملاحظات المتدرب</p>
+                        <p className="text-sm text-blue-600 dark:text-blue-300">{checkIn.notes}</p>
+                      </div>
+                    )}
+
+                    {/* Feedback box */}
+                    <div className="bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/20 rounded-xl p-4">
+                      <p className="text-xs font-bold text-green-700 dark:text-green-400 mb-2">💭 ردك على المتدرب</p>
+                      {reviewed && (
+                        <p className="text-sm text-green-600 dark:text-green-300 mb-3 whitespace-pre-wrap">{checkIn.coachFeedback}</p>
+                      )}
+                      <Textarea
+                        value={drafts[checkIn.id] || ''}
+                        onChange={(e) => setDrafts((prev) => ({ ...prev, [checkIn.id]: e.target.value }))}
+                        placeholder="اكتب ملاحظاتك وتوجيهاتك للمتدرب حول متابعة هذا الأسبوع..."
+                        rows={3}
+                        className="bg-card mb-3"
+                      />
+                      <Button
+                        onClick={() => handleSendFeedback(checkIn)}
+                        disabled={sendingId === checkIn.id}
+                        className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                      >
+                        <Send className="w-4 h-4 ml-2" />
+                        {sendingId === checkIn.id ? 'جاري الإرسال...' : reviewed ? 'تحديث الرد' : 'إرسال الرد'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </CoachLayout>
+  );
+}
