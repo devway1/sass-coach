@@ -94,26 +94,26 @@ export default function CoachRevenuePage() {
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-6">
             <p className="text-muted-foreground text-xs mb-2">إجمالي الإيرادات</p>
-            <p className="text-3xl font-black text-green-600">{totalRevenue.toLocaleString('ar-EG')} ر.س</p>
-            <p className="text-xs text-green-600 mt-2">{fromApi ? 'مدفوعات مؤكدة فقط' : 'منذ البداية'}</p>
+            <p className="text-3xl font-black text-green-600 dark:text-green-400">{totalRevenue.toLocaleString('ar-EG')} ر.س</p>
+            <p className="text-xs text-green-600 dark:text-green-400 mt-2">{fromApi ? 'مدفوعات مؤكدة فقط' : 'منذ البداية'}</p>
           </div>
 
           <div className="bg-card border border-border rounded-2xl p-6">
             <p className="text-muted-foreground text-xs mb-2">{fromApi ? 'مدفوعات مؤكدة' : 'الإيرادات الشهرية'}</p>
-            <p className="text-3xl font-black text-orange-600">{fromApi ? confirmedPayments : monthlyRevenue.toLocaleString('ar-EG')}{fromApi ? '' : ' ر.س'}</p>
-            <p className="text-xs text-orange-600 mt-2">{fromApi ? 'عملية دفع مؤكدة' : 'يونيو 2026'}</p>
+            <p className="text-3xl font-black text-orange-600 dark:text-orange-400">{fromApi ? confirmedPayments : monthlyRevenue.toLocaleString('ar-EG')}{fromApi ? '' : ' ر.س'}</p>
+            <p className="text-xs text-orange-600 dark:text-orange-400 mt-2">{fromApi ? 'عملية دفع مؤكدة' : 'يونيو 2026'}</p>
           </div>
 
           <div className="bg-card border border-border rounded-2xl p-6">
             <p className="text-muted-foreground text-xs mb-2">إجمالي المدفوعات</p>
-            <p className="text-3xl font-black text-blue-600">{totalEarnings.toLocaleString('ar-EG')} ر.س</p>
-            <p className="text-xs text-blue-600 mt-2">تم استلامها</p>
+            <p className="text-3xl font-black text-blue-600 dark:text-blue-400">{totalEarnings.toLocaleString('ar-EG')} ر.س</p>
+            <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">تم استلامها</p>
           </div>
 
           <div className="bg-card border border-border rounded-2xl p-6">
             <p className="text-muted-foreground text-xs mb-2">في انتظار التحويل</p>
-            <p className="text-3xl font-black text-orange-600">{pendingAmount.toLocaleString('ar-EG')} ر.س</p>
-            <p className="text-xs text-orange-600 mt-2">الدفعة القادمة</p>
+            <p className="text-3xl font-black text-orange-600 dark:text-orange-400">{pendingAmount.toLocaleString('ar-EG')} ر.س</p>
+            <p className="text-xs text-orange-600 dark:text-orange-400 mt-2">الدفعة القادمة</p>
           </div>
         </div>
 
@@ -125,10 +125,10 @@ export default function CoachRevenuePage() {
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={revenueData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
-                <XAxis dataKey="month" />
-                <YAxis />
-                <Tooltip contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px', color: '#fff' }} />
-                <Legend />
+                <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={{ stroke: 'hsl(var(--border))' }} tickLine={false} />
+                <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '12px', color: 'hsl(var(--card-foreground))' }} />
+                <Legend wrapperStyle={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }} />
                 <Line type="monotone" dataKey="revenue" stroke="#f97316" name="الإيرادات (ر.س)" strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>
@@ -140,10 +140,10 @@ export default function CoachRevenuePage() {
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={revenueData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
-                <XAxis dataKey="month" />
-                <YAxis />
-                <Tooltip contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px', color: '#fff' }} />
-                <Legend />
+                <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={{ stroke: 'hsl(var(--border))' }} tickLine={false} />
+                <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '12px', color: 'hsl(var(--card-foreground))' }} />
+                <Legend wrapperStyle={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }} />
                 <Bar dataKey="clients" fill="#3b82f6" name="عدد العملاء" />
                 <Bar dataKey="revenue" fill="#22c55e" name="الإيرادات (ر.س)" />
               </BarChart>
@@ -176,7 +176,7 @@ export default function CoachRevenuePage() {
                   <tr key={payout.id} className="hover:bg-secondary/20 transition-colors">
                     <td className="px-6 py-4 font-medium text-foreground">{payout.date}</td>
                     <td className="px-6 py-4 text-muted-foreground">{payout.packageName}</td>
-                    <td className="px-6 py-4 font-bold text-green-600">{payout.amount.toLocaleString('ar-EG')} ر.س</td>
+                    <td className="px-6 py-4 font-bold text-green-600 dark:text-green-400">{payout.amount.toLocaleString('ar-EG')} ر.س</td>
                     <td className="px-6 py-4 text-muted-foreground">{payout.method}</td>
                     <td className="px-6 py-4">
                       <Badge

@@ -141,7 +141,7 @@ function ResetPasswordForm() {
 
       <p className="text-sm text-muted-foreground mt-8 text-center">
         انتهت صلاحية الرابط؟{' '}
-        <Link href="/auth/forgot-password" className="text-orange-500 hover:text-orange-600 font-semibold">
+        <Link href="/auth/forgot-password" className="text-orange-500 hover:text-orange-600 dark:text-orange-400 font-semibold">
           اطلب رابطاً جديداً
         </Link>
       </p>

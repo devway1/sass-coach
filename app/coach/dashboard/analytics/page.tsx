@@ -94,7 +94,7 @@ export default function CoachAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-muted-foreground text-xs mb-1">الخطط التدريبية</p>
-                <p className="text-2xl font-black text-green-600">{stats.workoutPlans}</p>
+                <p className="text-2xl font-black text-green-600 dark:text-green-400">{stats.workoutPlans}</p>
               </div>
               <div className="w-12 h-12 rounded-lg bg-green-500/10 flex items-center justify-center">
                 <Dumbbell className="w-6 h-6 text-green-500" />
@@ -106,7 +106,7 @@ export default function CoachAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-muted-foreground text-xs mb-1">الخطط الغذائية</p>
-                <p className="text-2xl font-black text-orange-600">{stats.nutritionPlans}</p>
+                <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{stats.nutritionPlans}</p>
               </div>
               <div className="w-12 h-12 rounded-lg bg-orange-500/10 flex items-center justify-center">
                 <Utensils className="w-6 h-6 text-orange-500" />
@@ -118,7 +118,7 @@ export default function CoachAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-muted-foreground text-xs mb-1">المتابعات المسجلة</p>
-                <p className="text-2xl font-black text-orange-600">{stats.checkInsCount}</p>
+                <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{stats.checkInsCount}</p>
               </div>
               <div className="w-12 h-12 rounded-lg bg-orange-500/10 flex items-center justify-center">
                 <CheckCircle className="w-6 h-6 text-orange-500" />
@@ -135,10 +135,10 @@ export default function CoachAnalyticsPage() {
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={chartClients}>
                 <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
-                <XAxis dataKey="month" />
-                <YAxis />
-                <Tooltip contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px', color: '#fff' }} />
-                <Legend />
+                <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={{ stroke: 'hsl(var(--border))' }} tickLine={false} />
+                <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '12px', color: 'hsl(var(--card-foreground))' }} />
+                <Legend wrapperStyle={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }} />
                 <Bar dataKey="clients" fill="#f97316" name="العملاء" />
                 <Bar dataKey="revenue" fill="#3b82f6" name="الإيرادات" />
               </BarChart>
@@ -151,10 +151,10 @@ export default function CoachAnalyticsPage() {
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={completionData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
-                <XAxis dataKey="week" />
-                <YAxis />
-                <Tooltip contentStyle={{ backgroundColor: '#1f2937', border: 'none', borderRadius: '8px', color: '#fff' }} />
-                <Legend />
+                <XAxis dataKey="week" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={{ stroke: 'hsl(var(--border))' }} tickLine={false} />
+                <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '12px', color: 'hsl(var(--card-foreground))' }} />
+                <Legend wrapperStyle={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }} />
                 <Line type="monotone" dataKey="completion" stroke="#22c55e" name="نسبة الإنجاز %" strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>
@@ -179,7 +179,7 @@ export default function CoachAnalyticsPage() {
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '12px', color: 'hsl(var(--card-foreground))' }} />
               </PieChart>
             </ResponsiveContainer>
           </Card>
@@ -194,15 +194,15 @@ export default function CoachAnalyticsPage() {
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
                 <span className="text-sm text-muted-foreground">معدل الاحتفاظ</span>
-                <span className="font-bold text-green-600">94%</span>
+                <span className="font-bold text-green-600 dark:text-green-400">94%</span>
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
                 <span className="text-sm text-muted-foreground">الإيرادات الشهرية</span>
-                <span className="font-bold text-orange-600">5,890 ر.س</span>
+                <span className="font-bold text-orange-600 dark:text-orange-400">5,890 ر.س</span>
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
                 <span className="text-sm text-muted-foreground">متوسط الإيرادات لكل عميل</span>
-                <span className="font-bold text-blue-600">310 ر.س</span>
+                <span className="font-bold text-blue-600 dark:text-blue-400">310 ر.س</span>
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
                 <span className="text-sm text-muted-foreground">عملاء جدد هذا الشهر</span>

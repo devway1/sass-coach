@@ -371,15 +371,15 @@ export default function AdminBlogPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">منشورة</p>
-            <p className="text-2xl font-black text-green-600">{publishedCount}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{publishedCount}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">مسودات</p>
-            <p className="text-2xl font-black text-orange-600">{draftCount}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{draftCount}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي المشاهدات</p>
-            <p className="text-2xl font-black text-blue-600">{totalViews.toLocaleString('ar-EG')}</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{totalViews.toLocaleString('ar-EG')}</p>
           </div>
         </div>
 

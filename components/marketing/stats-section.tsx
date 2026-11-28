@@ -17,7 +17,7 @@ const stats = [
     suffix: '%',
     label: 'نسبة رضا العملاء',
     description: 'تقييمات حقيقية من عملائنا',
-    color: 'text-green-600',
+    color: 'text-green-600 dark:text-green-400',
     bg: 'bg-green-50 dark:bg-green-500/10',
   },
   {
@@ -25,7 +25,7 @@ const stats = [
     suffix: '+',
     label: 'سنوات خبرة',
     description: 'في التدريب والتغذية الرياضية',
-    color: 'text-blue-600',
+    color: 'text-blue-600 dark:text-blue-400',
     bg: 'bg-blue-50 dark:bg-blue-500/10',
   },
   {

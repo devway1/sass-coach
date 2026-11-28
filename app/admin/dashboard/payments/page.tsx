@@ -157,7 +157,7 @@ export default function AdminPaymentsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي الإيرادات (المؤكدة فقط)</p>
-            <p className="text-2xl font-black text-green-600">{totalRevenue.toLocaleString('ar-EG')} {mainCurrency}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{totalRevenue.toLocaleString('ar-EG')} {mainCurrency}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">المعاملات المؤكدة</p>
@@ -165,12 +165,12 @@ export default function AdminPaymentsPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">قيد الانتظار</p>
-            <p className="text-2xl font-black text-orange-600">{pendingPayments.length}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{pendingPayments.length}</p>
             <p className="text-xs text-muted-foreground mt-1">بمبلغ {pendingAmount.toLocaleString('ar-EG')} {mainCurrency}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">فشلت</p>
-            <p className="text-2xl font-black text-red-600">{failedCount}</p>
+            <p className="text-2xl font-black text-red-600 dark:text-red-400">{failedCount}</p>
           </div>
         </div>
 

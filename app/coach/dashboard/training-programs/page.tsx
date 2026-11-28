@@ -379,15 +379,15 @@ export default function CoachTrainingProgramsPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">برامج نشطة</p>
-            <p className="text-2xl font-black text-green-600">{programs.filter(p => p.active).length}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{programs.filter(p => p.active).length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي العملاء</p>
-            <p className="text-2xl font-black text-blue-600">{programs.reduce((sum, p) => sum + p.clients, 0)}</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{programs.reduce((sum, p) => sum + p.clients, 0)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي التمارين</p>
-            <p className="text-2xl font-black text-orange-600">{programs.reduce((sum, p) => sum + p.exercises, 0)}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{programs.reduce((sum, p) => sum + p.exercises, 0)}</p>
           </div>
         </div>
 

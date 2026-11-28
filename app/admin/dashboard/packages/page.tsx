@@ -279,13 +279,13 @@ export default function AdminPackagesPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">الإيرادات الشهرية (تقريباً)</p>
-            <p className="text-2xl font-black text-green-600">
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">
               {(packages.reduce((sum, p) => sum + (p.price * p.subscriptions), 0) / 1000).toFixed(1)}K
             </p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">الباقة الأكثر استخداماً</p>
-            <p className="text-2xl font-black text-orange-600">
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">
               {packages.reduce((max, p) => p.subscriptions > max.subscriptions ? p : max).name}
             </p>
           </div>
@@ -354,7 +354,7 @@ export default function AdminPackagesPage() {
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">الإيرادات الشهرية</span>
-                  <span className="font-bold text-green-600">{(pkg.price * pkg.subscriptions).toLocaleString('ar-EG')} {pkg.currency}</span>
+                  <span className="font-bold text-green-600 dark:text-green-400">{(pkg.price * pkg.subscriptions).toLocaleString('ar-EG')} {pkg.currency}</span>
                 </div>
               </div>
 

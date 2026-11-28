@@ -320,15 +320,15 @@ export default function AdminClientsPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">العملاء النشطون</p>
-            <p className="text-2xl font-black text-green-600">{clients.filter(c => c.status === 'active').length}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{clients.filter(c => c.status === 'active').length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">العملاء غير النشطين</p>
-            <p className="text-2xl font-black text-orange-600">{clients.filter(c => c.status === 'inactive').length}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{clients.filter(c => c.status === 'inactive').length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">متوسط التقدم</p>
-            <p className="text-2xl font-black text-blue-600">
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">
               {Math.round(clients.reduce((sum, c) => sum + c.progress, 0) / clients.length)}%
             </p>
           </div>

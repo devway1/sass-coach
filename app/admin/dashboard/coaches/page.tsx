@@ -284,15 +284,15 @@ export default function AdminCoachesPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">المدربين النشطين</p>
-            <p className="text-2xl font-black text-green-600">{coaches.filter(c => c.status === 'active').length}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{coaches.filter(c => c.status === 'active').length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي العملاء</p>
-            <p className="text-2xl font-black text-blue-600">{coaches.reduce((sum, c) => sum + c.clientsCount, 0)}</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{coaches.reduce((sum, c) => sum + c.clientsCount, 0)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">متوسط التقييم</p>
-            <p className="text-2xl font-black text-orange-600">{(coaches.reduce((sum, c) => sum + c.rating, 0) / coaches.length).toFixed(1)}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{(coaches.reduce((sum, c) => sum + c.rating, 0) / coaches.length).toFixed(1)}</p>
           </div>
         </div>
 
@@ -380,7 +380,7 @@ export default function AdminCoachesPage() {
                     <Star className="w-3.5 h-3.5" />
                     التقييم
                   </span>
-                  <span className="font-bold text-orange-600">{coach.rating} ⭐ ({coach.reviews})</span>
+                  <span className="font-bold text-orange-600 dark:text-orange-400">{coach.rating} ⭐ ({coach.reviews})</span>
                 </div>
               </div>
 

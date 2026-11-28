@@ -83,7 +83,7 @@ export default function ForgotPasswordPage() {
                 <button
                   type="button"
                   onClick={() => setSentEmail(null)}
-                  className="text-sm text-orange-500 hover:text-orange-600 font-medium"
+                  className="text-sm text-orange-500 hover:text-orange-600 dark:text-orange-400 font-medium"
                 >
                   استخدام بريد إلكتروني آخر
                 </button>
@@ -135,7 +135,7 @@ export default function ForgotPasswordPage() {
 
               <p className="text-sm text-muted-foreground mt-8 text-center">
                 تذكّرت كلمة المرور؟{' '}
-                <Link href="/auth/login" className="text-orange-500 hover:text-orange-600 font-semibold">
+                <Link href="/auth/login" className="text-orange-500 hover:text-orange-600 dark:text-orange-400 font-semibold">
                   تسجيل الدخول
                 </Link>
               </p>

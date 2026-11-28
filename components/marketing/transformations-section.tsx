@@ -47,7 +47,7 @@ export function TransformationsSection() {
           </div>
           <Link
             href="/results"
-            className="flex items-center gap-2 text-orange-500 hover:text-orange-600 font-semibold transition-colors shrink-0"
+            className="flex items-center gap-2 text-orange-500 hover:text-orange-600 dark:text-orange-400 font-semibold transition-colors shrink-0"
           >
             مشاهدة جميع التحولات
             <ArrowLeft className="w-4 h-4" />

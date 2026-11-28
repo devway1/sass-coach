@@ -424,17 +424,17 @@ export default function CoachNutritionPlansPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">خطط نشطة</p>
-            <p className="text-2xl font-black text-green-600">{plans.filter(p => p.active).length}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{plans.filter(p => p.active).length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">متوسط السعرات</p>
-            <p className="text-2xl font-black text-orange-600">
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">
               {plans.length ? Math.round(plans.reduce((sum, p) => sum + p.calories, 0) / plans.length) : 0}
             </p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">متوسط البروتين</p>
-            <p className="text-2xl font-black text-blue-600">
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">
               {plans.length ? Math.round(plans.reduce((sum, p) => sum + p.protein, 0) / plans.length) : 0}g
             </p>
           </div>
@@ -493,15 +493,15 @@ export default function CoachNutritionPlansPage() {
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">البروتين</span>
-                  <span className="font-bold text-orange-600">{plan.protein}g</span>
+                  <span className="font-bold text-orange-600 dark:text-orange-400">{plan.protein}g</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">الكربوهيدرات</span>
-                  <span className="font-bold text-green-600">{plan.carbs}g</span>
+                  <span className="font-bold text-green-600 dark:text-green-400">{plan.carbs}g</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">الدهون</span>
-                  <span className="font-bold text-blue-600">{plan.fats}g</span>
+                  <span className="font-bold text-blue-600 dark:text-blue-400">{plan.fats}g</span>
                 </div>
               </div>
 

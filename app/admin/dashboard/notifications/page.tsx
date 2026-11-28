@@ -290,11 +290,11 @@ export default function AdminNotificationsPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">غير مقروءة</p>
-            <p className="text-2xl font-black text-orange-600">{unreadCount}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{unreadCount}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">مقروءة</p>
-            <p className="text-2xl font-black text-green-600">{readCount}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{readCount}</p>
           </div>
         </div>
 

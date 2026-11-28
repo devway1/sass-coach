@@ -15,7 +15,7 @@
     --secondary: 220 14% 96%;
     --secondary-foreground: 220 15% 10%;
     --muted: 220 14% 96%;
-    --muted-foreground: 220 8% 46%;
+    --muted-foreground: 220 9% 42%;
     --accent: 16 100% 97%;
     --accent-foreground: 16 100% 40%;
     --destructive: 0 84% 60%;
@@ -43,30 +43,45 @@
   }
 
   .dark {
-    --background: 220 20% 7%;
-    --foreground: 220 10% 95%;
-    --card: 220 18% 10%;
-    --card-foreground: 220 10% 95%;
-    --popover: 220 18% 10%;
-    --popover-foreground: 220 10% 95%;
+    /* Layered surfaces: background (6%) < card (10%) < popover (14%),
+       borders/input edges clearly above card so hairlines never vanish. */
+    --background: 222 24% 6%;
+    --foreground: 213 20% 96%;
+    --card: 222 20% 10%;
+    --card-foreground: 213 20% 96%;
+    --popover: 222 20% 14%;
+    --popover-foreground: 213 20% 96%;
     --primary: 16 100% 55%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 15% 15%;
-    --secondary-foreground: 220 10% 95%;
-    --muted: 220 15% 15%;
-    --muted-foreground: 220 8% 55%;
-    --accent: 220 15% 15%;
-    --accent-foreground: 16 100% 60%;
-    --destructive: 0 62% 50%;
+    --secondary: 222 16% 15%;
+    --secondary-foreground: 213 20% 96%;
+    --muted: 222 16% 13%;
+    /* 68% lightness ≈ 7.5:1 on card — comfortably WCAG AA for body text */
+    --muted-foreground: 218 12% 68%;
+    /* Orange-tinted accent keeps the brand identity in dark hovers/sidebar */
+    --accent: 16 55% 14%;
+    --accent-foreground: 16 100% 70%;
+    --destructive: 0 70% 55%;
     --destructive-foreground: 0 0% 98%;
-    --border: 220 15% 18%;
-    --input: 220 15% 18%;
+    --border: 222 14% 21%;
+    --input: 222 14% 25%;
     --ring: 16 100% 55%;
-    --chart-1: 16 100% 55%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 220 70% 60%;
-    --chart-4: 43 96% 56%;
-    --chart-5: 0 84% 60%;
+    --chart-1: 16 100% 58%;
+    --chart-2: 173 60% 48%;
+    --chart-3: 217 80% 66%;
+    --chart-4: 43 96% 60%;
+    --chart-5: 0 84% 65%;
+
+    /* Custom brand colors — dark-appropriate variants */
+    --brand-orange: 16 100% 55%;
+    --brand-orange-light: 16 55% 14%;
+    --brand-orange-dark: 16 100% 70%;
+    --success: 142 60% 46%;
+    --success-foreground: 0 0% 98%;
+    --warning: 43 96% 56%;
+    --warning-foreground: 222 24% 8%;
+    --info: 217 80% 66%;
+    --info-foreground: 0 0% 98%;
   }
 }
 
@@ -82,6 +97,16 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
     direction: rtl;
+    /* Smooth theme switching, scoped to the page surface… */
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  /* …and to the semantic surface classes that actually repaint on a theme
+     flip. Deliberately NOT a global * transition (causes jank). */
+  [class*="bg-background"], [class*="bg-card"], [class*="bg-popover"],
+  [class*="bg-muted"], [class*="bg-secondary"], [class*="bg-accent"],
+  [class*="border-border"], [class*="border-input"] {
+    transition: background-color 0.25s ease, border-color 0.25s ease;
   }
 
   /* Custom scrollbar */

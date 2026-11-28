@@ -266,7 +266,7 @@ export function ClientDashboardHome() {
               منحنى الوزن
             </h3>
             <Link href="/dashboard/progress">
-              <Button variant="ghost" size="sm" className="text-xs text-orange-500 hover:text-orange-600 h-7">
+              <Button variant="ghost" size="sm" className="text-xs text-orange-500 hover:text-orange-600 dark:text-orange-400 h-7">
                 التفاصيل
                 <ArrowLeft className="w-3 h-3 mr-1" />
               </Button>

@@ -358,7 +358,7 @@ export default function CalculatorPage() {
                         value={result.bulking_calories}
                         unit="سعرة/يوم"
                         description="فائض 300 سعرة لبناء العضل"
-                        color="text-green-600"
+                        color="text-green-600 dark:text-green-400"
                         bg="bg-green-50 dark:bg-green-500/10"
                       />
                     </div>
@@ -452,7 +452,7 @@ export default function CalculatorPage() {
                     </p>
                     <a
                       href="/register"
-                      className="inline-flex items-center gap-2 bg-white text-orange-600 font-bold px-6 py-3 rounded-xl hover:bg-orange-50 transition-colors shadow-lg"
+                      className="inline-flex items-center gap-2 bg-white text-orange-600 dark:text-orange-400 font-bold px-6 py-3 rounded-xl hover:bg-orange-50 dark:hover:bg-orange-500/10 transition-colors shadow-lg"
                     >
                       ابدأ مع مدرب متخصص
                       <ArrowLeft className="w-4 h-4" />

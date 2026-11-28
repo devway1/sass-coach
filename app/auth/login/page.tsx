@@ -100,7 +100,7 @@ export default function LoginPage() {
                 </Label>
                 <Link
                   href="/auth/forgot-password"
-                  className="text-xs text-orange-500 hover:text-orange-600 font-medium"
+                  className="text-xs text-orange-500 hover:text-orange-600 dark:text-orange-400 font-medium"
                 >
                   نسيت كلمة المرور؟
                 </Link>
@@ -151,7 +151,7 @@ export default function LoginPage() {
           {/* Register Link */}
           <p className="text-center text-muted-foreground text-sm">
             ليس لديك حساب؟{' '}
-            <Link href="/register" className="text-orange-500 hover:text-orange-600 font-semibold">
+            <Link href="/register" className="text-orange-500 hover:text-orange-600 dark:text-orange-400 font-semibold">
               سجّل الآن
             </Link>
           </p>

@@ -127,7 +127,7 @@ function MessageBubble({ message, onFeedback }: { message: Message; onFeedback?:
               className="h-7 w-7 p-0 rounded-lg"
               onClick={() => onFeedback?.(true)}
             >
-              <ThumbsUp className="w-3.5 h-3.5 text-green-600" />
+              <ThumbsUp className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
             </Button>
             <Button
               size="sm"
@@ -135,7 +135,7 @@ function MessageBubble({ message, onFeedback }: { message: Message; onFeedback?:
               className="h-7 w-7 p-0 rounded-lg"
               onClick={() => onFeedback?.(false)}
             >
-              <ThumbsDown className="w-3.5 h-3.5 text-red-600" />
+              <ThumbsDown className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
             </Button>
             <Button
               size="sm"
@@ -143,7 +143,7 @@ function MessageBubble({ message, onFeedback }: { message: Message; onFeedback?:
               className="h-7 w-7 p-0 rounded-lg"
               onClick={() => navigator.clipboard.writeText(message.content)}
             >
-              <Copy className="w-3.5 h-3.5 text-blue-600" />
+              <Copy className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             </Button>
           </div>
         )}
@@ -286,7 +286,7 @@ export default function AICoachPage() {
                   className="w-full text-left bg-card border border-border rounded-xl p-3 hover:border-orange-300 hover:bg-orange-50 dark:hover:bg-orange-500/10 transition-all duration-200 group"
                 >
                   <div className="text-2xl mb-2">{action.icon}</div>
-                  <p className="font-medium text-sm text-foreground group-hover:text-orange-600">{action.label}</p>
+                  <p className="font-medium text-sm text-foreground group-hover:text-orange-600 dark:text-orange-400">{action.label}</p>
                   <p className="text-xs text-muted-foreground mt-1">{action.description}</p>
                 </button>
               ))}

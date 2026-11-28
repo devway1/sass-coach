@@ -178,7 +178,7 @@ export function AdminDashboardHome() {
                   <Cell key={index} fill={entry.color} />
                 ))}
               </Pie>
-              <Tooltip formatter={(value) => [`${value}%`, 'النسبة']} />
+              <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '12px', color: 'hsl(var(--card-foreground))' }} formatter={(value) => [`${value}%`, 'النسبة']} />
             </PieChart>
           </ResponsiveContainer>
           <div className="space-y-2 mt-3">
