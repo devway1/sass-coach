@@ -1,0 +1,404 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { api, ApiError } from '@/lib/api';
+import { toast } from 'sonner';
+import { ConfirmDeleteDialog, DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { AdminLayout } from '@/components/dashboard/admin-layout';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { cn } from '@/lib/utils';
+import { Users, Search, Plus, MoreVertical, Star, Users2, TrendingUp } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+
+type CoachRow = {
+  id: string | number;
+  name: string;
+  email: string;
+  specializations: string[];
+  clientsCount: number;
+  rating: number;
+  reviews: number;
+  status: string;
+  role?: string;
+  joinDate: string;
+};
+
+const fallbackCoaches: CoachRow[] = [
+  {
+    id: 1,
+    name: 'أحمد محمد',
+    email: 'ahmed@example.com',
+    specializations: ['بناء العضلات', 'فقدان الوزن'],
+    clientsCount: 12,
+    rating: 4.9,
+    reviews: 23,
+    status: 'active',
+    joinDate: '2024-01-15',
+  },
+  {
+    id: 2,
+    name: 'فاطمة علي',
+    email: 'fatima@example.com',
+    specializations: ['اللياقة البدنية', 'التحمل'],
+    clientsCount: 8,
+    rating: 4.7,
+    reviews: 18,
+    status: 'active',
+    joinDate: '2024-02-20',
+  },
+  {
+    id: 3,
+    name: 'محمود سالم',
+    email: 'mahmoud@example.com',
+    specializations: ['تدريب القوة', 'الأداء الرياضي'],
+    clientsCount: 15,
+    rating: 4.8,
+    reviews: 31,
+    status: 'active',
+    joinDate: '2023-12-10',
+  },
+  {
+    id: 4,
+    name: 'هناء أحمد',
+    email: 'hanaa@example.com',
+    specializations: ['اليوغا', 'المرونة'],
+    clientsCount: 5,
+    rating: 4.6,
+    reviews: 12,
+    status: 'inactive',
+    joinDate: '2024-03-05',
+  },
+];
+
+export default function AdminCoachesPage() {
+  const [coaches, setCoaches] = useState<CoachRow[]>(fallbackCoaches);
+  const [fromApi, setFromApi] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<CoachRow | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    specialization: '',
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<any>('/users?role=COACH&limit=100');
+        const items = data?.items || [];
+        if (!cancelled && items.length > 0) {
+          setCoaches(items.map((u: any) => ({
+            id: u.id,
+            name: u.fullName,
+            email: u.email,
+            specializations: Array.isArray(u.coachProfile?.specializations) ? u.coachProfile.specializations : [],
+            clientsCount: 0,
+            rating: u.coachProfile?.rating ?? 0,
+            reviews: 0,
+            status: u.isActive ? 'active' : 'inactive',
+            role: u.role || 'COACH',
+            joinDate: (u.createdAt || '').slice(0, 10),
+          })));
+          setFromApi(true);
+        }
+      } catch { /* fallback demo data stays */ } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleToggleStatus = async (coach: CoachRow) => {
+    const next = coach.status === 'active' ? 'inactive' : 'active';
+    if (fromApi) {
+      try {
+        await api.patch(`/users/${coach.id}`, { isActive: next === 'active' });
+        toast.success(next === 'active' ? 'تم تفعيل الحساب' : 'تم تعطيل الحساب');
+      } catch (e) {
+        toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الحالة');
+        return;
+      }
+    }
+    setCoaches((prev) => prev.map((c) => (c.id === coach.id ? { ...c, status: next } : c)));
+  };
+
+  const ROLE_OPTIONS = [
+    { value: 'TRAINEE', label: 'متدرب' },
+    { value: 'COACH', label: 'مدرب' },
+    { value: 'ADMIN', label: 'مدير' },
+  ];
+  const roleLabel = (r?: string) => ROLE_OPTIONS.find((o) => o.value === r)?.label || r || 'مدرب';
+
+  const handleChangeRole = async (coach: CoachRow, role: string) => {
+    if ((coach.role || 'COACH') === role) return;
+    if (fromApi) {
+      try {
+        await api.patch(`/users/${coach.id}`, { role });
+        toast.success('تم تغيير الدور بنجاح');
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 403) {
+          toast.error('تغيير الدور يتطلب صلاحية Super Admin');
+        } else {
+          toast.error(e instanceof ApiError ? e.message : 'تعذر تغيير الدور');
+        }
+        return;
+      }
+    }
+    setCoaches((prev) => prev.map((c) => (c.id === coach.id ? { ...c, role } : c)));
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    if (fromApi) {
+      try {
+        await api.delete(`/users/${deleteTarget.id}`);
+        toast.success('تم حذف المدرب');
+      } catch (e) {
+        toast.error(e instanceof ApiError ? e.message : 'تعذر حذف المدرب');
+        setDeleteTarget(null);
+        return;
+      }
+    }
+    setCoaches((prev) => prev.filter((c) => c.id !== deleteTarget.id));
+    setDeleteTarget(null);
+  };
+
+  const filteredCoaches = coaches.filter(coach =>
+    coach.name.includes(searchQuery) || coach.email.includes(searchQuery)
+  );
+
+  const handleAddCoach = () => {
+    console.log('Adding new coach:', formData);
+    setFormData({ name: '', email: '', specialization: '' });
+    setIsDialogOpen(false);
+  };
+
+  return (
+    <AdminLayout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+              <Users className="w-6 h-6 text-orange-500" />
+              إدارة المدربين
+            </h1>
+            <p className="text-muted-foreground text-sm mt-0.5">عدد المدربين: {coaches.length}</p>
+            <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+          </div>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+                <Plus className="w-4 h-4 ml-2" />
+                إضافة مدرب جديد
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="rounded-2xl">
+              <DialogHeader>
+                <DialogTitle>إضافة مدرب جديد</DialogTitle>
+                <DialogDescription>
+                  قم بملء البيانات أدناه لإضافة مدرب جديد
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="coach-name" className="text-sm font-medium">الاسم الكامل</Label>
+                  <Input
+                    id="coach-name"
+                    placeholder="أدخل اسم المدرب"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="rounded-lg"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="coach-email" className="text-sm font-medium">البريد الإلكتروني</Label>
+                  <Input
+                    id="coach-email"
+                    type="email"
+                    placeholder="أدخل البريد الإلكتروني"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="rounded-lg"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="specialization" className="text-sm font-medium">التخصص</Label>
+                  <Input
+                    id="specialization"
+                    placeholder="مثال: بناء العضلات، فقدان الوزن"
+                    value={formData.specialization}
+                    onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
+                    className="rounded-lg"
+                  />
+                </div>
+                <div className="flex gap-3 pt-4">
+                  <Button
+                    onClick={handleAddCoach}
+                    className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                  >
+                    إضافة المدرب
+                  </Button>
+                  <Button
+                    onClick={() => setIsDialogOpen(false)}
+                    variant="outline"
+                    className="flex-1 rounded-lg"
+                  >
+                    إلغاء
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div className="bg-card border border-border rounded-2xl p-4">
+            <p className="text-muted-foreground text-xs mb-1">إجمالي المدربين</p>
+            <p className="text-2xl font-black text-foreground">{coaches.length}</p>
+          </div>
+          <div className="bg-card border border-border rounded-2xl p-4">
+            <p className="text-muted-foreground text-xs mb-1">المدربين النشطين</p>
+            <p className="text-2xl font-black text-green-600">{coaches.filter(c => c.status === 'active').length}</p>
+          </div>
+          <div className="bg-card border border-border rounded-2xl p-4">
+            <p className="text-muted-foreground text-xs mb-1">إجمالي العملاء</p>
+            <p className="text-2xl font-black text-blue-600">{coaches.reduce((sum, c) => sum + c.clientsCount, 0)}</p>
+          </div>
+          <div className="bg-card border border-border rounded-2xl p-4">
+            <p className="text-muted-foreground text-xs mb-1">متوسط التقييم</p>
+            <p className="text-2xl font-black text-orange-600">{(coaches.reduce((sum, c) => sum + c.rating, 0) / coaches.length).toFixed(1)}</p>
+          </div>
+        </div>
+
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute right-3 top-3 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="ابحث عن مدرب..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-4 pr-10 rounded-xl"
+          />
+        </div>
+
+        {/* Coaches Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredCoaches.map((coach) => (
+            <div key={coach.id} className="bg-card border border-border rounded-2xl p-6 hover:border-orange-300 transition-all">
+              {/* Header */}
+              <div className="flex items-start justify-between mb-4">
+                <Avatar className="h-12 w-12">
+                  <AvatarImage src="https://images.pexels.com/photos/3621519/pexels-photo-3621519.jpeg?w=80" />
+                  <AvatarFallback>{coach.name.charAt(0)}</AvatarFallback>
+                </Avatar>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" className="rounded-lg">
+                      <MoreVertical className="w-4 h-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem>عرض التفاصيل</DropdownMenuItem>
+                    <DropdownMenuItem>تعديل</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem>عرض العملاء</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => handleToggleStatus(coach)}>
+                      {coach.status === 'active' ? 'تعطيل الحساب' : 'تفعيل الحساب'}
+                    </DropdownMenuItem>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>
+                        تغيير الدور (الحالي: {roleLabel(coach.role)})
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent>
+                        {ROLE_OPTIONS.map((opt) => (
+                          <DropdownMenuItem key={opt.value} onClick={() => handleChangeRole(coach, opt.value)}>
+                            {opt.label}{(coach.role || 'COACH') === opt.value ? ' ✓' : ''}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(coach)}>حذف</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+
+              {/* Name and Status */}
+              <h3 className="font-bold text-foreground mb-1">{coach.name}</h3>
+              <div className="flex items-center gap-2 mb-3">
+                <Badge className={coach.status === 'active' ? 'bg-green-500/20 text-green-700 dark:text-green-400' : 'bg-orange-500/20 text-orange-700 dark:text-orange-400'}>
+                  {coach.status === 'active' ? 'نشط' : 'غير نشط'}
+                </Badge>
+              </div>
+
+              {/* Specializations */}
+              <div className="flex flex-wrap gap-1.5 mb-4">
+                {coach.specializations.map((spec, i) => (
+                  <Badge key={i} variant="secondary" className="text-xs">
+                    {spec}
+                  </Badge>
+                ))}
+              </div>
+
+              {/* Stats */}
+              <div className="space-y-2 mb-4">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-1 text-muted-foreground">
+                    <Users2 className="w-3.5 h-3.5" />
+                    عدد العملاء
+                  </span>
+                  <span className="font-bold text-foreground">{coach.clientsCount}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-1 text-muted-foreground">
+                    <Star className="w-3.5 h-3.5" />
+                    التقييم
+                  </span>
+                  <span className="font-bold text-orange-600">{coach.rating} ⭐ ({coach.reviews})</span>
+                </div>
+              </div>
+
+              {/* Contact */}
+              <div className="text-xs text-muted-foreground truncate border-t border-border pt-3">
+                {coach.email}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <ConfirmDeleteDialog
+        open={!!deleteTarget}
+        title="حذف المدرب"
+        description={`هل أنت متأكد من حذف ${deleteTarget?.name || ''}؟ لا يمكن التراجع عن هذا الإجراء.`}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+      />
+    </AdminLayout>
+  );
+}

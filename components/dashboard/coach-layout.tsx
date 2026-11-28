@@ -1,0 +1,168 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils';
+import {
+  LayoutDashboard,
+  Users,
+  Utensils,
+  Dumbbell,
+  MessageCircle,
+  BarChart3,
+  Bell,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  Flame,
+  ChevronLeft,
+  DollarSign,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { ThemeToggle } from '@/components/shared/theme-toggle';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+const navItems = [
+  { href: '/coach/dashboard', label: 'الرئيسية', icon: LayoutDashboard },
+  { href: '/coach/dashboard/nutrition-plans', label: 'الأنظمة الغذائية', icon: Utensils },
+  { href: '/coach/dashboard/training-programs', label: 'البرامج التدريبية', icon: Dumbbell },
+  { href: '/coach/dashboard/messages', label: 'الرسائل', icon: MessageCircle, badge: 12 },
+  { href: '/coach/dashboard/analytics', label: 'التحليلات', icon: BarChart3 },
+  { href: '/coach/dashboard/revenue', label: 'الإيرادات', icon: DollarSign },
+];
+
+interface CoachLayoutProps {
+  children: React.ReactNode;
+}
+
+export function CoachLayout({ children }: CoachLayoutProps) {
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const pathname = usePathname();
+
+  return (
+    <div className="min-h-screen bg-secondary/30 flex">
+      {/* Sidebar */}
+      <aside
+        className={cn(
+          'hidden lg:flex flex-col bg-card border-l border-border transition-all duration-300 fixed right-0 top-0 bottom-0 z-30',
+          sidebarOpen ? 'w-60' : 'w-16'
+        )}
+      >
+        <div className="flex items-center justify-between px-4 py-5 border-b border-border">
+          {sidebarOpen ? (
+            <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
+              <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center shrink-0">
+                <Flame className="w-4 h-4 text-white" />
+              </div>
+              <div className="flex flex-col leading-none min-w-0">
+                <span className="font-bold text-foreground text-sm truncate">SASS-Coach</span>
+                <span className="text-xs text-orange-500 font-semibold">لوحة المدرب</span>
+              </div>
+            </Link>
+          ) : (
+            <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center mx-auto">
+              <Flame className="w-4 h-4 text-white" />
+            </div>
+          )}
+          {sidebarOpen && (
+            <button onClick={() => setSidebarOpen(false)} className="text-muted-foreground hover:text-foreground">
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+          {!sidebarOpen && (
+            <button onClick={() => setSidebarOpen(true)} className="sidebar-link w-full justify-center mb-2">
+              <Menu className="w-5 h-5" />
+            </button>
+          )}
+          {navItems.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn('sidebar-link relative', isActive && 'sidebar-link-active', !sidebarOpen && 'justify-center px-2')}
+              >
+                <item.icon className="w-5 h-5 shrink-0" />
+                {sidebarOpen && (
+                  <>
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {item.badge && (
+                      <Badge className="bg-orange-500 text-white text-xs h-5 min-w-5 flex items-center justify-center px-1.5">
+                        {item.badge}
+                      </Badge>
+                    )}
+                  </>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="px-2 py-4 border-t border-border space-y-1">
+          <Link href="/coach/settings" className={cn('sidebar-link', !sidebarOpen && 'justify-center px-2')}>
+            <Settings className="w-5 h-5 shrink-0" />
+            {sidebarOpen && <span>الإعدادات</span>}
+          </Link>
+          <button className={cn('sidebar-link w-full text-destructive hover:text-destructive hover:bg-destructive/10', !sidebarOpen && 'justify-center px-2')}>
+            <LogOut className="w-5 h-5 shrink-0" />
+            {sidebarOpen && <span>تسجيل الخروج</span>}
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile overlay */}
+      {mobileSidebarOpen && (
+        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setMobileSidebarOpen(false)} />
+      )}
+
+      <div className={cn('flex-1 flex flex-col min-w-0 transition-all duration-300', sidebarOpen ? 'lg:mr-60' : 'lg:mr-16')}>
+        <header className="sticky top-0 z-20 bg-card/95 backdrop-blur-sm border-b border-border">
+          <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <button onClick={() => setMobileSidebarOpen(true)} className="lg:hidden text-muted-foreground hover:text-foreground">
+              <Menu className="w-6 h-6" />
+            </button>
+            <div className="flex-1" />
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <Button variant="ghost" size="icon" className="relative rounded-xl">
+                <Bell className="w-5 h-5" />
+                <span className="absolute top-1.5 left-1.5 w-2 h-2 bg-orange-500 rounded-full" />
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all">
+                    <img src="https://images.pexels.com/photos/1552242/pexels-photo-1552242.jpeg?w=100" alt="المدرب" className="w-full h-full object-cover" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <div className="px-3 py-2">
+                    <p className="font-semibold text-sm">أحمد المدرب</p>
+                    <p className="text-xs text-muted-foreground">مدرب</p>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem>الملف الشخصي</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-destructive">تسجيل الخروج</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        </header>
+        <main className="flex-1 p-4 sm:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}

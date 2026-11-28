@@ -1,0 +1,223 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { loginWithApi } from '@/components/shared/auth-provider';
+import { ApiError, roleHome } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { Eye, EyeOff, Flame, LogIn, ArrowLeft } from 'lucide-react';
+import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { toast } from 'sonner';
+
+const loginSchema = z.object({
+  email: z.string().email('بريد إلكتروني غير صحيح'),
+  password: z.string().min(6, 'كلمة المرور يجب أن تكون 6 أحرف على الأقل'),
+});
+
+type LoginForm = z.infer<typeof loginSchema>;
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
+    resolver: zodResolver(loginSchema),
+  });
+
+  const onSubmit = async (data: LoginForm) => {
+    setIsLoading(true);
+    try {
+      const result = await loginWithApi(data.email, data.password);
+      toast.success('تم تسجيل الدخول بنجاح');
+      router.push(roleHome(result?.user?.role));
+    } catch (err) {
+      if (err instanceof ApiError) {
+        toast.error(err.message || 'بيانات الدخول غير صحيحة');
+      } else {
+        toast.error('تعذر الاتصال بالخادم، تأكد أن الخادم يعمل وحاول مجدداً');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex">
+      {/* Left Side - Form */}
+      <div className="flex-1 flex flex-col justify-center px-6 py-12 lg:px-16 xl:px-20">
+        <div className="max-w-md w-full mx-auto">
+          {/* Header */}
+          <div className="flex items-center justify-between mb-10">
+            <Link href="/" className="flex items-center gap-2.5 group">
+              <div className="w-9 h-9 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl flex items-center justify-center shadow-lg shadow-orange-500/30">
+                <Flame className="w-5 h-5 text-white" />
+              </div>
+              <div className="flex flex-col leading-none">
+                <span className="font-bold text-foreground">SASS-Coach</span>
+                <span className="text-xs text-orange-500 font-bold">PRO</span>
+              </div>
+            </Link>
+            <ThemeToggle />
+          </div>
+
+          {/* Title */}
+          <div className="mb-8">
+            <h1 className="text-2xl font-black text-foreground mb-2">أهلاً بعودتك!</h1>
+            <p className="text-muted-foreground">سجّل دخولك لمتابعة رحلتك الرياضية</p>
+          </div>
+
+          {/* Form */}
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+            <div className="space-y-2">
+              <Label htmlFor="email" className="font-semibold">
+                البريد الإلكتروني
+              </Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="example@email.com"
+                className="input-field h-12"
+                dir="ltr"
+                {...register('email')}
+              />
+              {errors.email && (
+                <p className="text-destructive text-xs">{errors.email.message}</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password" className="font-semibold">
+                  كلمة المرور
+                </Label>
+                <Link
+                  href="/auth/forgot-password"
+                  className="text-xs text-orange-500 hover:text-orange-600 font-medium"
+                >
+                  نسيت كلمة المرور؟
+                </Link>
+              </div>
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  className="input-field h-12 pl-10"
+                  dir="ltr"
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {errors.password && (
+                <p className="text-destructive text-xs">{errors.password.message}</p>
+              )}
+            </div>
+
+            <Button
+              type="submit"
+              disabled={isLoading}
+              className="w-full h-12 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-500/25"
+            >
+              {isLoading ? (
+                <div className="flex items-center gap-2">
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  جاري تسجيل الدخول...
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <LogIn className="w-4 h-4" />
+                  تسجيل الدخول
+                </div>
+              )}
+            </Button>
+          </form>
+
+          <Separator className="my-6" />
+
+          {/* Register Link */}
+          <p className="text-center text-muted-foreground text-sm">
+            ليس لديك حساب؟{' '}
+            <Link href="/register" className="text-orange-500 hover:text-orange-600 font-semibold">
+              سجّل الآن
+            </Link>
+          </p>
+
+          <div className="mt-6 text-center">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              العودة للموقع الرئيسي
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Side - Visual */}
+      <div className="hidden lg:block relative w-1/2 xl:w-2/5">
+        <div className="absolute inset-0 gradient-hero">
+          <img
+            src="https://images.pexels.com/photos/1552242/pexels-photo-1552242.jpeg?w=800"
+            alt="Login visual"
+            className="w-full h-full object-cover opacity-30 mix-blend-luminosity"
+          />
+          <div className="absolute inset-0 gradient-hero opacity-90" />
+        </div>
+
+        {/* Content on image */}
+        <div className="relative z-10 flex flex-col justify-center h-full p-12">
+          <div className="space-y-6">
+            <div className="w-16 h-16 bg-orange-500/20 border border-orange-500/30 rounded-2xl flex items-center justify-center">
+              <Flame className="w-8 h-8 text-orange-400" />
+            </div>
+            <h2 className="text-3xl font-black text-white leading-snug">
+              رحلتك نحو
+              <br />
+              <span className="text-orange-400">الجسم المثالي</span>
+              <br />
+              تبدأ هنا
+            </h2>
+            <p className="text-gray-300 text-base leading-relaxed max-w-xs">
+              انضم لأكثر من 500 عميل حققوا أهدافهم مع برنامجنا الاحترافي المتكامل
+            </p>
+
+            {/* Testimonial */}
+            <div className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl p-5 max-w-xs">
+              <p className="text-gray-200 text-sm leading-relaxed mb-4">
+                "خسرت 20 كيلو في 4 أشهر بفضل هذا البرنامج الرائع. متابعة ممتازة وخطة مخصصة"
+              </p>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full overflow-hidden">
+                  <img
+                    src="https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?w=100"
+                    alt="testimonial"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div>
+                  <div className="text-white text-sm font-semibold">محمد العتيبي</div>
+                  <div className="text-gray-400 text-xs">-20 كجم في 4 أشهر</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

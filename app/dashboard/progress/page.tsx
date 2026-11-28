@@ -1,0 +1,493 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { api, ApiError, tokenStore } from '@/lib/api';
+import { toast } from 'sonner';
+import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
+import {
+  BarChart3,
+  TrendingDown,
+  Camera,
+  Ruler,
+  Calendar,
+  Plus,
+  Download,
+  LineChart,
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+} from 'lucide-react';
+import {
+  LineChart as RechartsLineChart,
+  Line,
+  BarChart as RechartsBarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
+
+const weightData = [
+  { week: 'الأسبوع 1', weight: 95, date: '2026-05-01' },
+  { week: 'الأسبوع 2', weight: 93.5, date: '2026-05-08' },
+  { week: 'الأسبوع 3', weight: 92.8, date: '2026-05-15' },
+  { week: 'الأسبوع 4', weight: 91, date: '2026-05-22' },
+  { week: 'الأسبوع 5', weight: 90.2, date: '2026-05-29' },
+  { week: 'الأسبوع 6', weight: 88.5, date: '2026-06-05' },
+  { week: 'الأسبوع 7', weight: 87.3, date: '2026-06-12' },
+  { week: 'الأسبوع 8', weight: 86.1, date: '2026-06-19' },
+];
+
+const measurementsData = [
+  { week: 'الأسبوع 1', chest: 102, waist: 98, hips: 105, arm: 34, thigh: 58 },
+  { week: 'الأسبوع 4', chest: 100, waist: 94, hips: 102, arm: 33, thigh: 56 },
+  { week: 'الأسبوع 8', chest: 98, waist: 88, hips: 99, arm: 32, thigh: 54 },
+];
+
+type CheckInRow = {
+  week: number;
+  date: string;
+  weight: number;
+  bodyFat: number;
+  photos: { front: string; side: string; back: string };
+  measurements: { chest: number; waist: number; hips: number; arm: number; thigh: number };
+  notes: string;
+  status: string;
+  coachFeedback: string;
+};
+
+const fallbackCheckIns: CheckInRow[] = [
+  {
+    week: 8,
+    date: '2026-06-19',
+    weight: 86.1,
+    bodyFat: 18,
+    photos: { front: 'photo1.jpg', side: 'photo2.jpg', back: 'photo3.jpg' },
+    measurements: { chest: 98, waist: 88, hips: 99, arm: 32, thigh: 54 },
+    notes: 'شعرت بتحسن كبير، الطاقة عالية جداً',
+    status: 'reviewed',
+    coachFeedback: 'تقدم ممتاز! استمر على هذا النهج',
+  },
+  {
+    week: 7,
+    date: '2026-06-12',
+    weight: 87.3,
+    bodyFat: 19.5,
+    photos: { front: 'photo1.jpg', side: 'photo2.jpg', back: 'photo3.jpg' },
+    measurements: { chest: 99, waist: 90, hips: 101, arm: 33, thigh: 55 },
+    notes: 'متعب قليلاً لكن ملتزم بالخطة',
+    status: 'reviewed',
+    coachFeedback: 'زيادة السعرات قليلاً قد تساعدك',
+  },
+  {
+    week: 6,
+    date: '2026-06-05',
+    weight: 88.5,
+    bodyFat: 20,
+    photos: { front: 'photo1.jpg', side: 'photo2.jpg', back: 'photo3.jpg' },
+    measurements: { chest: 100, waist: 91, hips: 102, arm: 33.5, thigh: 56 },
+    notes: 'الالتزام مستمر، بدأت أشعر بفرق',
+    status: 'reviewed',
+    coachFeedback: 'ممتاز، حافظ على الالتزام',
+  },
+];
+
+const goals = {
+  start: { weight: 95, bodyFat: 32 },
+  target: { weight: 80, bodyFat: 15 },
+  current: { weight: 86.1, bodyFat: 18 },
+};
+
+export default function ProgressPage() {
+  const [activeTab, setActiveTab] = useState('weight');
+  const [checkIns, setCheckIns] = useState<CheckInRow[]>(fallbackCheckIns);
+  const [fromApi, setFromApi] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({ weight: '', bodyFat: '', notes: '' });
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!tokenStore.access) { setLoading(false); return; }
+      try {
+        const data = await api.get<any[]>('/check-ins');
+        if (!cancelled && Array.isArray(data) && data.length > 0) {
+          setCheckIns(data.map((c: any) => ({
+            week: c.weekNumber,
+            date: (c.createdAt || '').slice(0, 10),
+            weight: c.weight,
+            bodyFat: c.bodyFat ?? 0,
+            photos: { front: '', side: '', back: '' },
+            measurements: {
+              chest: c.measurements?.chest ?? 0,
+              waist: c.measurements?.waist ?? 0,
+              hips: c.measurements?.hips ?? 0,
+              arm: c.measurements?.arm ?? 0,
+              thigh: c.measurements?.thigh ?? 0,
+            },
+            notes: c.notes || '',
+            status: c.coachFeedback ? 'reviewed' : 'pending',
+            coachFeedback: c.coachFeedback || '',
+          })));
+          setFromApi(true);
+        } else if (!cancelled) {
+          setCheckIns([]);
+          setFromApi(true);
+        }
+      } catch { /* not logged in / API down — demo data stays, labelled */ } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleAddCheckIn = async () => {
+    const weight = Number(form.weight);
+    if (!weight || weight <= 0) { toast.error('أدخل وزناً صحيحاً'); return; }
+    if (!tokenStore.access) {
+      toast.error('سجّل الدخول أولاً لإضافة متابعة حقيقية');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const nextWeek = checkIns.length > 0 ? Math.max(...checkIns.map((c) => c.week)) + 1 : 1;
+      const createdCi = await api.post<any>('/check-ins', {
+        weekNumber: nextWeek,
+        weight,
+        bodyFat: form.bodyFat ? Number(form.bodyFat) : undefined,
+        notes: form.notes || undefined,
+      });
+      setCheckIns((prev) => [{
+        week: createdCi.weekNumber, date: (createdCi.createdAt || '').slice(0, 10),
+        weight: createdCi.weight, bodyFat: createdCi.bodyFat ?? 0,
+        photos: { front: '', side: '', back: '' },
+        measurements: { chest: 0, waist: 0, hips: 0, arm: 0, thigh: 0 },
+        notes: createdCi.notes || '', status: 'pending', coachFeedback: '',
+      }, ...prev]);
+      setFromApi(true);
+      setForm({ weight: '', bodyFat: '', notes: '' });
+      setDialogOpen(false);
+      toast.success('تم حفظ المتابعة الأسبوعية');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ المتابعة');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const displayWeightData = fromApi && checkIns.length > 0
+    ? [...checkIns].sort((a, b) => a.week - b.week).map((c) => ({ week: `الأسبوع ${c.week}`, weight: c.weight, date: c.date }))
+    : weightData;
+
+  const weightProgress = ((goals.start.weight - goals.current.weight) / (goals.start.weight - goals.target.weight)) * 100;
+  const fatProgress = ((goals.start.bodyFat - goals.current.bodyFat) / (goals.start.bodyFat - goals.target.bodyFat)) * 100;
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+              <BarChart3 className="w-6 h-6 text-orange-500" />
+              التقدم والقياسات
+            </h1>
+            <p className="text-muted-foreground text-sm mt-0.5">متابعة تقدمك والقياسات الأسبوعية</p>
+            <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+          </div>
+          <Button onClick={() => setDialogOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25">
+            <Plus className="w-4 h-4 ml-2" />
+            إضافة متابعة
+          </Button>
+        </div>
+
+        {/* Progress Overview */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Weight Progress */}
+          <div className="bg-card border border-border rounded-2xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-foreground">الوزن</h3>
+              <TrendingDown className="w-5 h-5 text-green-500" />
+            </div>
+            <div className="space-y-3">
+              <div className="text-3xl font-black text-foreground">{goals.current.weight} كجم</div>
+              <div className="text-sm text-muted-foreground space-y-1">
+                <p>من {goals.start.weight} كجم</p>
+                <p>إلى {goals.target.weight} كجم</p>
+              </div>
+              <div className="bg-secondary rounded-full h-2 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-l from-green-500 to-green-400 rounded-full transition-all"
+                  style={{ width: `${Math.min(100, weightProgress)}%` }}
+                />
+              </div>
+              <div className="text-xs font-bold text-green-600 dark:text-green-400">
+                {Math.min(100, weightProgress).toFixed(0)}% من الهدف
+              </div>
+            </div>
+            <div className="mt-4 pt-4 border-t border-border text-xs text-muted-foreground">
+              خسرت {(goals.start.weight - goals.current.weight).toFixed(1)} كجم
+            </div>
+          </div>
+
+          {/* Body Fat Progress */}
+          <div className="bg-card border border-border rounded-2xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-foreground">الدهون</h3>
+              <TrendingDown className="w-5 h-5 text-red-500" />
+            </div>
+            <div className="space-y-3">
+              <div className="text-3xl font-black text-foreground">{goals.current.bodyFat}%</div>
+              <div className="text-sm text-muted-foreground space-y-1">
+                <p>من {goals.start.bodyFat}%</p>
+                <p>إلى {goals.target.bodyFat}%</p>
+              </div>
+              <div className="bg-secondary rounded-full h-2 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-l from-red-500 to-red-400 rounded-full transition-all"
+                  style={{ width: `${Math.min(100, fatProgress)}%` }}
+                />
+              </div>
+              <div className="text-xs font-bold text-red-600 dark:text-red-400">
+                {Math.min(100, fatProgress).toFixed(0)}% من الهدف
+              </div>
+            </div>
+            <div className="mt-4 pt-4 border-t border-border text-xs text-muted-foreground">
+              خسرت {(goals.start.bodyFat - goals.current.bodyFat).toFixed(0)}% من الدهون
+            </div>
+          </div>
+
+          {/* Timeline */}
+          <div className="bg-card border border-border rounded-2xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-foreground">الجدول</h3>
+              <Calendar className="w-5 h-5 text-blue-500" />
+            </div>
+            <div className="space-y-3">
+              <div className="text-3xl font-black text-foreground">8 أسابيع</div>
+              <div className="text-sm text-muted-foreground space-y-1">
+                <p>انطلاقاً من 1 مايو</p>
+                <p>إلى الآن 19 يونيو</p>
+              </div>
+              <div className="bg-secondary rounded-full h-2 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-l from-blue-500 to-blue-400 rounded-full transition-all"
+                  style={{ width: '67%' }}
+                />
+              </div>
+              <div className="text-xs font-bold text-blue-600 dark:text-blue-400">
+                8 من 12 أسبوع متوقع
+              </div>
+            </div>
+            <div className="mt-4 pt-4 border-t border-border text-xs text-muted-foreground">
+              4 أسابيع متبقية
+            </div>
+          </div>
+        </div>
+
+        {/* Charts */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-2 rounded-xl h-11 p-1 bg-secondary">
+            <TabsTrigger value="weight" className="rounded-lg font-semibold">
+              منحنى الوزن
+            </TabsTrigger>
+            <TabsTrigger value="measurements" className="rounded-lg font-semibold">
+              القياسات
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Weight Chart */}
+          <TabsContent value="weight" className="mt-6">
+            <div className="bg-card border border-border rounded-2xl p-6">
+              <h3 className="font-bold text-foreground mb-4">تطور الوزن الأسبوعي</h3>
+              <ResponsiveContainer width="100%" height={300}>
+                <RechartsLineChart data={displayWeightData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="week" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
+                  <YAxis domain={[83, 97]} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
+                  <Tooltip
+                    contentStyle={{
+                      background: 'hsl(var(--card))',
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '12px',
+                    }}
+                    formatter={(value) => [`${value} كجم`, 'الوزن']}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="weight"
+                    stroke="#f97316"
+                    strokeWidth={3}
+                    dot={{ fill: '#f97316', r: 5 }}
+                    activeDot={{ r: 7 }}
+                  />
+                </RechartsLineChart>
+              </ResponsiveContainer>
+            </div>
+          </TabsContent>
+
+          {/* Measurements Chart */}
+          <TabsContent value="measurements" className="mt-6">
+            <div className="bg-card border border-border rounded-2xl p-6">
+              <h3 className="font-bold text-foreground mb-4">تطور القياسات (بالسنتيمتر)</h3>
+              <ResponsiveContainer width="100%" height={300}>
+                <RechartsBarChart data={measurementsData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="week" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
+                  <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
+                  <Tooltip
+                    contentStyle={{
+                      background: 'hsl(var(--card))',
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '12px',
+                    }}
+                    formatter={(value) => [`${value} سم`, 'القياس']}
+                  />
+                  <Bar dataKey="chest" fill="#f97316" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="waist" fill="#3b82f6" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="hips" fill="#ec4899" radius={[6, 6, 0, 0]} />
+                </RechartsBarChart>
+              </ResponsiveContainer>
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        {/* Check-ins History */}
+        {fromApi && checkIns.length === 0 && (
+          <div className="bg-card border border-dashed border-border rounded-2xl p-8 text-center">
+            <p className="font-bold text-foreground mb-1">لا توجد متابعات بعد</p>
+            <p className="text-sm text-muted-foreground">أضف أول متابعة أسبوعية لبدء تتبع تقدمك الحقيقي.</p>
+          </div>
+        )}
+        <div className="space-y-4">
+          <h2 className="text-xl font-black text-foreground flex items-center gap-2">
+            <Camera className="w-5 h-5 text-orange-500" />
+            المتابعات الأسبوعية
+          </h2>
+          {checkIns.map((checkIn, i) => (
+            <div key={i} className="bg-card border border-border rounded-2xl p-6">
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <h3 className="font-bold text-foreground">الأسبوع {checkIn.week}</h3>
+                  <p className="text-sm text-muted-foreground">{checkIn.date}</p>
+                </div>
+                {checkIn.status === 'reviewed' && (
+                  <Badge className="bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400 font-semibold">
+                    <CheckCircle2 className="w-3 h-3 ml-1" />
+                    تمت المراجعة
+                  </Badge>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6 p-4 bg-secondary/30 rounded-xl">
+                <div className="text-center">
+                  <div className="text-xs text-muted-foreground mb-1">الوزن</div>
+                  <div className="font-bold text-foreground">{checkIn.weight} كجم</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-xs text-muted-foreground mb-1">الدهون</div>
+                  <div className="font-bold text-orange-500">{checkIn.bodyFat}%</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-xs text-muted-foreground mb-1">الصدر</div>
+                  <div className="font-bold text-foreground">{checkIn.measurements.chest}سم</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-xs text-muted-foreground mb-1">الخصر</div>
+                  <div className="font-bold text-foreground">{checkIn.measurements.waist}سم</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-xs text-muted-foreground mb-1">الأرجل</div>
+                  <div className="font-bold text-foreground">{checkIn.measurements.thigh}سم</div>
+                </div>
+              </div>
+
+              {/* Photos */}
+              <div className="mb-4 p-4 bg-secondary/20 rounded-xl">
+                <p className="text-xs font-bold text-muted-foreground mb-3">📸 الصور</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {['أمامي', 'جانبي', 'خلفي'].map((label, j) => (
+                    <div key={j} className="aspect-square bg-secondary rounded-lg flex items-center justify-center border-2 border-dashed border-border">
+                      <div className="text-center">
+                        <Camera className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
+                        <p className="text-xs text-muted-foreground">{label}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Notes and Feedback */}
+              <div className="grid md:grid-cols-2 gap-4">
+                {checkIn.notes && (
+                  <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 rounded-xl p-4">
+                    <p className="text-xs font-bold text-blue-700 dark:text-blue-400 mb-2">📝 ملاحظاتك</p>
+                    <p className="text-sm text-blue-600 dark:text-blue-300">{checkIn.notes}</p>
+                  </div>
+                )}
+                {checkIn.coachFeedback && (
+                  <div className="bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/20 rounded-xl p-4">
+                    <p className="text-xs font-bold text-green-700 dark:text-green-400 mb-2">💭 رد المدرب</p>
+                    <p className="text-sm text-green-600 dark:text-green-300">{checkIn.coachFeedback}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>إضافة متابعة أسبوعية</DialogTitle>
+            <DialogDescription>سجّل وزنك الحالي وملاحظاتك وسيطّلع عليها مدربك</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label className="font-semibold">الوزن (كجم) *</Label>
+              <Input type="number" step="0.1" dir="ltr" value={form.weight}
+                onChange={(e) => setForm({ ...form, weight: e.target.value })} placeholder="85.5" className="h-11" />
+            </div>
+            <div className="space-y-2">
+              <Label className="font-semibold">نسبة الدهون % (اختياري)</Label>
+              <Input type="number" step="0.1" dir="ltr" value={form.bodyFat}
+                onChange={(e) => setForm({ ...form, bodyFat: e.target.value })} placeholder="20" className="h-11" />
+            </div>
+            <div className="space-y-2">
+              <Label className="font-semibold">ملاحظات</Label>
+              <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                placeholder="كيف كان أسبوعك؟" rows={3} />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button onClick={handleAddCheckIn} disabled={submitting}
+                className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+                {submitting ? 'جاري الحفظ...' : 'حفظ المتابعة'}
+              </Button>
+              <Button onClick={() => setDialogOpen(false)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </DashboardLayout>
+  );
+}

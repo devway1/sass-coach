@@ -1,0 +1,121 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils';
+import {
+  LayoutDashboard,
+  Users,
+  UserCheck,
+  Package,
+  DollarSign,
+  FileText,
+  Bell,
+  Settings,
+  LogOut,
+  Menu,
+  Flame,
+  ChevronLeft,
+  ShieldCheck,
+} from 'lucide-react';
+import { useState } from 'react';
+import { ThemeToggle } from '@/components/shared/theme-toggle';
+
+const navItems = [
+  { href: '/admin/dashboard', label: 'الرئيسية', icon: LayoutDashboard },
+  { href: '/admin/dashboard/clients', label: 'العملاء', icon: Users },
+  { href: '/admin/dashboard/coaches', label: 'المدربين', icon: UserCheck },
+  { href: '/admin/dashboard/packages', label: 'الباقات', icon: Package },
+  { href: '/admin/dashboard/payments', label: 'المدفوعات', icon: DollarSign },
+  { href: '/admin/dashboard/blog', label: 'المدونة', icon: FileText },
+  { href: '/admin/dashboard/notifications', label: 'الإشعارات', icon: Bell },
+];
+
+export function AdminLayout({ children }: { children: React.ReactNode }) {
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const pathname = usePathname();
+
+  return (
+    <div className="min-h-screen bg-secondary/30 flex">
+      <aside
+        className={cn(
+          'hidden lg:flex flex-col bg-card border-l border-border transition-all duration-300 fixed right-0 top-0 bottom-0 z-30',
+          sidebarOpen ? 'w-60' : 'w-16'
+        )}
+      >
+        <div className="flex items-center justify-between px-4 py-5 border-b border-border">
+          {sidebarOpen ? (
+            <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
+              <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center shrink-0">
+                <Flame className="w-4 h-4 text-white" />
+              </div>
+              <div className="flex flex-col leading-none">
+                <span className="font-bold text-foreground text-sm">SASS-Coach</span>
+                <span className="text-xs text-orange-500 font-semibold flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3" />
+                  مدير النظام
+                </span>
+              </div>
+            </Link>
+          ) : (
+            <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center mx-auto">
+              <Flame className="w-4 h-4 text-white" />
+            </div>
+          )}
+          {sidebarOpen && (
+            <button onClick={() => setSidebarOpen(false)} className="text-muted-foreground hover:text-foreground">
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+          {!sidebarOpen && (
+            <button onClick={() => setSidebarOpen(true)} className="sidebar-link w-full justify-center mb-2">
+              <Menu className="w-5 h-5" />
+            </button>
+          )}
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn('sidebar-link', pathname === item.href && 'sidebar-link-active', !sidebarOpen && 'justify-center px-2')}
+            >
+              <item.icon className="w-5 h-5 shrink-0" />
+              {sidebarOpen && <span className="truncate">{item.label}</span>}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="px-2 py-4 border-t border-border space-y-1">
+          <Link href="/admin/dashboard/settings" className={cn('sidebar-link', !sidebarOpen && 'justify-center px-2')}>
+            <Settings className="w-5 h-5 shrink-0" />
+            {sidebarOpen && <span>الإعدادات</span>}
+          </Link>
+          <button className={cn('sidebar-link w-full text-destructive hover:bg-destructive/10', !sidebarOpen && 'justify-center px-2')}>
+            <LogOut className="w-5 h-5 shrink-0" />
+            {sidebarOpen && <span>تسجيل الخروج</span>}
+          </button>
+        </div>
+      </aside>
+
+      <div className={cn('flex-1 flex flex-col min-w-0 transition-all duration-300', sidebarOpen ? 'lg:mr-60' : 'lg:mr-16')}>
+        <header className="sticky top-0 z-20 bg-card/95 backdrop-blur-sm border-b border-border">
+          <div className="px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-orange-500" />
+              <span className="text-sm font-semibold text-muted-foreground">لوحة الإدارة</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <div className="w-8 h-8 bg-orange-500/20 rounded-xl flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4 text-orange-500" />
+              </div>
+            </div>
+          </div>
+        </header>
+        <main className="flex-1 p-4 sm:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}
