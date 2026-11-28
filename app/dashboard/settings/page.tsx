@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { AvatarUpload } from '@/components/dashboard/avatar-upload';
 import { Separator } from '@/components/ui/separator';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
@@ -23,6 +23,7 @@ export default function SettingsPage() {
   const [fromApi, setFromApi] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
   const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' });
   const [changingPassword, setChangingPassword] = useState(false);
 
@@ -77,6 +78,7 @@ export default function SettingsPage() {
         const user = me?.user || me;
         const tp = me?.traineeProfile || me?.profile || user?.traineeProfile || {};
         if (!cancelled && user) {
+          setAvatarUrl(user.avatarUrl || undefined);
           const parts = String(user.fullName || '').trim().split(/\s+/);
           setProfile({
             firstName: parts[0] || '',
@@ -186,20 +188,7 @@ export default function SettingsPage() {
             {/* Profile Picture */}
             <div className="bg-card border border-border rounded-2xl p-6">
               <h2 className="font-bold text-foreground mb-4">صورة البروفايل</h2>
-              <div className="flex items-center gap-6">
-                <Avatar className="h-20 w-20">
-                  <AvatarImage src="https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?h=200&w=200&fit=crop" />
-                  <AvatarFallback>أح</AvatarFallback>
-                </Avatar>
-                <div className="space-y-2">
-                  <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
-                    تحميل صورة جديدة
-                  </Button>
-                  <p className="text-xs text-muted-foreground">
-                    صيغ مدعومة: JPG, PNG, GIF (الحد الأقصى 5 MB)
-                  </p>
-                </div>
-              </div>
+              <AvatarUpload initialUrl={avatarUrl} fallback={(profile.firstName || '؟').slice(0, 1)} />
             </div>
 
             {/* Personal Information */}

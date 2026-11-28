@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { api, ApiError } from '@/lib/api';
+import { useEffect, useRef, useState } from 'react';
+import { api, ApiError, uploadImage } from '@/lib/api';
 import { toast } from 'sonner';
 import { ConfirmDeleteDialog, DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { BookOpen, Search, Plus, MoreVertical, Eye, Edit, Trash2 } from 'lucide-react';
+import { BookOpen, Search, Plus, MoreVertical, Eye, Edit, Trash2, ImagePlus, Loader2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,6 +31,7 @@ type BlogRow = {
   title: string;
   slug: string;
   excerpt: string;
+  coverImage: string;
   category: string;
   author: string;
   views: number;
@@ -44,6 +45,7 @@ const fallbackPosts: BlogRow[] = [
     id: 1,
     title: 'أفضل 5 تمارين لبناء العضلات',
     slug: 'best-5-exercises-muscle',
+    coverImage: '',
     excerpt: 'اكتشف أفضل التمارين الفعالة لبناء عضلات قوية',
     category: 'تدريب',
     author: 'أحمد محمد',
@@ -56,6 +58,7 @@ const fallbackPosts: BlogRow[] = [
     id: 2,
     title: 'دليل التغذية الشامل للرياضيين',
     slug: 'complete-nutrition-guide',
+    coverImage: '',
     excerpt: 'كل ما تحتاج لمعرفته عن التغذية السليمة',
     category: 'تغذية',
     author: 'فاطمة علي',
@@ -68,6 +71,7 @@ const fallbackPosts: BlogRow[] = [
     id: 3,
     title: 'استراتيجيات فقدان الوزن المثبتة',
     slug: 'proven-weight-loss-strategies',
+    coverImage: '',
     excerpt: 'تعرف على الطرق الفعالة والآمنة لفقدان الوزن',
     category: 'فقدان الوزن',
     author: 'محمود سالم',
@@ -80,6 +84,7 @@ const fallbackPosts: BlogRow[] = [
     id: 4,
     title: 'مبتدئ في عالم الرياضة؟ إليك خطتك',
     slug: 'beginner-fitness-plan',
+    coverImage: '',
     excerpt: 'دليل شامل للمبتدئين في عالم اللياقة البدنية',
     category: 'مبتدئين',
     author: 'هناء أحمد',
@@ -98,10 +103,41 @@ export default function AdminBlogPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingPost, setEditingPost] = useState<BlogRow | null>(null);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const coverInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState({
     title: '',
     category: 'تدريب',
+    coverImage: '',
   });
+
+  const openCreateDialog = () => {
+    setEditingPost(null);
+    setFormData({ title: '', category: 'تدريب', coverImage: '' });
+    setIsDialogOpen(true);
+  };
+
+  const openEditDialog = (post: BlogRow) => {
+    setEditingPost(post);
+    setFormData({ title: post.title, category: post.category, coverImage: post.coverImage || '' });
+    setIsDialogOpen(true);
+  };
+
+  const handleCoverUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setCoverUploading(true);
+    try {
+      const { url } = await uploadImage(file);
+      setFormData((prev) => ({ ...prev, coverImage: url }));
+      toast.success('تم رفع صورة الغلاف');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر رفع صورة الغلاف');
+    } finally {
+      setCoverUploading(false);
+      if (coverInputRef.current) coverInputRef.current.value = '';
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -115,6 +151,7 @@ export default function AdminBlogPage() {
             title: post.title,
             slug: post.slug,
             excerpt: post.excerpt || '',
+            coverImage: post.coverImage || '',
             category: post.category || 'عام',
             author: post.author?.fullName || 'SASS-Coach',
             views: post.views ?? 0,
@@ -173,26 +210,49 @@ export default function AdminBlogPage() {
   const handleAddPost = async () => {
     if (fromApi) {
       try {
-        const createdPost = await api.post<any>('/blog', {
-          title: formData.title,
-          category: formData.category,
-          content: formData.title,
-          excerpt: '',
-          isPublished: false,
-        });
-        setBlogPosts((prev) => [{
-          id: createdPost.id, title: createdPost.title, slug: createdPost.slug,
-          excerpt: createdPost.excerpt || '', category: createdPost.category || 'عام',
-          author: 'SASS-Coach', views: 0, published: !!createdPost.isPublished,
-          publishedAt: null, createdAt: (createdPost.createdAt || '').slice(0, 10),
-        }, ...prev]);
-        toast.success('تم إنشاء المقالة كمسودة — أكمل محتواها من المحرر');
+        if (editingPost) {
+          const updated = await api.patch<any>(`/blog/${editingPost.id}`, {
+            title: formData.title,
+            category: formData.category,
+            coverImage: formData.coverImage || undefined,
+          });
+          setBlogPosts((prev) => prev.map((x) => (x.id === editingPost.id ? {
+            ...x,
+            title: updated.title ?? formData.title,
+            category: updated.category || formData.category,
+            coverImage: updated.coverImage ?? formData.coverImage,
+          } : x)));
+          toast.success('تم حفظ تعديلات المقالة');
+        } else {
+          const createdPost = await api.post<any>('/blog', {
+            title: formData.title,
+            category: formData.category,
+            content: formData.title,
+            excerpt: '',
+            coverImage: formData.coverImage || undefined,
+            isPublished: false,
+          });
+          setBlogPosts((prev) => [{
+            id: createdPost.id, title: createdPost.title, slug: createdPost.slug,
+            excerpt: createdPost.excerpt || '', coverImage: createdPost.coverImage || '',
+            category: createdPost.category || 'عام',
+            author: 'SASS-Coach', views: 0, published: !!createdPost.isPublished,
+            publishedAt: null, createdAt: (createdPost.createdAt || '').slice(0, 10),
+          }, ...prev]);
+          toast.success('تم إنشاء المقالة كمسودة — أكمل محتواها من المحرر');
+        }
       } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء المقالة');
+        toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ المقالة');
         return;
       }
+    } else if (editingPost) {
+      // Demo mode: reflect the edit locally so the UI stays consistent.
+      setBlogPosts((prev) => prev.map((x) => (x.id === editingPost.id
+        ? { ...x, title: formData.title, category: formData.category, coverImage: formData.coverImage }
+        : x)));
     }
-    setFormData({ title: '', category: 'تدريب' });
+    setFormData({ title: '', category: 'تدريب', coverImage: '' });
+    setEditingPost(null);
     setIsDialogOpen(false);
   };
 
@@ -211,16 +271,16 @@ export default function AdminBlogPage() {
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              <Button onClick={openCreateDialog} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
                 <Plus className="w-4 h-4 ml-2" />
                 مقالة جديدة
               </Button>
             </DialogTrigger>
             <DialogContent className="rounded-2xl">
               <DialogHeader>
-                <DialogTitle>إنشاء مقالة جديدة</DialogTitle>
+                <DialogTitle>{editingPost ? 'تعديل المقالة' : 'إنشاء مقالة جديدة'}</DialogTitle>
                 <DialogDescription>
-                  قم بملء البيانات أدناه لإنشاء مقالة جديدة
+                  {editingPost ? 'عدّل بيانات المقالة وصورة غلافها' : 'قم بملء البيانات أدناه لإنشاء مقالة جديدة'}
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
@@ -248,12 +308,47 @@ export default function AdminBlogPage() {
                     <option value="صحة">صحة</option>
                   </select>
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cover-image" className="text-sm font-medium">صورة الغلاف</Label>
+                  {formData.coverImage && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={formData.coverImage} alt="غلاف المقالة" className="w-full h-40 object-cover rounded-lg border border-border" />
+                  )}
+                  <div className="flex gap-2">
+                    <Input
+                      id="cover-image"
+                      placeholder="رابط صورة الغلاف https://..."
+                      dir="ltr"
+                      value={formData.coverImage}
+                      onChange={(e) => setFormData({ ...formData, coverImage: e.target.value })}
+                      className="rounded-lg flex-1"
+                    />
+                    <input
+                      ref={coverInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleCoverUpload(e.target.files?.[0])}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => coverInputRef.current?.click()}
+                      disabled={coverUploading}
+                      className="rounded-lg shrink-0"
+                    >
+                      {coverUploading ? <Loader2 className="w-4 h-4 ml-1 animate-spin" /> : <ImagePlus className="w-4 h-4 ml-1" />}
+                      {coverUploading ? 'جاري الرفع...' : 'رفع صورة'}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">ارفع صورة من جهازك أو الصق رابطاً جاهزاً — سيظهر الغلاف في صفحة المدونة.</p>
+                </div>
                 <div className="flex gap-3 pt-4">
                   <Button
                     onClick={handleAddPost}
                     className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
                   >
-                    إنشاء المقالة
+                    {editingPost ? 'حفظ التعديلات' : 'إنشاء المقالة'}
                   </Button>
                   <Button
                     onClick={() => setIsDialogOpen(false)}
@@ -329,9 +424,15 @@ export default function AdminBlogPage() {
                 {filteredPosts.map((post) => (
                   <tr key={post.id} className="hover:bg-secondary/20 transition-colors">
                     <td className="px-6 py-4">
-                      <div>
-                        <p className="font-medium text-foreground">{post.title}</p>
-                        <p className="text-xs text-muted-foreground mt-1">{post.excerpt}</p>
+                      <div className="flex items-center gap-3">
+                        {post.coverImage && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={post.coverImage} alt="" className="w-12 h-12 rounded-lg object-cover border border-border shrink-0" />
+                        )}
+                        <div>
+                          <p className="font-medium text-foreground">{post.title}</p>
+                          <p className="text-xs text-muted-foreground mt-1">{post.excerpt}</p>
+                        </div>
                       </div>
                     </td>
                     <td className="px-6 py-4">
@@ -365,7 +466,7 @@ export default function AdminBlogPage() {
                             <Eye className="w-4 h-4 ml-2" />
                             عرض
                           </DropdownMenuItem>
-                          <DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => openEditDialog(post)}>
                             <Edit className="w-4 h-4 ml-2" />
                             تعديل
                           </DropdownMenuItem>

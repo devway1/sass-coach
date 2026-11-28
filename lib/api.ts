@@ -110,6 +110,88 @@ export async function apiRequest<T = any>(path: string, options: RequestOptions 
   return (json?.data !== undefined ? json.data : json) as T;
 }
 
+/**
+ * Multipart upload counterpart of apiRequest: sends FormData WITHOUT setting
+ * Content-Type manually (the browser adds the multipart boundary), attaches
+ * the access token, and performs the same one-shot 401 refresh + retry.
+ */
+export async function apiUpload<T = any>(path: string, formData: FormData): Promise<T> {
+  const doFetch = () =>
+    fetch(`${API_URL}${path}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        ...(tokenStore.access ? { Authorization: `Bearer ${tokenStore.access}` } : {}),
+      },
+      body: formData,
+    });
+
+  let res = await doFetch();
+
+  if (res.status === 401) {
+    const refreshed = await tryRefresh();
+    if (refreshed) res = await doFetch();
+  }
+
+  let json: any = null;
+  try { json = await res.json(); } catch { /* empty body */ }
+
+  if (!res.ok) {
+    throw new ApiError(res.status, json?.error || 'حدث خطأ في الاتصال بالخادم', json?.code);
+  }
+  return (json?.data !== undefined ? json.data : json) as T;
+}
+
+/** Progress photo angles supported by the backend (PhotoType enum). */
+export type ProgressPhotoType = 'FRONT' | 'SIDE' | 'SIDE_LEFT' | 'SIDE_RIGHT' | 'BACK';
+
+export const PHOTO_TYPE_LABELS: Record<ProgressPhotoType, string> = {
+  FRONT: 'أمامي',
+  SIDE: 'جانبي',
+  SIDE_LEFT: 'جانبي أيسر',
+  SIDE_RIGHT: 'جانبي أيمن',
+  BACK: 'خلفي',
+};
+
+export interface ProgressPhoto {
+  id: string;
+  url: string;
+  type: ProgressPhotoType;
+  checkInId?: string | null;
+  weight?: number | null;
+  notes?: string | null;
+  createdAt: string;
+}
+
+/** Upload the current user's profile picture. Resolves with the new avatar URL. */
+export async function uploadAvatar(file: File): Promise<{ avatarUrl: string }> {
+  const fd = new FormData();
+  fd.append('avatar', file);
+  return apiUpload<{ avatarUrl: string }>('/auth/me/avatar', fd);
+}
+
+/** Upload one trainee progress photo of the given angle. Resolves with the created photo row. */
+export async function uploadProgressPhoto(
+  file: File,
+  type: ProgressPhotoType,
+  extra?: { checkInId?: string; weight?: number; notes?: string }
+): Promise<ProgressPhoto> {
+  const fd = new FormData();
+  fd.append('photo', file);
+  fd.append('type', type);
+  if (extra?.checkInId) fd.append('checkInId', extra.checkInId);
+  if (extra?.weight !== undefined) fd.append('weight', String(extra.weight));
+  if (extra?.notes) fd.append('notes', extra.notes);
+  return apiUpload<ProgressPhoto>('/progress-photos/upload', fd);
+}
+
+/** Generic staff image upload (blog covers etc.). Resolves with the stored file URL. */
+export async function uploadImage(file: File): Promise<{ url: string }> {
+  const fd = new FormData();
+  fd.append('image', file);
+  return apiUpload<{ url: string }>('/uploads/image', fd);
+}
+
 export const api = {
   get: <T = any>(path: string, options?: RequestOptions) => apiRequest<T>(path, { ...options, method: 'GET' }),
   post: <T = any>(path: string, body?: unknown, options?: RequestOptions) => apiRequest<T>(path, { ...options, method: 'POST', body }),

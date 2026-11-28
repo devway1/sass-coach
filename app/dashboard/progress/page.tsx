@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { api, ApiError, tokenStore } from '@/lib/api';
+import { useEffect, useRef, useState } from 'react';
+import { api, ApiError, PHOTO_TYPE_LABELS, ProgressPhoto, ProgressPhotoType, tokenStore, uploadProgressPhoto } from '@/lib/api';
 import { toast } from 'sonner';
 import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
 import { Input } from '@/components/ui/input';
@@ -31,6 +31,9 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  ImagePlus,
+  Loader2,
+  Upload,
 } from 'lucide-react';
 import {
   LineChart as RechartsLineChart,
@@ -61,12 +64,16 @@ const measurementsData = [
   { week: 'الأسبوع 8', chest: 98, waist: 88, hips: 99, arm: 32, thigh: 54 },
 ];
 
+/** The four angles a trainee uploads, in display order. */
+const PHOTO_SLOTS: ProgressPhotoType[] = ['FRONT', 'SIDE_LEFT', 'SIDE_RIGHT', 'BACK'];
+
 type CheckInRow = {
   week: number;
   date: string;
   weight: number;
   bodyFat: number;
   photos: { front: string; side: string; back: string };
+  photoList: ProgressPhoto[];
   measurements: { chest: number; waist: number; hips: number; arm: number; thigh: number };
   notes: string;
   status: string;
@@ -80,6 +87,7 @@ const fallbackCheckIns: CheckInRow[] = [
     weight: 86.1,
     bodyFat: 18,
     photos: { front: 'photo1.jpg', side: 'photo2.jpg', back: 'photo3.jpg' },
+    photoList: [],
     measurements: { chest: 98, waist: 88, hips: 99, arm: 32, thigh: 54 },
     notes: 'شعرت بتحسن كبير، الطاقة عالية جداً',
     status: 'reviewed',
@@ -91,6 +99,7 @@ const fallbackCheckIns: CheckInRow[] = [
     weight: 87.3,
     bodyFat: 19.5,
     photos: { front: 'photo1.jpg', side: 'photo2.jpg', back: 'photo3.jpg' },
+    photoList: [],
     measurements: { chest: 99, waist: 90, hips: 101, arm: 33, thigh: 55 },
     notes: 'متعب قليلاً لكن ملتزم بالخطة',
     status: 'reviewed',
@@ -102,6 +111,7 @@ const fallbackCheckIns: CheckInRow[] = [
     weight: 88.5,
     bodyFat: 20,
     photos: { front: 'photo1.jpg', side: 'photo2.jpg', back: 'photo3.jpg' },
+    photoList: [],
     measurements: { chest: 100, waist: 91, hips: 102, arm: 33.5, thigh: 56 },
     notes: 'الالتزام مستمر، بدأت أشعر بفرق',
     status: 'reviewed',
@@ -115,9 +125,83 @@ const goals = {
   current: { weight: 86.1, bodyFat: 18 },
 };
 
+/** One labelled upload slot for a single photo angle (front / side-left / side-right / back). */
+function PhotoUploadSlot({
+  type,
+  latestUrl,
+  onUploaded,
+}: {
+  type: ProgressPhotoType;
+  latestUrl?: string;
+  onUploaded: (photo: ProgressPhoto) => void;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const pick = (f: File | undefined) => {
+    if (!f) return;
+    if (preview) URL.revokeObjectURL(preview);
+    setFile(f);
+    setPreview(URL.createObjectURL(f));
+  };
+
+  const upload = async () => {
+    if (!file) return;
+    if (!tokenStore.access) { toast.error('سجّل الدخول أولاً لرفع صور حقيقية'); return; }
+    setUploading(true);
+    try {
+      const photo = await uploadProgressPhoto(file, type);
+      onUploaded(photo);
+      setFile(null);
+      if (preview) URL.revokeObjectURL(preview);
+      setPreview(null);
+      if (inputRef.current) inputRef.current.value = '';
+      toast.success(`تم رفع الصورة (${PHOTO_TYPE_LABELS[type]})`);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر رفع الصورة');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const shown = preview || latestUrl;
+  return (
+    <div className="border border-border rounded-xl p-3 space-y-3 bg-secondary/20">
+      <p className="text-sm font-bold text-foreground text-center">{PHOTO_TYPE_LABELS[type]}</p>
+      <div className="aspect-square bg-secondary rounded-lg overflow-hidden flex items-center justify-center border-2 border-dashed border-border">
+        {shown ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={shown} alt={PHOTO_TYPE_LABELS[type]} className="w-full h-full object-cover" />
+        ) : (
+          <div className="text-center">
+            <Camera className="w-6 h-6 text-muted-foreground mx-auto mb-1" />
+            <p className="text-xs text-muted-foreground">لا توجد صورة بعد</p>
+          </div>
+        )}
+      </div>
+      <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} className="flex-1 rounded-lg" disabled={uploading}>
+          <ImagePlus className="w-4 h-4 ml-1" />
+          {file ? 'تغيير' : 'اختيار'}
+        </Button>
+        <Button type="button" onClick={upload} disabled={!file || uploading} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+          {uploading ? <Loader2 className="w-4 h-4 ml-1 animate-spin" /> : <Upload className="w-4 h-4 ml-1" />}
+          {uploading ? 'جاري الرفع...' : 'رفع'}
+        </Button>
+      </div>
+      {latestUrl && !preview && <p className="text-[11px] text-green-600 dark:text-green-400 text-center font-semibold">✓ توجد صورة مرفوعة لهذه الزاوية</p>}
+    </div>
+  );
+}
+
 export default function ProgressPage() {
   const [activeTab, setActiveTab] = useState('weight');
   const [checkIns, setCheckIns] = useState<CheckInRow[]>(fallbackCheckIns);
+  const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
+  const [photosFromApi, setPhotosFromApi] = useState(false);
   const [fromApi, setFromApi] = useState(false);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -137,6 +221,7 @@ export default function ProgressPage() {
             weight: c.weight,
             bodyFat: c.bodyFat ?? 0,
             photos: { front: '', side: '', back: '' },
+            photoList: Array.isArray(c.photos) ? c.photos : [],
             measurements: {
               chest: c.measurements?.chest ?? 0,
               waist: c.measurements?.waist ?? 0,
@@ -156,6 +241,15 @@ export default function ProgressPage() {
       } catch { /* not logged in / API down — demo data stays, labelled */ } finally {
         if (!cancelled) setLoading(false);
       }
+      // Progress photos are independent of check-ins: fetch them separately so
+      // a photos failure never hides real check-in data (and vice versa).
+      try {
+        const list = await api.get<ProgressPhoto[]>('/progress-photos');
+        if (!cancelled && Array.isArray(list)) {
+          setPhotos(list);
+          setPhotosFromApi(true);
+        }
+      } catch { /* API down — upload section explains via DemoBadge above */ }
     })();
     return () => { cancelled = true; };
   }, []);
@@ -180,6 +274,7 @@ export default function ProgressPage() {
         week: createdCi.weekNumber, date: (createdCi.createdAt || '').slice(0, 10),
         weight: createdCi.weight, bodyFat: createdCi.bodyFat ?? 0,
         photos: { front: '', side: '', back: '' },
+        photoList: [],
         measurements: { chest: 0, waist: 0, hips: 0, arm: 0, thigh: 0 },
         notes: createdCi.notes || '', status: 'pending', coachFeedback: '',
       }, ...prev]);
@@ -371,6 +466,52 @@ export default function ProgressPage() {
           </TabsContent>
         </Tabs>
 
+        {/* Progress Photos Upload — the four angles */}
+        <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
+          <div>
+            <h2 className="text-xl font-black text-foreground flex items-center gap-2">
+              <Camera className="w-5 h-5 text-orange-500" />
+              صور التقدم
+            </h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              ارفع صورك من أربع زوايا — أمامي، جانبي أيسر، جانبي أيمن، خلفي — ليتابع مدربك تطورك بصرياً.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {PHOTO_SLOTS.map((type) => (
+              <PhotoUploadSlot
+                key={type}
+                type={type}
+                latestUrl={photos.find((p) => p.type === type)?.url}
+                onUploaded={(photo) => { setPhotos((prev) => [photo, ...prev]); setPhotosFromApi(true); }}
+              />
+            ))}
+          </div>
+
+          {/* All uploaded photos from the API */}
+          {photosFromApi && (
+            <div className="pt-2">
+              <h3 className="font-bold text-foreground mb-3">صوري المرفوعة ({photos.length})</h3>
+              {photos.length === 0 ? (
+                <p className="text-sm text-muted-foreground">لا توجد صور مرفوعة بعد — اختر صورة من أحد الأقسام بالأعلى ثم اضغط «رفع».</p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {photos.map((photo) => (
+                    <figure key={photo.id} className="border border-border rounded-xl overflow-hidden bg-secondary/20">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photo.url} alt={PHOTO_TYPE_LABELS[photo.type] || photo.type} className="w-full aspect-square object-cover" />
+                      <figcaption className="p-2 flex items-center justify-between text-xs">
+                        <span className="font-bold text-foreground">{PHOTO_TYPE_LABELS[photo.type] || photo.type}</span>
+                        <span className="text-muted-foreground">{new Date(photo.createdAt).toLocaleDateString('ar-EG')}</span>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Check-ins History */}
         {fromApi && checkIns.length === 0 && (
           <div className="bg-card border border-dashed border-border rounded-2xl p-8 text-center">
@@ -421,19 +562,38 @@ export default function ProgressPage() {
                 </div>
               </div>
 
-              {/* Photos */}
+              {/* Photos — real uploaded photos for this check-in, by angle */}
               <div className="mb-4 p-4 bg-secondary/20 rounded-xl">
                 <p className="text-xs font-bold text-muted-foreground mb-3">📸 الصور</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {['أمامي', 'جانبي', 'خلفي'].map((label, j) => (
-                    <div key={j} className="aspect-square bg-secondary rounded-lg flex items-center justify-center border-2 border-dashed border-border">
-                      <div className="text-center">
-                        <Camera className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
-                        <p className="text-xs text-muted-foreground">{label}</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {PHOTO_SLOTS.map((type) => {
+                    const photo = checkIn.photoList.find((p) => p.type === type);
+                    return (
+                      <div key={type} className="aspect-square bg-secondary rounded-lg overflow-hidden flex items-center justify-center border-2 border-dashed border-border">
+                        {photo ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={photo.url} alt={PHOTO_TYPE_LABELS[type]} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="text-center">
+                            <Camera className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
+                            <p className="text-xs text-muted-foreground">{PHOTO_TYPE_LABELS[type]}</p>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
+                {/* Legacy single "SIDE" photos (uploaded before the left/right split) */}
+                {checkIn.photoList.some((p) => p.type === 'SIDE') && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+                    {checkIn.photoList.filter((p) => p.type === 'SIDE').map((photo) => (
+                      <div key={photo.id} className="aspect-square bg-secondary rounded-lg overflow-hidden border-2 border-dashed border-border">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={photo.url} alt={PHOTO_TYPE_LABELS.SIDE} className="w-full h-full object-cover" />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Notes and Feedback */}

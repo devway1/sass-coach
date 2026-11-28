@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
+import { AvatarUpload } from '@/components/dashboard/avatar-upload';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -46,6 +47,10 @@ export default function CoachSettingsPage() {
 
           {/* Profile */}
           <TabsContent value="profile" className="space-y-6 mt-6">
+            <div className="bg-card border border-border rounded-2xl p-6">
+              <h2 className="font-bold text-foreground mb-4">صورة البروفايل</h2>
+              <AvatarUpload fallback="م" />
+            </div>
             <div className="bg-card border border-border rounded-2xl p-6 space-y-6">
               <h2 className="font-bold text-foreground text-lg flex items-center gap-2">
                 <User className="w-5 h-5 text-orange-500" />

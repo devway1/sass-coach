@@ -5,6 +5,7 @@ import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
 import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
+import { AvatarUpload } from '@/components/dashboard/avatar-upload';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -120,6 +121,10 @@ export default function AdminSettingsPage() {
 
           {/* General Settings */}
           <TabsContent value="general" className="space-y-6 mt-6">
+            <div className="bg-card border border-border rounded-2xl p-6">
+              <h2 className="font-bold text-foreground mb-4">صورة حساب المدير</h2>
+              <AvatarUpload fallback="د" />
+            </div>
             <div className="bg-card border border-border rounded-2xl p-6 space-y-6">
               <h2 className="font-bold text-foreground text-lg">إعدادات عامة</h2>
 
