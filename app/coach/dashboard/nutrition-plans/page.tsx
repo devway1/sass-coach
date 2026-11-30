@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
 import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
@@ -8,8 +8,9 @@ import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Utensils, Search, Plus, MoreVertical, Calendar, Apple, Trash2 } from 'lucide-react';
+import { Utensils, Search, Plus, MoreVertical, Calendar, Apple, Trash2, Pencil, Clock } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,39 +24,138 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 
+/* ---------------------------------- types --------------------------------- */
+
+type PlanStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+
 type PlanRow = {
-  id: string | number;
+  id: string;
   title: string;
   client: string;
+  status: PlanStatus;
   calories: number;
   protein: number;
   carbs: number;
   fats: number;
   meals: number;
   createdAt: string;
-  active: boolean;
 };
 
 type TraineeOption = { id: string; name: string };
-type MealDraft = { name: string; time: string; calories: string; foodsText: string };
+
+type FoodDraft = {
+  name: string;
+  quantity: string;
+  unit: string;
+  calories: string;
+  proteinG: string;
+  carbsG: string;
+  fatsG: string;
+};
+
+type MealDraft = {
+  name: string;
+  time: string;
+  foods: FoodDraft[];
+};
+
+type PlanForm = {
+  title: string;
+  description: string;
+  traineeId: string;
+  status: PlanStatus;
+  startDate: string;
+  endDate: string;
+};
+
+const STATUS_LABELS: Record<PlanStatus, string> = {
+  DRAFT: 'مسودة',
+  ACTIVE: 'نشطة',
+  ARCHIVED: 'مؤرشفة',
+};
+
+const STATUS_BADGE: Record<PlanStatus, string> = {
+  DRAFT: 'bg-amber-500/20 text-amber-700 dark:text-amber-400',
+  ACTIVE: 'bg-green-500/20 text-green-700 dark:text-green-400',
+  ARCHIVED: 'bg-secondary text-muted-foreground',
+};
+
+const FOOD_UNITS = ['جم', 'مل', 'قطعة', 'حبة', 'ملعقة', 'ملعقة صغيرة', 'كوب', 'شريحة', 'علبة'];
+
+/* --------------------------------- helpers -------------------------------- */
+
+const num = (v: string): number => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+const emptyFood = (): FoodDraft => ({
+  name: '', quantity: '1', unit: 'جم', calories: '', proteinG: '', carbsG: '', fatsG: '',
+});
+
+const emptyMeal = (name = ''): MealDraft => ({ name, time: '', foods: [emptyFood()] });
+
+function mealTotals(meal: MealDraft) {
+  return meal.foods.reduce(
+    (acc, f) => ({
+      calories: acc.calories + num(f.calories),
+      proteinG: acc.proteinG + num(f.proteinG),
+      carbsG: acc.carbsG + num(f.carbsG),
+      fatsG: acc.fatsG + num(f.fatsG),
+    }),
+    { calories: 0, proteinG: 0, carbsG: 0, fatsG: 0 }
+  );
+}
 
 function mapPlan(p: any): PlanRow {
   return {
     id: p.id,
     title: p.title,
     client: p.trainee?.fullName || '',
+    status: (p.status as PlanStatus) || 'ACTIVE',
     calories: p.totalCalories ?? 0,
     protein: p.proteinG ?? 0,
     carbs: p.carbsG ?? 0,
     fats: p.fatsG ?? 0,
     meals: p.meals?.length ?? 0,
     createdAt: (p.createdAt || '').slice(0, 10),
-    active: p.status ? p.status === 'ACTIVE' : true,
   };
 }
+
+/** Map a full API plan (GET /nutrition-plans/:id) into editor drafts. */
+function planToDrafts(p: any): { form: PlanForm; meals: MealDraft[] } {
+  return {
+    form: {
+      title: p.title || '',
+      description: p.description || '',
+      traineeId: p.traineeId || p.trainee?.id || '',
+      status: (p.status as PlanStatus) || 'ACTIVE',
+      startDate: (p.startDate || '').slice(0, 10),
+      endDate: (p.endDate || '').slice(0, 10),
+    },
+    meals: (p.meals || []).map((m: any) => ({
+      name: m.name || '',
+      time: m.time || '',
+      foods: (m.foods || []).map((f: any) => ({
+        name: f.name || '',
+        quantity: String(f.quantity ?? 1),
+        unit: f.unit || 'جم',
+        calories: f.calories != null ? String(f.calories) : '',
+        proteinG: f.proteinG != null ? String(f.proteinG) : '',
+        carbsG: f.carbsG != null ? String(f.carbsG) : '',
+        fatsG: f.fatsG != null ? String(f.fatsG) : '',
+      })),
+    })),
+  };
+}
+
+const selectCls =
+  'w-full px-3 py-2 border border-border rounded-lg bg-card text-foreground text-sm';
+const numInputCls = 'rounded-lg h-9 px-2 text-sm';
+
+/* ---------------------------------- page ---------------------------------- */
 
 export default function CoachNutritionPlansPage() {
   const [plans, setPlans] = useState<PlanRow[]>([]);
@@ -64,19 +164,22 @@ export default function CoachNutritionPlansPage() {
   const [deleteTarget, setDeleteTarget] = useState<PlanRow | null>(null);
   const [trainees, setTrainees] = useState<TraineeOption[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  // Editor state
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editorLoading, setEditorLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [formData, setFormData] = useState({
-    title: '',
-    traineeId: '',
-    calories: '',
-    protein: '',
-    carbs: '',
-    fats: '',
+  const [form, setForm] = useState<PlanForm>({
+    title: '', description: '', traineeId: '', status: 'ACTIVE', startDate: '', endDate: '',
   });
-  const [mealDrafts, setMealDrafts] = useState<MealDraft[]>([
-    { name: 'الإفطار', time: '08:00', calories: '', foodsText: '' },
-  ]);
+  const [meals, setMeals] = useState<MealDraft[]>([emptyMeal('الإفطار')]);
+
+  const loadPlans = async () => {
+    const data = await api.get<any>('/nutrition-plans');
+    const items = Array.isArray(data) ? data : data?.items || [];
+    setPlans(items.map(mapPlan));
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -92,61 +195,133 @@ export default function CoachNutritionPlansPage() {
         const list = await api.get<any>('/coaches/me/trainees');
         const items = Array.isArray(list) ? list : list?.items || [];
         if (!cancelled) setTrainees(items.map((u: any) => ({ id: u.id, name: u.fullName })));
-      } catch { /* trainee select stays empty; the load error above covers it */ } finally {
+      } catch { /* trainee select stays empty */ } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
   }, []);
 
-  const filteredPlans = plans.filter(plan =>
-    plan.title.includes(searchQuery) || plan.client.includes(searchQuery)
+  const filteredPlans = plans.filter(
+    (plan) => plan.title.includes(searchQuery) || plan.client.includes(searchQuery)
   );
 
-  const updateMeal = (idx: number, patch: Partial<MealDraft>) =>
-    setMealDrafts((prev) => prev.map((m, i) => (i === idx ? { ...m, ...patch } : m)));
+  const totals = useMemo(
+    () =>
+      meals.reduce(
+        (acc, m) => {
+          const t = mealTotals(m);
+          return {
+            calories: acc.calories + t.calories,
+            proteinG: acc.proteinG + t.proteinG,
+            carbsG: acc.carbsG + t.carbsG,
+            fatsG: acc.fatsG + t.fatsG,
+          };
+        },
+        { calories: 0, proteinG: 0, carbsG: 0, fatsG: 0 }
+      ),
+    [meals]
+  );
 
-  const handleAddPlan = async () => {
-    if (!formData.title.trim()) { toast.error('أدخل اسم الخطة'); return; }
-    if (!formData.traineeId) { toast.error('اختر المتدرب'); return; }
-    // Meals matching nutritionPlanSchema: name/time/calories + foods[] parsed
-    // from a comma/semicolon separated text (quantity 1, unit 'g' defaults).
-    const meals = mealDrafts
+  /* ------------------------------ editor logic ----------------------------- */
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({ title: '', description: '', traineeId: '', status: 'ACTIVE', startDate: '', endDate: '' });
+    setMeals([emptyMeal('الإفطار')]);
+    setEditorOpen(true);
+  };
+
+  const openEdit = async (plan: PlanRow) => {
+    setEditorLoading(true);
+    try {
+      const full = await api.get<any>(`/nutrition-plans/${plan.id}`);
+      const { form: f, meals: m } = planToDrafts(full);
+      setForm(f);
+      setMeals(m.length ? m : [emptyMeal('الإفطار')]);
+      setEditingId(plan.id);
+      setEditorOpen(true);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل الخطة للتعديل');
+    } finally {
+      setEditorLoading(false);
+    }
+  };
+
+  const updateMeal = (idx: number, patch: Partial<MealDraft>) =>
+    setMeals((prev) => prev.map((m, i) => (i === idx ? { ...m, ...patch } : m)));
+
+  const updateFood = (mealIdx: number, foodIdx: number, patch: Partial<FoodDraft>) =>
+    setMeals((prev) =>
+      prev.map((m, i) =>
+        i === mealIdx
+          ? { ...m, foods: m.foods.map((f, j) => (j === foodIdx ? { ...f, ...patch } : f)) }
+          : m
+      )
+    );
+
+  const handleSave = async () => {
+    if (form.title.trim().length < 2) { toast.error('أدخل اسم الخطة (حرفان على الأقل)'); return; }
+    if (!editingId && !form.traineeId) { toast.error('اختر المتدرب'); return; }
+
+    const mealsPayload = meals
       .filter((m) => m.name.trim())
-      .map((m, i) => ({
-        name: m.name.trim(),
-        time: m.time.trim() || undefined,
-        calories: Number(m.calories) || 0,
-        sortOrder: i,
-        foods: m.foodsText
-          .split(/[;,\n،]/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .map((name) => ({ name, quantity: 1, unit: 'g' })),
-      }));
-    const payload = {
-      title: formData.title.trim(),
-      traineeId: formData.traineeId,
-      totalCalories: Number(formData.calories) || 0,
-      proteinG: Number(formData.protein) || 0,
-      carbsG: Number(formData.carbs) || 0,
-      fatsG: Number(formData.fats) || 0,
-      meals,
+      .map((m, i) => {
+        const t = mealTotals(m);
+        return {
+          name: m.name.trim(),
+          time: m.time.trim() || undefined,
+          calories: Math.round(t.calories),
+          proteinG: Math.round(t.proteinG * 10) / 10,
+          carbsG: Math.round(t.carbsG * 10) / 10,
+          fatsG: Math.round(t.fatsG * 10) / 10,
+          sortOrder: i,
+          foods: m.foods
+            .filter((f) => f.name.trim())
+            .map((f) => ({
+              name: f.name.trim(),
+              quantity: num(f.quantity) || 1,
+              unit: f.unit || 'جم',
+              calories: Math.round(num(f.calories)),
+              proteinG: num(f.proteinG),
+              carbsG: num(f.carbsG),
+              fatsG: num(f.fatsG),
+            })),
+        };
+      });
+
+    const payload: Record<string, unknown> = {
+      title: form.title.trim(),
+      description: form.description.trim() || undefined,
+      status: form.status,
+      totalCalories: Math.round(totals.calories),
+      proteinG: Math.round(totals.proteinG * 10) / 10,
+      carbsG: Math.round(totals.carbsG * 10) / 10,
+      fatsG: Math.round(totals.fatsG * 10) / 10,
+      meals: mealsPayload,
     };
+    if (form.startDate) payload.startDate = new Date(form.startDate).toISOString();
+    if (form.endDate) payload.endDate = new Date(form.endDate).toISOString();
+    if (!editingId) payload.traineeId = form.traineeId;
+
     setSaving(true);
     try {
-      const created = await api.post<any>('/nutrition-plans', payload);
-      setPlans((prev) => [mapPlan(created), ...prev]);
-      toast.success('تم إنشاء الخطة الغذائية');
+      if (editingId) {
+        const updated = await api.patch<any>(`/nutrition-plans/${editingId}`, payload);
+        setPlans((prev) => prev.map((p) => (p.id === editingId ? mapPlan(updated) : p)));
+        toast.success('تم حفظ تعديلات الخطة الغذائية');
+      } else {
+        const created = await api.post<any>('/nutrition-plans', payload);
+        setPlans((prev) => [mapPlan(created), ...prev]);
+        toast.success('تم إنشاء الخطة الغذائية');
+      }
+      setEditorOpen(false);
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء الخطة');
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ الخطة');
+      try { await loadPlans(); } catch { /* keep current list */ }
+    } finally {
       setSaving(false);
-      return;
     }
-    setSaving(false);
-    setFormData({ title: '', traineeId: '', calories: '', protein: '', carbs: '', fats: '' });
-    setMealDrafts([{ name: 'الإفطار', time: '08:00', calories: '', foodsText: '' }]);
-    setIsDialogOpen(false);
   };
 
   const handleDelete = async () => {
@@ -162,6 +337,8 @@ export default function CoachNutritionPlansPage() {
     setPlans((prev) => prev.filter((p) => p.id !== deleteTarget.id));
     setDeleteTarget(null);
   };
+
+  /* --------------------------------- render -------------------------------- */
 
   return (
     <CoachLayout>
@@ -180,172 +357,10 @@ export default function CoachNutritionPlansPage() {
               ) : null}
             </div>
           </div>
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
-                <Plus className="w-4 h-4 ml-2" />
-                خطة جديدة
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="rounded-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>إنشاء خطة غذائية جديدة</DialogTitle>
-                <DialogDescription>
-                  قم بملء البيانات أدناه لإنشاء خطة غذائية جديدة
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="plan-title" className="text-sm font-medium">اسم الخطة</Label>
-                  <Input
-                    id="plan-title"
-                    placeholder="مثال: خطة حرق الدهون"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="rounded-lg"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="plan-trainee" className="text-sm font-medium">المتدرب</Label>
-                  <select
-                    id="plan-trainee"
-                    value={formData.traineeId}
-                    onChange={(e) => setFormData({ ...formData, traineeId: e.target.value })}
-                    className="w-full px-4 py-2 border border-border rounded-lg bg-card text-foreground"
-                  >
-                    <option value="">-- اختر متدرب --</option>
-                    {trainees.map((t) => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
-                    ))}
-                  </select>
-                  {trainees.length === 0 && (
-                    <p className="text-xs text-muted-foreground">لا يوجد متدربون مرتبطون بك بعد.</p>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label htmlFor="plan-calories" className="text-sm font-medium">السعرات اليومية</Label>
-                    <Input
-                      id="plan-calories"
-                      type="number"
-                      placeholder="2000"
-                      value={formData.calories}
-                      onChange={(e) => setFormData({ ...formData, calories: e.target.value })}
-                      className="rounded-lg"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="plan-protein" className="text-sm font-medium">البروتين (جم)</Label>
-                    <Input
-                      id="plan-protein"
-                      type="number"
-                      placeholder="150"
-                      value={formData.protein}
-                      onChange={(e) => setFormData({ ...formData, protein: e.target.value })}
-                      className="rounded-lg"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="plan-carbs" className="text-sm font-medium">الكربوهيدرات (جم)</Label>
-                    <Input
-                      id="plan-carbs"
-                      type="number"
-                      placeholder="200"
-                      value={formData.carbs}
-                      onChange={(e) => setFormData({ ...formData, carbs: e.target.value })}
-                      className="rounded-lg"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="plan-fats" className="text-sm font-medium">الدهون (جم)</Label>
-                    <Input
-                      id="plan-fats"
-                      type="number"
-                      placeholder="60"
-                      value={formData.fats}
-                      onChange={(e) => setFormData({ ...formData, fats: e.target.value })}
-                      className="rounded-lg"
-                    />
-                  </div>
-                </div>
-
-                {/* Meals builder */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-sm font-medium">الوجبات</Label>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="rounded-lg"
-                      onClick={() => setMealDrafts((prev) => [...prev, { name: '', time: '', calories: '', foodsText: '' }])}
-                    >
-                      <Plus className="w-3.5 h-3.5 ml-1" /> إضافة وجبة
-                    </Button>
-                  </div>
-                  {mealDrafts.map((meal, idx) => (
-                    <div key={idx} className="border border-border rounded-xl p-3 space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Input
-                          placeholder="اسم الوجبة (مثال: الإفطار)"
-                          value={meal.name}
-                          onChange={(e) => updateMeal(idx, { name: e.target.value })}
-                          className="rounded-lg"
-                        />
-                        <Input
-                          placeholder="الوقت 08:00"
-                          value={meal.time}
-                          onChange={(e) => updateMeal(idx, { time: e.target.value })}
-                          className="rounded-lg w-28"
-                        />
-                        <Input
-                          type="number"
-                          placeholder="سعرات"
-                          value={meal.calories}
-                          onChange={(e) => updateMeal(idx, { calories: e.target.value })}
-                          className="rounded-lg w-28"
-                        />
-                        {mealDrafts.length > 1 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="rounded-lg h-9 w-9 p-0 shrink-0"
-                            onClick={() => setMealDrafts((prev) => prev.filter((_, i) => i !== idx))}
-                          >
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        )}
-                      </div>
-                      <Input
-                        placeholder="الأطعمة مفصولة بفاصلة (اختياري — مثال: بيض مسلوق، شوفان، موز)"
-                        value={meal.foodsText}
-                        onChange={(e) => updateMeal(idx, { foodsText: e.target.value })}
-                        className="rounded-lg"
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex gap-3 pt-4">
-                  <Button
-                    onClick={handleAddPlan}
-                    disabled={saving}
-                    className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
-                  >
-                    {saving ? 'جاري الإنشاء...' : 'إنشاء الخطة'}
-                  </Button>
-                  <Button
-                    onClick={() => setIsDialogOpen(false)}
-                    variant="outline"
-                    className="flex-1 rounded-lg"
-                  >
-                    إلغاء
-                  </Button>
-                </div>
-              </div>
-            </DialogContent>
-          </Dialog>
+          <Button onClick={openCreate} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+            <Plus className="w-4 h-4 ml-2" />
+            خطة جديدة
+          </Button>
         </div>
 
         {/* Stats */}
@@ -356,7 +371,7 @@ export default function CoachNutritionPlansPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">خطط نشطة</p>
-            <p className="text-2xl font-black text-green-600 dark:text-green-400">{plans.filter(p => p.active).length}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{plans.filter(p => p.status === 'ACTIVE').length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">متوسط السعرات</p>
@@ -405,21 +420,20 @@ export default function CoachNutritionPlansPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
-                    <DropdownMenuItem>عرض</DropdownMenuItem>
-                    <DropdownMenuItem>تعديل</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openEdit(plan)}>
+                      <Pencil className="w-4 h-4 ml-2" /> تعديل
+                    </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem>نسخ</DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(plan)}>حذف</DropdownMenuItem>
+                    <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(plan)}>
+                      <Trash2 className="w-4 h-4 ml-2" /> حذف
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
 
               {/* Status */}
               <div className="mb-4">
-                <Badge className={plan.active ? 'bg-green-500/20 text-green-700 dark:text-green-400' : 'bg-orange-500/20 text-orange-700 dark:text-orange-400'}>
-                  {plan.active ? 'نشطة' : 'غير نشطة'}
-                </Badge>
+                <Badge className={STATUS_BADGE[plan.status]}>{STATUS_LABELS[plan.status]}</Badge>
               </div>
 
               {/* Macros */}
@@ -455,13 +469,287 @@ export default function CoachNutritionPlansPage() {
               </div>
 
               {/* Action */}
-              <Button className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm">
-                عرض التفاصيل
+              <Button
+                onClick={() => openEdit(plan)}
+                disabled={editorLoading}
+                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm"
+              >
+                <Pencil className="w-4 h-4 ml-2" />
+                تعديل الخطة
               </Button>
             </div>
           ))}
         </div>
       </div>
+
+      {/* ------------------------------ Plan builder ------------------------------ */}
+      <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
+        <DialogContent className="rounded-2xl max-w-4xl w-[95vw] max-h-[92vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingId ? 'تعديل الخطة الغذائية' : 'إنشاء خطة غذائية جديدة'}</DialogTitle>
+            <DialogDescription>
+              صمّم الوجبات والأطعمة — تُحسب سعرات وماكروز كل وجبة والخطة تلقائياً من الأطعمة.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5">
+            {/* Plan fields */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="np-title" className="text-sm font-medium">اسم الخطة</Label>
+                <Input
+                  id="np-title"
+                  placeholder="مثال: خطة حرق الدهون — 2200 سعرة"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  className="rounded-lg"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="np-trainee" className="text-sm font-medium">المتدرب</Label>
+                <select
+                  id="np-trainee"
+                  value={form.traineeId}
+                  disabled={!!editingId}
+                  onChange={(e) => setForm({ ...form, traineeId: e.target.value })}
+                  className={`${selectCls} disabled:opacity-60`}
+                >
+                  <option value="">-- اختر متدرب --</option>
+                  {trainees.map((t) => (
+                    <option key={t.id} value={t.id}>{t.name}</option>
+                  ))}
+                </select>
+                {editingId ? (
+                  <p className="text-xs text-muted-foreground">لا يمكن تغيير المتدرب بعد إنشاء الخطة.</p>
+                ) : trainees.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">لا يوجد متدربون مرتبطون بك بعد.</p>
+                ) : null}
+              </div>
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="np-desc" className="text-sm font-medium">الوصف (اختياري)</Label>
+                <Textarea
+                  id="np-desc"
+                  placeholder="ملاحظات المدرب حول الخطة، هدفها، أو إرشادات الالتزام..."
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  className="rounded-lg"
+                  rows={2}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="np-status" className="text-sm font-medium">الحالة</Label>
+                <select
+                  id="np-status"
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value as PlanStatus })}
+                  className={selectCls}
+                >
+                  <option value="DRAFT">مسودة</option>
+                  <option value="ACTIVE">نشطة</option>
+                  <option value="ARCHIVED">مؤرشفة</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="np-start" className="text-sm font-medium">تاريخ البدء</Label>
+                  <Input
+                    id="np-start"
+                    type="date"
+                    value={form.startDate}
+                    onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                    className="rounded-lg"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="np-end" className="text-sm font-medium">تاريخ الانتهاء</Label>
+                  <Input
+                    id="np-end"
+                    type="date"
+                    value={form.endDate}
+                    onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                    className="rounded-lg"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Meals builder */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Label className="text-base font-bold">الوجبات والأطعمة</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-lg"
+                  onClick={() => setMeals((prev) => [...prev, emptyMeal()])}
+                >
+                  <Plus className="w-3.5 h-3.5 ml-1" /> إضافة وجبة
+                </Button>
+              </div>
+
+              {meals.map((meal, mi) => {
+                const mt = mealTotals(meal);
+                return (
+                  <div key={mi} className="border border-border rounded-2xl p-4 space-y-3 bg-secondary/20">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Input
+                        placeholder="اسم الوجبة (مثال: الإفطار)"
+                        value={meal.name}
+                        onChange={(e) => updateMeal(mi, { name: e.target.value })}
+                        className="rounded-lg flex-1 min-w-[140px]"
+                      />
+                      <div className="flex items-center gap-1">
+                        <Clock className="w-4 h-4 text-muted-foreground" />
+                        <Input
+                          type="time"
+                          value={meal.time}
+                          onChange={(e) => updateMeal(mi, { time: e.target.value })}
+                          className="rounded-lg w-32"
+                        />
+                      </div>
+                      {meals.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="rounded-lg h-9 w-9 p-0 shrink-0"
+                          onClick={() => setMeals((prev) => prev.filter((_, i) => i !== mi))}
+                          title="حذف الوجبة"
+                        >
+                          <Trash2 className="w-4 h-4 text-destructive" />
+                        </Button>
+                      )}
+                    </div>
+
+                    {/* Foods */}
+                    <div className="space-y-2">
+                      <div className="hidden md:grid grid-cols-[1fr_70px_92px_76px_76px_76px_76px_36px] gap-2 text-[11px] text-muted-foreground px-1">
+                        <span>الطعام</span><span>الكمية</span><span>الوحدة</span>
+                        <span>سعرات</span><span>بروتين</span><span>كارب</span><span>دهون</span><span />
+                      </div>
+                      {meal.foods.map((food, fi) => (
+                        <div key={fi} className="grid grid-cols-2 md:grid-cols-[1fr_70px_92px_76px_76px_76px_76px_36px] gap-2 items-center">
+                          <Input
+                            placeholder="اسم الطعام (مثال: صدر دجاج مشوي)"
+                            value={food.name}
+                            onChange={(e) => updateFood(mi, fi, { name: e.target.value })}
+                            className={numInputCls + ' col-span-2 md:col-span-1'}
+                          />
+                          <Input
+                            type="number" min="0" step="any" placeholder="الكمية"
+                            value={food.quantity}
+                            onChange={(e) => updateFood(mi, fi, { quantity: e.target.value })}
+                            className={numInputCls}
+                          />
+                          <select
+                            value={food.unit}
+                            onChange={(e) => updateFood(mi, fi, { unit: e.target.value })}
+                            className="px-2 py-2 border border-border rounded-lg bg-card text-foreground text-sm h-9"
+                          >
+                            {!FOOD_UNITS.includes(food.unit) && food.unit && (
+                              <option value={food.unit}>{food.unit}</option>
+                            )}
+                            {FOOD_UNITS.map((u) => (
+                              <option key={u} value={u}>{u}</option>
+                            ))}
+                          </select>
+                          <Input
+                            type="number" min="0" placeholder="سعرات"
+                            value={food.calories}
+                            onChange={(e) => updateFood(mi, fi, { calories: e.target.value })}
+                            className={numInputCls}
+                          />
+                          <Input
+                            type="number" min="0" step="any" placeholder="بروتين"
+                            value={food.proteinG}
+                            onChange={(e) => updateFood(mi, fi, { proteinG: e.target.value })}
+                            className={numInputCls}
+                          />
+                          <Input
+                            type="number" min="0" step="any" placeholder="كارب"
+                            value={food.carbsG}
+                            onChange={(e) => updateFood(mi, fi, { carbsG: e.target.value })}
+                            className={numInputCls}
+                          />
+                          <Input
+                            type="number" min="0" step="any" placeholder="دهون"
+                            value={food.fatsG}
+                            onChange={(e) => updateFood(mi, fi, { fatsG: e.target.value })}
+                            className={numInputCls}
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="rounded-lg h-9 w-9 p-0"
+                            onClick={() =>
+                              setMeals((prev) =>
+                                prev.map((m, i) =>
+                                  i === mi ? { ...m, foods: m.foods.filter((_, j) => j !== fi) } : m
+                                )
+                              )
+                            }
+                            title="حذف الطعام"
+                          >
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </div>
+                      ))}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="rounded-lg"
+                        onClick={() =>
+                          setMeals((prev) =>
+                            prev.map((m, i) => (i === mi ? { ...m, foods: [...m.foods, emptyFood()] } : m))
+                          )
+                        }
+                      >
+                        <Plus className="w-3.5 h-3.5 ml-1" /> إضافة طعام
+                      </Button>
+                    </div>
+
+                    {/* Meal auto totals */}
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold border-t border-border pt-2">
+                      <span className="text-muted-foreground">إجمالي الوجبة:</span>
+                      <span>{Math.round(mt.calories)} سعرة</span>
+                      <span className="text-orange-600 dark:text-orange-400">بروتين {Math.round(mt.proteinG * 10) / 10}g</span>
+                      <span className="text-green-600 dark:text-green-400">كارب {Math.round(mt.carbsG * 10) / 10}g</span>
+                      <span className="text-blue-600 dark:text-blue-400">دهون {Math.round(mt.fatsG * 10) / 10}g</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Plan auto totals + actions */}
+            <div className="sticky bottom-0 bg-card border border-border rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-bold">
+                <span className="text-muted-foreground font-medium">إجمالي الخطة اليومي (محسوب تلقائياً):</span>
+                <span>{Math.round(totals.calories)} سعرة</span>
+                <span className="text-orange-600 dark:text-orange-400">بروتين {Math.round(totals.proteinG * 10) / 10}g</span>
+                <span className="text-green-600 dark:text-green-400">كارب {Math.round(totals.carbsG * 10) / 10}g</span>
+                <span className="text-blue-600 dark:text-blue-400">دهون {Math.round(totals.fatsG * 10) / 10}g</span>
+              </div>
+              <div className="flex gap-3">
+                <Button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                >
+                  {saving ? 'جاري الحفظ...' : editingId ? 'حفظ التعديلات' : 'إنشاء الخطة'}
+                </Button>
+                <Button onClick={() => setEditorOpen(false)} variant="outline" className="flex-1 rounded-lg">
+                  إلغاء
+                </Button>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <ConfirmDeleteDialog
         open={!!deleteTarget}
         title="حذف الخطة الغذائية"

@@ -8,8 +8,9 @@ import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Dumbbell, Search, Plus, MoreVertical, Calendar, Trash2 } from 'lucide-react';
+import { Dumbbell, Search, Plus, MoreVertical, Calendar, Trash2, Pencil } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,23 +24,71 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 
+/* ---------------------------------- types --------------------------------- */
+
+type PlanStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+
 type ProgramRow = {
-  id: string | number;
+  id: string;
   title: string;
   traineeId: string;
   traineeName: string;
+  status: PlanStatus;
   exercises: number;
   daysCount: number;
   daysPerWeek: number;
   createdAt: string;
-  active: boolean;
 };
 
 type TraineeOption = { id: string; name: string };
-type DayDraft = { name: string; focus: string; exercisesText: string };
+
+type ExerciseDraft = {
+  name: string;
+  sets: string;
+  reps: string;
+  restSeconds: string;
+  muscleGroupsText: string;
+  notes: string;
+  videoUrl: string;
+};
+
+type DayDraft = {
+  name: string;
+  focus: string;
+  exercises: ExerciseDraft[];
+};
+
+type PlanForm = {
+  title: string;
+  description: string;
+  traineeId: string;
+  status: PlanStatus;
+  daysPerWeek: string;
+  startDate: string;
+  endDate: string;
+};
+
+const STATUS_LABELS: Record<PlanStatus, string> = {
+  DRAFT: 'مسودة',
+  ACTIVE: 'نشط',
+  ARCHIVED: 'مؤرشف',
+};
+
+const STATUS_BADGE: Record<PlanStatus, string> = {
+  DRAFT: 'bg-amber-500/20 text-amber-700 dark:text-amber-400',
+  ACTIVE: 'bg-green-500/20 text-green-700 dark:text-green-400',
+  ARCHIVED: 'bg-secondary text-muted-foreground',
+};
+
+/* --------------------------------- helpers -------------------------------- */
+
+const emptyExercise = (): ExerciseDraft => ({
+  name: '', sets: '3', reps: '12', restSeconds: '60', muscleGroupsText: '', notes: '', videoUrl: '',
+});
+
+const emptyDay = (name = ''): DayDraft => ({ name, focus: '', exercises: [emptyExercise()] });
 
 function mapPlan(p: any): ProgramRow {
   const days = p.days || [];
@@ -48,13 +97,47 @@ function mapPlan(p: any): ProgramRow {
     title: p.title,
     traineeId: p.traineeId || p.trainee?.id || '',
     traineeName: p.trainee?.fullName || '',
+    status: (p.status as PlanStatus) || 'ACTIVE',
     exercises: days.reduce((sum: number, d: any) => sum + (d.exercises?.length || 0), 0),
     daysCount: days.length,
     daysPerWeek: p.daysPerWeek ?? days.length,
     createdAt: (p.createdAt || '').slice(0, 10),
-    active: p.status ? p.status === 'ACTIVE' : true,
   };
 }
+
+/** Map a full API plan (GET /workout-plans/:id) into editor drafts. */
+function planToDrafts(p: any): { form: PlanForm; days: DayDraft[] } {
+  return {
+    form: {
+      title: p.title || '',
+      description: p.description || '',
+      traineeId: p.traineeId || p.trainee?.id || '',
+      status: (p.status as PlanStatus) || 'ACTIVE',
+      daysPerWeek: String(p.daysPerWeek ?? (p.days?.length || 4)),
+      startDate: (p.startDate || '').slice(0, 10),
+      endDate: (p.endDate || '').slice(0, 10),
+    },
+    days: (p.days || []).map((d: any) => ({
+      name: d.name || '',
+      focus: d.focus || '',
+      exercises: (d.exercises || []).map((e: any) => ({
+        name: e.name || '',
+        sets: e.sets != null ? String(e.sets) : '3',
+        reps: e.reps != null ? String(e.reps) : '12',
+        restSeconds: e.restSeconds != null ? String(e.restSeconds) : '60',
+        muscleGroupsText: Array.isArray(e.muscleGroups) ? e.muscleGroups.join('، ') : '',
+        notes: e.notes || '',
+        videoUrl: e.videoUrl || '',
+      })),
+    })),
+  };
+}
+
+const selectCls =
+  'w-full px-3 py-2 border border-border rounded-lg bg-card text-foreground text-sm';
+const numInputCls = 'rounded-lg h-9 px-2 text-sm';
+
+/* ---------------------------------- page ---------------------------------- */
 
 export default function CoachTrainingProgramsPage() {
   const [programs, setPrograms] = useState<ProgramRow[]>([]);
@@ -63,16 +146,16 @@ export default function CoachTrainingProgramsPage() {
   const [deleteTarget, setDeleteTarget] = useState<ProgramRow | null>(null);
   const [trainees, setTrainees] = useState<TraineeOption[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  // Editor state
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editorLoading, setEditorLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [formData, setFormData] = useState({
-    title: '',
-    traineeId: '',
-    daysPerWeek: '4',
+  const [form, setForm] = useState<PlanForm>({
+    title: '', description: '', traineeId: '', status: 'ACTIVE', daysPerWeek: '4', startDate: '', endDate: '',
   });
-  const [dayDrafts, setDayDrafts] = useState<DayDraft[]>([
-    { name: 'اليوم الأول', focus: '', exercisesText: '' },
-  ]);
+  const [days, setDays] = useState<DayDraft[]>([emptyDay('اليوم الأول')]);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,55 +171,110 @@ export default function CoachTrainingProgramsPage() {
         const list = await api.get<any>('/coaches/me/trainees');
         const items = Array.isArray(list) ? list : list?.items || [];
         if (!cancelled) setTrainees(items.map((u: any) => ({ id: u.id, name: u.fullName })));
-      } catch { /* trainee select stays empty; the load error above covers it */ } finally {
+      } catch { /* trainee select stays empty */ } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
   }, []);
 
-  const filteredPrograms = programs.filter(program =>
-    program.title.includes(searchQuery) || program.traineeName.includes(searchQuery)
+  const filteredPrograms = programs.filter(
+    (program) => program.title.includes(searchQuery) || program.traineeName.includes(searchQuery)
   );
 
-  const updateDay = (idx: number, patch: Partial<DayDraft>) =>
-    setDayDrafts((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
+  /* ------------------------------ editor logic ----------------------------- */
 
-  const handleAddProgram = async () => {
-    if (!formData.title.trim()) { toast.error('أدخل اسم البرنامج'); return; }
-    if (!formData.traineeId) { toast.error('اختر المتدرب'); return; }
-    // Parse each day's exercises text (comma / semicolon / newline separated)
-    // into exercise objects matching workoutPlanSchema defaults.
-    const days = dayDrafts.map((d, i) => ({
-      dayNumber: i + 1,
-      name: d.name.trim() || `اليوم ${i + 1}`,
-      focus: d.focus.trim() || undefined,
-      exercises: d.exercisesText
-        .split(/[;,\n،]/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((name) => ({ name, sets: 3, reps: '12' })),
-    }));
-    const payload = {
-      title: formData.title.trim(),
-      traineeId: formData.traineeId,
-      daysPerWeek: Math.min(7, Math.max(1, Number(formData.daysPerWeek) || days.length || 1)),
-      days,
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({ title: '', description: '', traineeId: '', status: 'ACTIVE', daysPerWeek: '4', startDate: '', endDate: '' });
+    setDays([emptyDay('اليوم الأول')]);
+    setEditorOpen(true);
+  };
+
+  const openEdit = async (program: ProgramRow) => {
+    setEditorLoading(true);
+    try {
+      const full = await api.get<any>(`/workout-plans/${program.id}`);
+      const { form: f, days: d } = planToDrafts(full);
+      setForm(f);
+      setDays(d.length ? d : [emptyDay('اليوم الأول')]);
+      setEditingId(program.id);
+      setEditorOpen(true);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل البرنامج للتعديل');
+    } finally {
+      setEditorLoading(false);
+    }
+  };
+
+  const updateDay = (idx: number, patch: Partial<DayDraft>) =>
+    setDays((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
+
+  const updateExercise = (dayIdx: number, exIdx: number, patch: Partial<ExerciseDraft>) =>
+    setDays((prev) =>
+      prev.map((d, i) =>
+        i === dayIdx
+          ? { ...d, exercises: d.exercises.map((e, j) => (j === exIdx ? { ...e, ...patch } : e)) }
+          : d
+      )
+    );
+
+  const handleSave = async () => {
+    if (form.title.trim().length < 2) { toast.error('أدخل اسم البرنامج (حرفان على الأقل)'); return; }
+    if (!editingId && !form.traineeId) { toast.error('اختر المتدرب'); return; }
+
+    const daysPayload = days
+      .filter((d) => d.name.trim() || d.exercises.some((e) => e.name.trim()))
+      .map((d, i) => ({
+        dayNumber: i + 1,
+        weekNumber: 1,
+        name: d.name.trim() || `اليوم ${i + 1}`,
+        focus: d.focus.trim() || undefined,
+        exercises: d.exercises
+          .filter((e) => e.name.trim())
+          .map((e, j) => ({
+            name: e.name.trim(),
+            sets: Math.max(1, Math.round(Number(e.sets) || 3)),
+            reps: e.reps.trim() || '10',
+            restSeconds: Math.max(0, Math.round(Number(e.restSeconds) || 0)),
+            muscleGroups: e.muscleGroupsText
+              .split(/[,،]/)
+              .map((s) => s.trim())
+              .filter(Boolean),
+            notes: e.notes.trim() || undefined,
+            videoUrl: e.videoUrl.trim() || undefined,
+            sortOrder: j,
+          })),
+      }));
+
+    const payload: Record<string, unknown> = {
+      title: form.title.trim(),
+      description: form.description.trim() || undefined,
+      status: form.status,
+      daysPerWeek: Math.min(7, Math.max(1, Math.round(Number(form.daysPerWeek) || daysPayload.length || 1))),
+      days: daysPayload,
     };
+    if (form.startDate) payload.startDate = new Date(form.startDate).toISOString();
+    if (form.endDate) payload.endDate = new Date(form.endDate).toISOString();
+    if (!editingId) payload.traineeId = form.traineeId;
+
     setSaving(true);
     try {
-      const created = await api.post<any>('/workout-plans', payload);
-      setPrograms((prev) => [mapPlan(created), ...prev]);
-      toast.success('تم إنشاء البرنامج التدريبي');
+      if (editingId) {
+        const updated = await api.patch<any>(`/workout-plans/${editingId}`, payload);
+        setPrograms((prev) => prev.map((p) => (p.id === editingId ? mapPlan(updated) : p)));
+        toast.success('تم حفظ تعديلات البرنامج التدريبي');
+      } else {
+        const created = await api.post<any>('/workout-plans', payload);
+        setPrograms((prev) => [mapPlan(created), ...prev]);
+        toast.success('تم إنشاء البرنامج التدريبي');
+      }
+      setEditorOpen(false);
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء البرنامج');
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ البرنامج');
+    } finally {
       setSaving(false);
-      return;
     }
-    setSaving(false);
-    setFormData({ title: '', traineeId: '', daysPerWeek: '4' });
-    setDayDrafts([{ name: 'اليوم الأول', focus: '', exercisesText: '' }]);
-    setIsDialogOpen(false);
   };
 
   const handleDelete = async () => {
@@ -152,6 +290,10 @@ export default function CoachTrainingProgramsPage() {
     setPrograms((prev) => prev.filter((p) => p.id !== deleteTarget.id));
     setDeleteTarget(null);
   };
+
+  const totalExercises = days.reduce((sum, d) => sum + d.exercises.filter((e) => e.name.trim()).length, 0);
+
+  /* --------------------------------- render -------------------------------- */
 
   return (
     <CoachLayout>
@@ -170,133 +312,10 @@ export default function CoachTrainingProgramsPage() {
               ) : null}
             </div>
           </div>
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
-                <Plus className="w-4 h-4 ml-2" />
-                برنامج جديد
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="rounded-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>إنشاء برنامج تدريبي جديد</DialogTitle>
-                <DialogDescription>
-                  قم بملء البيانات أدناه لإنشاء برنامج تدريبي جديد
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="program-title" className="text-sm font-medium">اسم البرنامج</Label>
-                  <Input
-                    id="program-title"
-                    placeholder="مثال: برنامج بناء العضلات - 12 أسبوع"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="rounded-lg"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="program-trainee" className="text-sm font-medium">المتدرب</Label>
-                  <select
-                    id="program-trainee"
-                    value={formData.traineeId}
-                    onChange={(e) => setFormData({ ...formData, traineeId: e.target.value })}
-                    className="w-full px-4 py-2 border border-border rounded-lg bg-card text-foreground"
-                  >
-                    <option value="">-- اختر متدرب --</option>
-                    {trainees.map((t) => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
-                    ))}
-                  </select>
-                  {trainees.length === 0 && (
-                    <p className="text-xs text-muted-foreground">لا يوجد متدربون مرتبطون بك بعد.</p>
-                  )}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="days-per-week" className="text-sm font-medium">أيام التدريب بالأسبوع</Label>
-                  <Input
-                    id="days-per-week"
-                    type="number"
-                    min={1}
-                    max={7}
-                    placeholder="مثال: 4"
-                    value={formData.daysPerWeek}
-                    onChange={(e) => setFormData({ ...formData, daysPerWeek: e.target.value })}
-                    className="rounded-lg"
-                  />
-                </div>
-
-                {/* Days builder */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-sm font-medium">أيام البرنامج والتمارين</Label>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="rounded-lg"
-                      onClick={() => setDayDrafts((prev) => [...prev, { name: `اليوم ${prev.length + 1}`, focus: '', exercisesText: '' }])}
-                    >
-                      <Plus className="w-3.5 h-3.5 ml-1" /> إضافة يوم
-                    </Button>
-                  </div>
-                  {dayDrafts.map((day, idx) => (
-                    <div key={idx} className="border border-border rounded-xl p-3 space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Input
-                          placeholder="اسم اليوم (مثال: صدر وترايسبس)"
-                          value={day.name}
-                          onChange={(e) => updateDay(idx, { name: e.target.value })}
-                          className="rounded-lg"
-                        />
-                        <Input
-                          placeholder="التركيز (اختياري)"
-                          value={day.focus}
-                          onChange={(e) => updateDay(idx, { focus: e.target.value })}
-                          className="rounded-lg"
-                        />
-                        {dayDrafts.length > 1 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="rounded-lg h-9 w-9 p-0 shrink-0"
-                            onClick={() => setDayDrafts((prev) => prev.filter((_, i) => i !== idx))}
-                          >
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        )}
-                      </div>
-                      <Input
-                        placeholder="التمارين مفصولة بفاصلة (مثال: ضغط صدر، ضغط علوي، تفتيح)"
-                        value={day.exercisesText}
-                        onChange={(e) => updateDay(idx, { exercisesText: e.target.value })}
-                        className="rounded-lg"
-                      />
-                      <p className="text-[11px] text-muted-foreground">كل تمرين سيُحفظ بـ 3 مجموعات × 12 تكراراً افتراضياً، ويمكن تعديله لاحقاً.</p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex gap-3 pt-4">
-                  <Button
-                    onClick={handleAddProgram}
-                    disabled={saving}
-                    className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
-                  >
-                    {saving ? 'جاري الإنشاء...' : 'إنشاء البرنامج'}
-                  </Button>
-                  <Button
-                    onClick={() => setIsDialogOpen(false)}
-                    variant="outline"
-                    className="flex-1 rounded-lg"
-                  >
-                    إلغاء
-                  </Button>
-                </div>
-              </div>
-            </DialogContent>
-          </Dialog>
+          <Button onClick={openCreate} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+            <Plus className="w-4 h-4 ml-2" />
+            برنامج جديد
+          </Button>
         </div>
 
         {/* Stats */}
@@ -307,7 +326,7 @@ export default function CoachTrainingProgramsPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">برامج نشطة</p>
-            <p className="text-2xl font-black text-green-600 dark:text-green-400">{programs.filter(p => p.active).length}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{programs.filter(p => p.status === 'ACTIVE').length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">عملاء لديهم برامج</p>
@@ -362,26 +381,36 @@ export default function CoachTrainingProgramsPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4">
-                      <Badge className={program.active ? 'bg-green-500/20 text-green-700 dark:text-green-400' : 'bg-orange-500/20 text-orange-700 dark:text-orange-400'}>
-                        {program.active ? 'نشط' : 'غير نشط'}
-                      </Badge>
+                      <Badge className={STATUS_BADGE[program.status]}>{STATUS_LABELS[program.status]}</Badge>
                     </td>
-                    <td className="px-6 py-4 text-center">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="rounded-lg">
-                            <MoreVertical className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start">
-                          <DropdownMenuItem>عرض</DropdownMenuItem>
-                          <DropdownMenuItem>تعديل</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem>نسخ</DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(program)}>حذف</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center justify-center gap-1">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="rounded-lg"
+                          disabled={editorLoading}
+                          onClick={() => openEdit(program)}
+                        >
+                          <Pencil className="w-3.5 h-3.5 ml-1" /> تعديل
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" className="rounded-lg">
+                              <MoreVertical className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start">
+                            <DropdownMenuItem onClick={() => openEdit(program)}>
+                              <Pencil className="w-4 h-4 ml-2" /> تعديل
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(program)}>
+                              <Trash2 className="w-4 h-4 ml-2" /> حذف
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -397,6 +426,282 @@ export default function CoachTrainingProgramsPage() {
           </div>
         </div>
       </div>
+
+      {/* ------------------------------ Plan builder ------------------------------ */}
+      <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
+        <DialogContent className="rounded-2xl max-w-4xl w-[95vw] max-h-[92vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingId ? 'تعديل البرنامج التدريبي' : 'إنشاء برنامج تدريبي جديد'}</DialogTitle>
+            <DialogDescription>
+              صمّم أيام التدريب والتمارين بالمجموعات والتكرارات وفترات الراحة لكل تمرين.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5">
+            {/* Plan fields */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="wp-title" className="text-sm font-medium">اسم البرنامج</Label>
+                <Input
+                  id="wp-title"
+                  placeholder="مثال: برنامج بناء العضلات — 12 أسبوع"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  className="rounded-lg"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="wp-trainee" className="text-sm font-medium">المتدرب</Label>
+                <select
+                  id="wp-trainee"
+                  value={form.traineeId}
+                  disabled={!!editingId}
+                  onChange={(e) => setForm({ ...form, traineeId: e.target.value })}
+                  className={`${selectCls} disabled:opacity-60`}
+                >
+                  <option value="">-- اختر متدرب --</option>
+                  {trainees.map((t) => (
+                    <option key={t.id} value={t.id}>{t.name}</option>
+                  ))}
+                </select>
+                {editingId ? (
+                  <p className="text-xs text-muted-foreground">لا يمكن تغيير المتدرب بعد إنشاء البرنامج.</p>
+                ) : trainees.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">لا يوجد متدربون مرتبطون بك بعد.</p>
+                ) : null}
+              </div>
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="wp-desc" className="text-sm font-medium">الوصف (اختياري)</Label>
+                <Textarea
+                  id="wp-desc"
+                  placeholder="هدف البرنامج، مرحلته، أو إرشادات عامة للمتدرب..."
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  className="rounded-lg"
+                  rows={2}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="wp-status" className="text-sm font-medium">الحالة</Label>
+                  <select
+                    id="wp-status"
+                    value={form.status}
+                    onChange={(e) => setForm({ ...form, status: e.target.value as PlanStatus })}
+                    className={selectCls}
+                  >
+                    <option value="DRAFT">مسودة</option>
+                    <option value="ACTIVE">نشط</option>
+                    <option value="ARCHIVED">مؤرشف</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="wp-dpw" className="text-sm font-medium">أيام التدريب بالأسبوع</Label>
+                  <Input
+                    id="wp-dpw"
+                    type="number" min={1} max={7}
+                    value={form.daysPerWeek}
+                    onChange={(e) => setForm({ ...form, daysPerWeek: e.target.value })}
+                    className="rounded-lg"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="wp-start" className="text-sm font-medium">تاريخ البدء</Label>
+                  <Input
+                    id="wp-start"
+                    type="date"
+                    value={form.startDate}
+                    onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                    className="rounded-lg"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="wp-end" className="text-sm font-medium">تاريخ الانتهاء</Label>
+                  <Input
+                    id="wp-end"
+                    type="date"
+                    value={form.endDate}
+                    onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                    className="rounded-lg"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Days builder */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Label className="text-base font-bold">أيام التدريب والتمارين</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-lg"
+                  onClick={() => setDays((prev) => [...prev, emptyDay(`اليوم ${prev.length + 1}`)])}
+                >
+                  <Plus className="w-3.5 h-3.5 ml-1" /> إضافة يوم
+                </Button>
+              </div>
+
+              {days.map((day, di) => (
+                <div key={di} className="border border-border rounded-2xl p-4 space-y-3 bg-secondary/20">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold bg-orange-500/15 text-orange-600 dark:text-orange-400 rounded-lg px-2 py-1.5 shrink-0">
+                      اليوم {di + 1}
+                    </span>
+                    <Input
+                      placeholder="اسم اليوم (مثال: صدر وترايسبس)"
+                      value={day.name}
+                      onChange={(e) => updateDay(di, { name: e.target.value })}
+                      className="rounded-lg flex-1 min-w-[140px]"
+                    />
+                    <Input
+                      placeholder="التركيز (مثال: قوة / تضخيم)"
+                      value={day.focus}
+                      onChange={(e) => updateDay(di, { focus: e.target.value })}
+                      className="rounded-lg flex-1 min-w-[120px]"
+                    />
+                    {days.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="rounded-lg h-9 w-9 p-0 shrink-0"
+                        onClick={() => setDays((prev) => prev.filter((_, i) => i !== di))}
+                        title="حذف اليوم"
+                      >
+                        <Trash2 className="w-4 h-4 text-destructive" />
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Exercises */}
+                  <div className="space-y-3">
+                    {day.exercises.map((ex, ei) => (
+                      <div key={ei} className="border border-border/70 rounded-xl p-3 space-y-2 bg-card">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            placeholder="اسم التمرين (مثال: ضغط صدر بالبار)"
+                            value={ex.name}
+                            onChange={(e) => updateExercise(di, ei, { name: e.target.value })}
+                            className="rounded-lg flex-1"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="rounded-lg h-9 w-9 p-0 shrink-0"
+                            onClick={() =>
+                              setDays((prev) =>
+                                prev.map((d, i) =>
+                                  i === di ? { ...d, exercises: d.exercises.filter((_, j) => j !== ei) } : d
+                                )
+                              )
+                            }
+                            title="حذف التمرين"
+                          >
+                            <Trash2 className="w-4 h-4 text-destructive" />
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">المجموعات</Label>
+                            <Input
+                              type="number" min={1} placeholder="3"
+                              value={ex.sets}
+                              onChange={(e) => updateExercise(di, ei, { sets: e.target.value })}
+                              className={numInputCls + ' w-full'}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">التكرارات</Label>
+                            <Input
+                              placeholder="12 أو 8-10"
+                              value={ex.reps}
+                              onChange={(e) => updateExercise(di, ei, { reps: e.target.value })}
+                              className={numInputCls + ' w-full'}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">الراحة (ثانية)</Label>
+                            <Input
+                              type="number" min={0} placeholder="60"
+                              value={ex.restSeconds}
+                              onChange={(e) => updateExercise(di, ei, { restSeconds: e.target.value })}
+                              className={numInputCls + ' w-full'}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">العضلات المستهدفة</Label>
+                            <Input
+                              placeholder="صدر، ترايسبس"
+                              value={ex.muscleGroupsText}
+                              onChange={(e) => updateExercise(di, ei, { muscleGroupsText: e.target.value })}
+                              className={numInputCls + ' w-full'}
+                            />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          <Input
+                            placeholder="ملاحظات (اختياري — مثال: انزل ببطء)"
+                            value={ex.notes}
+                            onChange={(e) => updateExercise(di, ei, { notes: e.target.value })}
+                            className={numInputCls + ' w-full'}
+                          />
+                          <Input
+                            placeholder="رابط فيديو الشرح (اختياري)"
+                            value={ex.videoUrl}
+                            onChange={(e) => updateExercise(di, ei, { videoUrl: e.target.value })}
+                            className={numInputCls + ' w-full'}
+                            dir="ltr"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="rounded-lg"
+                      onClick={() =>
+                        setDays((prev) =>
+                          prev.map((d, i) => (i === di ? { ...d, exercises: [...d.exercises, emptyExercise()] } : d))
+                        )
+                      }
+                    >
+                      <Plus className="w-3.5 h-3.5 ml-1" /> إضافة تمرين
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Summary + actions */}
+            <div className="sticky bottom-0 bg-card border border-border rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-bold">
+                <span className="text-muted-foreground font-medium">ملخص البرنامج:</span>
+                <span>{days.length} أيام</span>
+                <span className="text-orange-600 dark:text-orange-400">{totalExercises} تمرين</span>
+              </div>
+              <div className="flex gap-3">
+                <Button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                >
+                  {saving ? 'جاري الحفظ...' : editingId ? 'حفظ التعديلات' : 'إنشاء البرنامج'}
+                </Button>
+                <Button onClick={() => setEditorOpen(false)} variant="outline" className="flex-1 rounded-lg">
+                  إلغاء
+                </Button>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <ConfirmDeleteDialog
         open={!!deleteTarget}
         title="حذف البرنامج التدريبي"
