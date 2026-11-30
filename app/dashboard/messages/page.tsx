@@ -279,13 +279,21 @@ export default function MessagesPage() {
             </div>
           </div>
 
-          {/* Chat Window */}
+          {/* Chat Window — while loading, show the loading state, never the
+              "no conversation yet" empty state for a thread that is still
+              being fetched/created. */}
           {!selectedConversation ? (
-            <div className="lg:col-span-2 bg-card border border-dashed border-border rounded-2xl flex items-center justify-center p-8">
-              <p className="text-sm text-muted-foreground text-center">
-                لا توجد محادثة بعد — ستظهر محادثتك مع مدربك هنا بمجرد تعيين مدرب لحسابك.
-              </p>
-            </div>
+            loading ? (
+              <div className="lg:col-span-2 bg-card border border-border rounded-2xl flex items-center justify-center p-8">
+                <LoadingNote />
+              </div>
+            ) : (
+              <div className="lg:col-span-2 bg-card border border-dashed border-border rounded-2xl flex items-center justify-center p-8">
+                <p className="text-sm text-muted-foreground text-center">
+                  لا توجد محادثة بعد — ستظهر محادثتك مع مدربك هنا بمجرد تعيين مدرب لحسابك.
+                </p>
+              </div>
+            )
           ) : (
           <div className="lg:col-span-2 bg-card border border-border rounded-2xl flex flex-col overflow-hidden">
             {/* Chat Header */}
