@@ -226,7 +226,7 @@ export default function AdminPackagesPage() {
             <p className="text-muted-foreground text-xs mb-1">متوسط السعر</p>
             <p className="text-2xl font-black text-orange-600 dark:text-orange-400">
               {packages.length > 0
-                ? `${Math.round(packages.reduce((sum, p) => sum + p.price, 0) / packages.length).toLocaleString('ar-EG')} ر.س`
+                ? `${Math.round(packages.reduce((sum, p) => sum + p.price, 0) / packages.length).toLocaleString('ar-EG-u-nu-latn')} ر.س`
                 : '—'}
             </p>
           </div>

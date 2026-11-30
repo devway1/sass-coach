@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store';
 import { logoutFromApi } from '@/components/shared/auth-provider';
 import { useRequireRole } from '@/components/shared/require-auth';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { LoadingNote, ServerUnreachableNote } from '@/components/dashboard/api-feedback';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard,
@@ -73,11 +73,20 @@ export function CoachLayout({ children }: CoachLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const pathname = usePathname();
-  const { ready } = useRequireRole(['COACH']);
+  const { ready, unreachable } = useRequireRole(['COACH']);
 
   // Logged-out (or wrong-role) visitors are redirected by the guard; show a
   // neutral loading screen meanwhile — never the dashboard shell or an
   // error card for data that was never going to load.
+  // When the API is unreachable, show an honest error with a retry instead
+  // of bouncing the signed-in user to the login page.
+  if (unreachable) {
+    return (
+      <div className="min-h-screen bg-secondary/30 flex items-center justify-center">
+        <ServerUnreachableNote />
+      </div>
+    );
+  }
   if (!ready) {
     return (
       <div className="min-h-screen bg-secondary/30 flex items-center justify-center">
@@ -112,7 +121,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
             </div>
           )}
           {sidebarOpen && (
-            <button onClick={() => setSidebarOpen(false)} className="text-muted-foreground hover:text-foreground">
+            <button onClick={() => setSidebarOpen(false)} aria-label="طي القائمة الجانبية" className="text-muted-foreground hover:text-foreground">
               <ChevronLeft className="w-4 h-4" />
             </button>
           )}
@@ -120,7 +129,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
 
         <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
           {!sidebarOpen && (
-            <button onClick={() => setSidebarOpen(true)} className="sidebar-link w-full justify-center mb-2">
+            <button onClick={() => setSidebarOpen(true)} aria-label="فتح القائمة الجانبية" className="sidebar-link w-full justify-center mb-2">
               <Menu className="w-5 h-5" />
             </button>
           )}
@@ -129,6 +138,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
             return (
               <Link
                 key={item.href}
+              aria-label={item.label}
                 href={item.href}
                 className={cn('sidebar-link relative', isActive && 'sidebar-link-active', !sidebarOpen && 'justify-center px-2')}
               >
@@ -149,7 +159,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
         </nav>
 
         <div className="px-2 py-4 border-t border-border space-y-1">
-          <Link href="/coach/settings" className={cn('sidebar-link', !sidebarOpen && 'justify-center px-2')}>
+          <Link href="/coach/dashboard/settings" aria-label="الإعدادات" className={cn('sidebar-link', !sidebarOpen && 'justify-center px-2')}>
             <Settings className="w-5 h-5 shrink-0" />
             {sidebarOpen && <span>الإعدادات</span>}
           </Link>
@@ -165,22 +175,80 @@ export function CoachLayout({ children }: CoachLayoutProps) {
         <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setMobileSidebarOpen(false)} />
       )}
 
+      {/* Mobile Sidebar */}
+      <aside
+        className={cn(
+          'fixed right-0 top-0 bottom-0 z-50 w-64 bg-card border-l border-border flex flex-col lg:hidden transition-transform duration-300',
+          mobileSidebarOpen ? 'translate-x-0' : 'translate-x-full'
+        )}
+      >
+        <div className="flex items-center justify-between px-4 py-5 border-b border-border">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center">
+              <Flame className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-bold text-foreground">SASS-Coach</span>
+          </Link>
+          <button
+            onClick={() => setMobileSidebarOpen(false)}
+            aria-label="إغلاق القائمة"
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+          {displayItems.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+              aria-label={item.label}
+                href={item.href}
+                onClick={() => setMobileSidebarOpen(false)}
+                className={cn('sidebar-link', isActive && 'sidebar-link-active')}
+              >
+                <item.icon className="w-5 h-5 shrink-0" />
+                <span className="flex-1">{item.label}</span>
+                {item.badge && (
+                  <Badge className="bg-orange-500 text-white text-xs h-5 min-w-5 flex items-center justify-center px-1.5">
+                    {item.badge}
+                  </Badge>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="px-2 py-4 border-t border-border space-y-1">
+          <Link href="/coach/dashboard/settings" onClick={() => setMobileSidebarOpen(false)} className="sidebar-link">
+            <Settings className="w-5 h-5 shrink-0" />
+            <span>الإعدادات</span>
+          </Link>
+          <button onClick={() => logoutFromApi(router)} aria-label="تسجيل الخروج" className="sidebar-link w-full text-destructive hover:text-destructive hover:bg-destructive/10">
+            <LogOut className="w-5 h-5 shrink-0" />
+            <span>تسجيل الخروج</span>
+          </button>
+        </div>
+      </aside>
+
       <div className={cn('flex-1 flex flex-col min-w-0 transition-all duration-300', sidebarOpen ? 'lg:mr-60' : 'lg:mr-16')}>
         <header className="sticky top-0 z-20 bg-card/95 backdrop-blur-sm border-b border-border">
           <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-            <button onClick={() => setMobileSidebarOpen(true)} className="lg:hidden text-muted-foreground hover:text-foreground">
+            <button onClick={() => setMobileSidebarOpen(true)} aria-label="فتح القائمة" className="lg:hidden text-muted-foreground hover:text-foreground">
               <Menu className="w-6 h-6" />
             </button>
             <div className="flex-1" />
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <Button variant="ghost" size="icon" className="relative rounded-xl">
+              <Button variant="ghost" size="icon" aria-label="الإشعارات" className="relative rounded-xl">
                 <Bell className="w-5 h-5" />
                 <span className="absolute top-1.5 left-1.5 w-2 h-2 bg-orange-500 rounded-full" />
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all bg-orange-500/15 text-orange-500 font-bold text-sm flex items-center justify-center">
+                  <button aria-label="قائمة الحساب" className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all bg-orange-500/15 text-orange-500 font-bold text-sm flex items-center justify-center">
                     {user?.avatar_url ? (
                       <img src={user.avatar_url} alt={user.full_name || 'المدرب'} className="w-full h-full object-cover" />
                     ) : (

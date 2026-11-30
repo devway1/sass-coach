@@ -83,6 +83,7 @@ export default function BlogPage() {
                 <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
                 <input
                   type="text"
+                  aria-label="ابحث في المقالات"
                   placeholder="ابحث في المقالات..."
                   className="h-11 pr-10 pl-4 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-orange-500/50 min-w-[250px]"
                 />

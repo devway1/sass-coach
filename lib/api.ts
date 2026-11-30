@@ -79,6 +79,18 @@ async function tryRefresh(): Promise<boolean> {
   return refreshPromise;
 }
 
+/** Message shown when the browser cannot reach the API at all (server down / offline). */
+export const NETWORK_ERROR_MESSAGE = 'تعذر الاتصال بالخادم، تأكد أن الخادم يعمل وحاول مجدداً';
+
+/** Wrap a fetch call so a network failure becomes an ApiError with status 0. */
+async function fetchOrNetworkError<T>(doFetch: () => Promise<T>): Promise<T> {
+  try {
+    return await doFetch();
+  } catch {
+    throw new ApiError(0, NETWORK_ERROR_MESSAGE, 'NETWORK_ERROR');
+  }
+}
+
 export async function apiRequest<T = any>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, auth = true, headers, ...rest } = options;
 
@@ -94,7 +106,7 @@ export async function apiRequest<T = any>(path: string, options: RequestOptions 
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
 
-  let res = await doFetch();
+  let res = await fetchOrNetworkError(doFetch);
 
   if (res.status === 401 && auth) {
     const refreshed = await tryRefresh();
@@ -126,11 +138,11 @@ export async function apiUpload<T = any>(path: string, formData: FormData): Prom
       body: formData,
     });
 
-  let res = await doFetch();
+  let res = await fetchOrNetworkError(doFetch);
 
   if (res.status === 401) {
     const refreshed = await tryRefresh();
-    if (refreshed) res = await doFetch();
+    if (refreshed) res = await fetchOrNetworkError(doFetch);
   }
 
   let json: any = null;

@@ -106,7 +106,7 @@ export default function CoachRevenuePage() {
           <div className="bg-card border border-border rounded-2xl p-6">
             <p className="text-muted-foreground text-xs mb-2">إجمالي الإيرادات</p>
             <p className="text-3xl font-black text-green-600 dark:text-green-400">
-              {totalRevenue !== null ? `${totalRevenue.toLocaleString('ar-EG')} ر.س` : '—'}
+              {totalRevenue !== null ? `${totalRevenue.toLocaleString('ar-EG-u-nu-latn')} ر.س` : '—'}
             </p>
             <p className="text-xs text-green-600 dark:text-green-400 mt-2">مدفوعات مؤكدة فقط</p>
           </div>
@@ -119,7 +119,7 @@ export default function CoachRevenuePage() {
 
           <div className="bg-card border border-border rounded-2xl p-6">
             <p className="text-muted-foreground text-xs mb-2">قيد الانتظار</p>
-            <p className="text-3xl font-black text-blue-600 dark:text-blue-400">{pendingAmount.toLocaleString('ar-EG')} ر.س</p>
+            <p className="text-3xl font-black text-blue-600 dark:text-blue-400">{pendingAmount.toLocaleString('ar-EG-u-nu-latn')} ر.س</p>
             <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">مجموع المدفوعات المعلّقة في السجل</p>
           </div>
 
@@ -200,7 +200,7 @@ export default function CoachRevenuePage() {
                     <tr key={payment.id} className="hover:bg-secondary/20 transition-colors">
                       <td className="px-6 py-4 font-medium text-foreground">{payment.date}</td>
                       <td className="px-6 py-4 text-muted-foreground">{payment.packageName}</td>
-                      <td className="px-6 py-4 font-bold text-green-600 dark:text-green-400">{payment.amount.toLocaleString('ar-EG')} ر.س</td>
+                      <td className="px-6 py-4 font-bold text-green-600 dark:text-green-400">{payment.amount.toLocaleString('ar-EG-u-nu-latn')} ر.س</td>
                       <td className="px-6 py-4 text-muted-foreground">{payment.method}</td>
                       <td className="px-6 py-4">
                         <Badge className={meta.className}>{meta.label}</Badge>

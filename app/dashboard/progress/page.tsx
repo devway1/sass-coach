@@ -124,7 +124,7 @@ function PhotoUploadSlot({
           </div>
         )}
       </div>
-      <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+      <input ref={inputRef} type="file" accept="image/*" aria-label={`رفع صورة ${PHOTO_TYPE_LABELS[type]}`} className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
       <div className="flex gap-2">
         <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} className="flex-1 rounded-lg" disabled={uploading}>
           <ImagePlus className="w-4 h-4 ml-1" />
@@ -530,7 +530,7 @@ export default function ProgressPage() {
                       <img src={photo.url} alt={PHOTO_TYPE_LABELS[photo.type] || photo.type} className="w-full aspect-square object-cover" />
                       <figcaption className="p-2 flex items-center justify-between text-xs">
                         <span className="font-bold text-foreground">{PHOTO_TYPE_LABELS[photo.type] || photo.type}</span>
-                        <span className="text-muted-foreground">{new Date(photo.createdAt).toLocaleDateString('ar-EG')}</span>
+                        <span className="text-muted-foreground">{new Date(photo.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}</span>
                       </figcaption>
                     </figure>
                   ))}

@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store';
 import { logoutFromApi } from '@/components/shared/auth-provider';
 import { useRequireRole } from '@/components/shared/require-auth';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { LoadingNote, ServerUnreachableNote } from '@/components/dashboard/api-feedback';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard,
@@ -74,11 +74,20 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const pathname = usePathname();
-  const { ready } = useRequireRole(['TRAINEE']);
+  const { ready, unreachable } = useRequireRole(['TRAINEE']);
 
   // Logged-out (or wrong-role) visitors are redirected by the guard; show a
   // neutral loading screen meanwhile — never the dashboard shell or an
   // error card for data that was never going to load.
+  // When the API is unreachable, show an honest error with a retry instead
+  // of bouncing the signed-in user to the login page.
+  if (unreachable) {
+    return (
+      <div className="min-h-screen bg-secondary/30 flex items-center justify-center">
+        <ServerUnreachableNote />
+      </div>
+    );
+  }
   if (!ready) {
     return (
       <div className="min-h-screen bg-secondary/30 flex items-center justify-center">
@@ -115,7 +124,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           )}
           {sidebarOpen && (
             <button
-              onClick={() => setSidebarOpen(false)}
+              onClick={() => setSidebarOpen(false)} aria-label="طي القائمة الجانبية"
               className="text-muted-foreground hover:text-foreground transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -130,6 +139,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             return (
               <Link
                 key={item.href}
+              aria-label={item.label}
                 href={item.href}
                 className={cn(
                   'sidebar-link relative',
@@ -161,7 +171,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         <div className="px-2 py-4 border-t border-border space-y-1">
           {!sidebarOpen && (
             <button
-              onClick={() => setSidebarOpen(true)}
+              onClick={() => setSidebarOpen(true)} aria-label="فتح القائمة الجانبية"
               className="sidebar-link w-full justify-center"
             >
               <Menu className="w-5 h-5" />
@@ -169,13 +179,14 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           )}
           <Link
             href="/dashboard/settings"
+            aria-label="الإعدادات"
             className={cn('sidebar-link', !sidebarOpen && 'justify-center px-2')}
           >
             <Settings className="w-5 h-5 shrink-0" />
             {sidebarOpen && <span>الإعدادات</span>}
           </Link>
           <button
-            onClick={() => logoutFromApi(router)}
+            onClick={() => logoutFromApi(router)} aria-label="تسجيل الخروج"
             className={cn('sidebar-link w-full text-destructive hover:text-destructive hover:bg-destructive/10', !sidebarOpen && 'justify-center px-2')}
           >
             <LogOut className="w-5 h-5 shrink-0" />
@@ -207,7 +218,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             <span className="font-bold text-foreground">SASS-Coach</span>
           </Link>
           <button
-            onClick={() => setMobileSidebarOpen(false)}
+            onClick={() => setMobileSidebarOpen(false)} aria-label="إغلاق القائمة"
             className="text-muted-foreground hover:text-foreground"
           >
             <X className="w-5 h-5" />
@@ -220,6 +231,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             return (
               <Link
                 key={item.href}
+              aria-label={item.label}
                 href={item.href}
                 onClick={() => setMobileSidebarOpen(false)}
                 className={cn('sidebar-link', isActive && 'sidebar-link-active')}
@@ -249,7 +261,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
             {/* Mobile menu button */}
             <button
-              onClick={() => setMobileSidebarOpen(true)}
+              onClick={() => setMobileSidebarOpen(true)} aria-label="فتح القائمة"
               className="lg:hidden text-muted-foreground hover:text-foreground"
             >
               <Menu className="w-6 h-6" />
@@ -261,13 +273,13 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             {/* Right actions */}
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <Button variant="ghost" size="icon" className="relative rounded-xl">
+              <Button variant="ghost" size="icon" aria-label="الإشعارات" className="relative rounded-xl">
                 <Bell className="w-5 h-5" />
                 <span className="absolute top-1.5 left-1.5 w-2 h-2 bg-orange-500 rounded-full" />
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all bg-orange-500/15 text-orange-500 font-bold text-sm flex items-center justify-center">
+                  <button aria-label="قائمة الحساب" className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all bg-orange-500/15 text-orange-500 font-bold text-sm flex items-center justify-center">
                     {user?.avatar_url ? (
                       <img src={user.avatar_url} alt={user.full_name || 'المستخدم'} className="w-full h-full object-cover" />
                     ) : (

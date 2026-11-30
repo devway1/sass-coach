@@ -143,7 +143,7 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
             </span>
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className={cn('rounded-xl', overHero && 'text-white hover:bg-white/10 hover:text-white')}>
+                <Button variant="ghost" size="icon" aria-label="فتح القائمة" className={cn('rounded-xl', overHero && 'text-white hover:bg-white/10 hover:text-white')}>
                   <Menu className="w-5 h-5" />
                 </Button>
               </SheetTrigger>
@@ -156,7 +156,7 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
                       </div>
                       <span className="font-bold text-foreground">SASS-Coach</span>
                     </Link>
-                    <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)} className="rounded-xl">
+                    <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)} aria-label="إغلاق القائمة" className="rounded-xl">
                       <X className="w-5 h-5" />
                     </Button>
                   </div>

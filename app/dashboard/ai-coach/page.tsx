@@ -36,7 +36,7 @@ const QUICK_QUESTIONS: { intent: Intent; label: string; question: string; icon: 
 ];
 
 function nowTime(): string {
-  return new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  return new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
 }
 
 function fmtDate(iso?: string | null): string {

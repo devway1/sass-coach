@@ -2,18 +2,23 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { api, mapApiUser, roleHome, tokenStore } from '@/lib/api';
+import { api, ApiError, mapApiUser, roleHome, tokenStore } from '@/lib/api';
 import { useAuthStore } from '@/store';
 
 /**
  * Hydrates the existing Zustand auth store from the backend on mount:
  * if an access token exists, fetch /auth/me; on failure, clear the session.
+ * EXCEPTION: when the API is unreachable (network error, status 0) the
+ * stored token is kept and `authUnreachable` is set, so dashboards can show
+ * an honest "server unreachable" screen with a retry instead of silently
+ * bouncing a signed-in user to the login page as if they were logged out.
  * Renders nothing — purely a session bootstrap.
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const setUser = useAuthStore((s) => s.setUser);
   const setLoading = useAuthStore((s) => s.setLoading);
   const setTokens = useAuthStore((s) => s.setTokens);
+  const setAuthUnreachable = useAuthStore((s) => s.setAuthUnreachable);
 
   useEffect(() => {
     let cancelled = false;
@@ -27,12 +32,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const data = await api.get('/auth/me');
         if (cancelled) return;
+        setAuthUnreachable(false);
         if (data?.user) setUser(mapApiUser(data.user));
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          tokenStore.clear();
-          setUser(null);
-          setTokens(null, null);
+          if (err instanceof ApiError && err.status === 0) {
+            // Server unreachable — keep the token so the user can retry
+            // once it is back, and let the guard show an honest error.
+            setAuthUnreachable(true);
+          } else {
+            tokenStore.clear();
+            setUser(null);
+            setTokens(null, null);
+            setAuthUnreachable(false);
+          }
         }
       } finally {
         if (!cancelled) setLoading(false);

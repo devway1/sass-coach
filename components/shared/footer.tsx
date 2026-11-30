@@ -115,7 +115,7 @@ export function Footer() {
               <h3 className="font-bold text-foreground text-sm">{section.title}</h3>
               <ul className="space-y-3">
                 {section.links.map((link) => (
-                  <li key={link.href}>
+                  <li key={`${link.href}-${link.label}`}>
                     <Link
                       href={link.href}
                       className="text-sm text-muted-foreground hover:text-orange-500 transition-colors duration-200 flex items-center gap-1.5 group"

@@ -154,7 +154,7 @@ export default function AdminPaymentsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي الإيرادات (المؤكدة فقط)</p>
-            <p className="text-2xl font-black text-green-600 dark:text-green-400">{totalRevenue.toLocaleString('ar-EG')} {mainCurrency}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{totalRevenue.toLocaleString('ar-EG-u-nu-latn')} {mainCurrency}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">المعاملات المؤكدة</p>
@@ -163,7 +163,7 @@ export default function AdminPaymentsPage() {
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">قيد الانتظار</p>
             <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{pendingPayments.length}</p>
-            <p className="text-xs text-muted-foreground mt-1">بمبلغ {pendingAmount.toLocaleString('ar-EG')} {mainCurrency}</p>
+            <p className="text-xs text-muted-foreground mt-1">بمبلغ {pendingAmount.toLocaleString('ar-EG-u-nu-latn')} {mainCurrency}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">فشلت</p>
@@ -176,6 +176,7 @@ export default function AdminPaymentsPage() {
           <div className="relative flex-1">
             <Search className="absolute right-3 top-3 w-4 h-4 text-muted-foreground" />
             <Input
+              aria-label="ابحث عن معاملة"
               placeholder="ابحث عن معاملة..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -183,6 +184,7 @@ export default function AdminPaymentsPage() {
             />
           </div>
           <select
+            aria-label="تصفية المدفوعات حسب الحالة"
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             className="px-4 py-2 rounded-xl border border-border bg-card text-foreground cursor-pointer"

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store';
 import { logoutFromApi } from '@/components/shared/auth-provider';
 import { useRequireRole } from '@/components/shared/require-auth';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { LoadingNote, ServerUnreachableNote } from '@/components/dashboard/api-feedback';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard,
@@ -21,6 +21,7 @@ import {
   Flame,
   ChevronLeft,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
@@ -39,12 +40,22 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const pathname = usePathname();
-  const { ready } = useRequireRole(['ADMIN', 'SUPER_ADMIN']);
+  const { ready, unreachable } = useRequireRole(['ADMIN', 'SUPER_ADMIN']);
 
   // Logged-out (or wrong-role) visitors are redirected by the guard; show a
   // neutral loading screen meanwhile — never the dashboard shell or an
   // error card for data that was never going to load.
+  // When the API is unreachable, show an honest error with a retry instead
+  // of bouncing the signed-in user to the login page.
+  if (unreachable) {
+    return (
+      <div className="min-h-screen bg-secondary/30 flex items-center justify-center">
+        <ServerUnreachableNote />
+      </div>
+    );
+  }
   if (!ready) {
     return (
       <div className="min-h-screen bg-secondary/30 flex items-center justify-center">
@@ -81,7 +92,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             </div>
           )}
           {sidebarOpen && (
-            <button onClick={() => setSidebarOpen(false)} className="text-muted-foreground hover:text-foreground">
+            <button onClick={() => setSidebarOpen(false)} aria-label="طي القائمة الجانبية" className="text-muted-foreground hover:text-foreground">
               <ChevronLeft className="w-4 h-4" />
             </button>
           )}
@@ -89,13 +100,14 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
         <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
           {!sidebarOpen && (
-            <button onClick={() => setSidebarOpen(true)} className="sidebar-link w-full justify-center mb-2">
+            <button onClick={() => setSidebarOpen(true)} aria-label="فتح القائمة الجانبية" className="sidebar-link w-full justify-center mb-2">
               <Menu className="w-5 h-5" />
             </button>
           )}
           {navItems.map((item) => (
             <Link
               key={item.href}
+              aria-label={item.label}
               href={item.href}
               className={cn('sidebar-link', pathname === item.href && 'sidebar-link-active', !sidebarOpen && 'justify-center px-2')}
             >
@@ -106,7 +118,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="px-2 py-4 border-t border-border space-y-1">
-          <Link href="/admin/dashboard/settings" className={cn('sidebar-link', !sidebarOpen && 'justify-center px-2')}>
+          <Link href="/admin/dashboard/settings" aria-label="الإعدادات" className={cn('sidebar-link', !sidebarOpen && 'justify-center px-2')}>
             <Settings className="w-5 h-5 shrink-0" />
             {sidebarOpen && <span>الإعدادات</span>}
           </Link>
@@ -117,10 +129,78 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
+      {/* Mobile Sidebar Overlay */}
+      {mobileSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          onClick={() => setMobileSidebarOpen(false)}
+        />
+      )}
+
+      {/* Mobile Sidebar */}
+      <aside
+        className={cn(
+          'fixed right-0 top-0 bottom-0 z-50 w-64 bg-card border-l border-border flex flex-col lg:hidden transition-transform duration-300',
+          mobileSidebarOpen ? 'translate-x-0' : 'translate-x-full'
+        )}
+      >
+        <div className="flex items-center justify-between px-4 py-5 border-b border-border">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center">
+              <Flame className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-bold text-foreground">SASS-Coach</span>
+          </Link>
+          <button
+            onClick={() => setMobileSidebarOpen(false)}
+            aria-label="إغلاق القائمة"
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+          {navItems.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+              aria-label={item.label}
+                href={item.href}
+                onClick={() => setMobileSidebarOpen(false)}
+                className={cn('sidebar-link', isActive && 'sidebar-link-active')}
+              >
+                <item.icon className="w-5 h-5 shrink-0" />
+                <span className="flex-1">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="px-2 py-4 border-t border-border space-y-1">
+          <Link href="/admin/dashboard/settings" onClick={() => setMobileSidebarOpen(false)} className="sidebar-link">
+            <Settings className="w-5 h-5 shrink-0" />
+            <span>الإعدادات</span>
+          </Link>
+          <button onClick={() => logoutFromApi(router)} aria-label="تسجيل الخروج" className="sidebar-link w-full text-destructive hover:bg-destructive/10">
+            <LogOut className="w-5 h-5 shrink-0" />
+            <span>تسجيل الخروج</span>
+          </button>
+        </div>
+      </aside>
+
       <div className={cn('flex-1 flex flex-col min-w-0 transition-all duration-300', sidebarOpen ? 'lg:mr-60' : 'lg:mr-16')}>
         <header className="sticky top-0 z-20 bg-card/95 backdrop-blur-sm border-b border-border">
           <div className="px-4 sm:px-6 h-16 flex items-center justify-between">
             <div className="flex items-center gap-2">
+              <button
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="فتح القائمة"
+                className="lg:hidden text-muted-foreground hover:text-foreground"
+              >
+                <Menu className="w-6 h-6" />
+              </button>
               <ShieldCheck className="w-4 h-4 text-orange-500" />
               <span className="text-sm font-semibold text-muted-foreground">لوحة الإدارة</span>
             </div>

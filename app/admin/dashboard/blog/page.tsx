@@ -262,6 +262,7 @@ export default function AdminBlogPage() {
                       ref={coverInputRef}
                       type="file"
                       accept="image/*"
+                      aria-label="رفع صورة غلاف المقال"
                       className="hidden"
                       onChange={(e) => handleCoverUpload(e.target.files?.[0])}
                     />
@@ -320,7 +321,7 @@ export default function AdminBlogPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي المشاهدات</p>
-            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{totalViews.toLocaleString('ar-EG')}</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{totalViews.toLocaleString('ar-EG-u-nu-latn')}</p>
           </div>
         </div>
 
@@ -387,7 +388,7 @@ export default function AdminBlogPage() {
                       <Badge variant="secondary">{post.category}</Badge>
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">{post.author}</td>
-                    <td className="px-6 py-4 font-medium text-foreground">{post.views.toLocaleString('ar-EG')}</td>
+                    <td className="px-6 py-4 font-medium text-foreground">{post.views.toLocaleString('ar-EG-u-nu-latn')}</td>
                     <td className="px-6 py-4 text-muted-foreground">
                       {post.published ? post.publishedAt : post.createdAt}
                     </td>

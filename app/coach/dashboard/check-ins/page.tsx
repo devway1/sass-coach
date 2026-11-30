@@ -52,7 +52,7 @@ function isRealUrl(url?: string | null): url is string {
 
 function formatDate(iso: string) {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 export default function CoachCheckInsPage() {
@@ -73,6 +73,12 @@ export default function CoachCheckInsPage() {
         const mine = await getMyTrainees();
         if (cancelled) return;
         setTrainees(Array.isArray(mine) ? mine : []);
+        // Deep-link support: /coach/dashboard/check-ins?traineeId=<id> (from
+        // the coach home "view trainee" button) pre-selects that trainee.
+        const linkedId = new URLSearchParams(window.location.search).get('traineeId');
+        if (linkedId && (Array.isArray(mine) ? mine : []).some((t) => t.id === linkedId)) {
+          setFilter(linkedId);
+        }
         // Check-ins are per-trainee on the API (GET /check-ins?traineeId=), so
         // fetch each trainee's list and merge them newest-first.
         const lists = await Promise.all(

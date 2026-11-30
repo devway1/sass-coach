@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { api, getMyTrainees, getTraineeCheckIns, type CoachTrainee } from '@/lib/api';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { Badge } from '@/components/ui/badge';
@@ -65,7 +66,7 @@ function fmtDate(iso?: string | null) {
   if (!iso) return '—';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /**
@@ -84,6 +85,7 @@ function computeProgress(checkIns: { weight: number }[], targetWeight?: number |
 }
 
 export function CoachDashboardHome() {
+  const router = useRouter();
   const [clientsList, setClientsList] = useState<ClientRow[]>([]);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [monthlySeries, setMonthlySeries] = useState<MonthlyRevenue[] | null>(null);
@@ -175,7 +177,7 @@ export function CoachDashboardHome() {
 
   useEffect(() => { load(); }, [load]);
 
-  const todayLabel = new Date().toLocaleDateString('ar-EG', {
+  const todayLabel = new Date().toLocaleDateString('ar-EG-u-nu-latn', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
 
@@ -375,7 +377,13 @@ export function CoachDashboardHome() {
                   </td>
                   <td className="py-3 text-xs text-muted-foreground hidden sm:table-cell">{client.lastCheckin}</td>
                   <td className="py-3">
-                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0 rounded-lg">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 w-7 p-0 rounded-lg"
+                      aria-label={`عرض متابعات ${client.name}`}
+                      onClick={() => router.push(`/coach/dashboard/check-ins?traineeId=${client.id}`)}
+                    >
                       <Eye className="w-3.5 h-3.5" />
                     </Button>
                   </td>

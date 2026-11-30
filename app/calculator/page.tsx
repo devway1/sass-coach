@@ -99,7 +99,7 @@ function ResultCard({
       <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-3', bg)}>
         <Icon className={cn('w-5 h-5', color)} />
       </div>
-      <div className={cn('text-3xl font-black mb-1', color)}>{value.toLocaleString('ar-SA')}</div>
+      <div className={cn('text-3xl font-black mb-1', color)}>{value.toLocaleString('ar-SA-u-nu-latn')}</div>
       <div className="text-xs text-muted-foreground mb-1">{unit}</div>
       <div className="font-semibold text-foreground text-sm">{title}</div>
       <div className="text-xs text-muted-foreground mt-1 leading-relaxed">{description}</div>
@@ -184,7 +184,7 @@ export default function CalculatorPage() {
                       { value: 'female', label: 'أنثى', emoji: '👩' },
                     ].map((opt) => (
                       <div key={opt.value}>
-                        <RadioGroupItem value={opt.value} id={`gender-${opt.value}`} className="sr-only" />
+                        <RadioGroupItem value={opt.value} id={`gender-${opt.value}`} aria-label={opt.label} className="sr-only" />
                         <Label
                           htmlFor={`gender-${opt.value}`}
                           className={cn(
@@ -203,8 +203,9 @@ export default function CalculatorPage() {
 
                 {/* Age */}
                 <div className="space-y-2">
-                  <Label className="font-semibold text-sm">العمر (سنة)</Label>
+                  <Label htmlFor="calc-age" className="font-semibold text-sm">العمر (سنة)</Label>
                   <Input
+                    id="calc-age"
                     type="number"
                     placeholder="25"
                     min="10"
@@ -217,8 +218,9 @@ export default function CalculatorPage() {
 
                 {/* Weight */}
                 <div className="space-y-2">
-                  <Label className="font-semibold text-sm">الوزن (كجم)</Label>
+                  <Label htmlFor="calc-weight" className="font-semibold text-sm">الوزن (كجم)</Label>
                   <Input
+                    id="calc-weight"
                     type="number"
                     placeholder="75"
                     min="30"
@@ -231,8 +233,9 @@ export default function CalculatorPage() {
 
                 {/* Height */}
                 <div className="space-y-2">
-                  <Label className="font-semibold text-sm">الطول (سم)</Label>
+                  <Label htmlFor="calc-height" className="font-semibold text-sm">الطول (سم)</Label>
                   <Input
+                    id="calc-height"
                     type="number"
                     placeholder="175"
                     min="100"
@@ -379,7 +382,7 @@ export default function CalculatorPage() {
                             </TooltipContent>
                           </Tooltip>
                         </div>
-                        <div className="text-2xl font-black text-foreground">{result.bmr.toLocaleString('ar-SA')}</div>
+                        <div className="text-2xl font-black text-foreground">{result.bmr.toLocaleString('ar-SA-u-nu-latn')}</div>
                         <div className="text-xs text-muted-foreground">سعرة/يوم</div>
                       </div>
                       <div className="text-center border-r border-border">
@@ -394,7 +397,7 @@ export default function CalculatorPage() {
                             </TooltipContent>
                           </Tooltip>
                         </div>
-                        <div className="text-2xl font-black text-foreground">{result.tdee.toLocaleString('ar-SA')}</div>
+                        <div className="text-2xl font-black text-foreground">{result.tdee.toLocaleString('ar-SA-u-nu-latn')}</div>
                         <div className="text-xs text-muted-foreground">سعرة/يوم</div>
                       </div>
                     </TooltipProvider>

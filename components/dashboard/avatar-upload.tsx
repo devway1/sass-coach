@@ -72,6 +72,7 @@ export function AvatarUpload({ initialUrl, fallback = '؟' }: { initialUrl?: str
           ref={inputRef}
           type="file"
           accept="image/*"
+          aria-label="اختيار صورة الملف الشخصي"
           className="hidden"
           onChange={(e) => handleFile(e.target.files?.[0])}
         />

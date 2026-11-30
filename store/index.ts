@@ -8,11 +8,14 @@ interface AuthState {
   profile: ClientProfile | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** True when session hydration failed because the API is unreachable (not a 401). */
+  authUnreachable: boolean;
   accessToken: string | null;
   refreshToken: string | null;
   setUser: (user: User | null) => void;
   setProfile: (profile: ClientProfile | null) => void;
   setLoading: (loading: boolean) => void;
+  setAuthUnreachable: (unreachable: boolean) => void;
   setTokens: (accessToken: string | null, refreshToken?: string | null) => void;
   logout: () => void;
 }
@@ -35,17 +38,19 @@ export const useAuthStore = create<AuthState>((set) => ({
   profile: null,
   isLoading: true,
   isAuthenticated: false,
+  authUnreachable: false,
   accessToken: null,
   refreshToken: null,
   setUser: (user) => set({ user, isAuthenticated: !!user }),
   setProfile: (profile) => set({ profile }),
   setLoading: (isLoading) => set({ isLoading }),
+  setAuthUnreachable: (authUnreachable) => set({ authUnreachable }),
   setTokens: (accessToken, refreshToken) =>
     set((state) => ({
       accessToken,
       refreshToken: refreshToken === undefined ? state.refreshToken : refreshToken,
     })),
-  logout: () => set({ user: null, profile: null, isAuthenticated: false, accessToken: null, refreshToken: null }),
+  logout: () => set({ user: null, profile: null, isAuthenticated: false, authUnreachable: false, accessToken: null, refreshToken: null }),
 }));
 
 export const useUIStore = create<UIState>((set, get) => ({
