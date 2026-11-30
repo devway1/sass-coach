@@ -30,6 +30,7 @@ export default function AdminContactMessagesPage() {
   const [filterRead, setFilterRead] = useState('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,7 +72,13 @@ export default function AdminContactMessagesPage() {
   };
 
   const handleDelete = async (msg: ContactRow) => {
-    if (!window.confirm(`حذف رسالة «${msg.subject}» من ${msg.name}؟ لا يمكن التراجع عن الحذف.`)) return;
+    // In-page two-step confirm (no window.confirm — native dialogs are
+    // unreliable in some browsers/automation and give no visible feedback).
+    if (confirmDeleteId !== msg.id) {
+      setConfirmDeleteId(msg.id);
+      return;
+    }
+    setConfirmDeleteId(null);
     setDeletingId(msg.id);
     try {
       await api.delete(`/contact/${msg.id}`);
@@ -192,16 +199,18 @@ export default function AdminContactMessagesPage() {
                       <td className="px-6 py-4 font-medium text-foreground">{msg.name}</td>
                       <td className="px-6 py-4 text-muted-foreground" dir="ltr">{msg.email}</td>
                       <td className="px-6 py-4 font-medium text-foreground">{msg.subject}</td>
-                      <td className="px-6 py-4 text-muted-foreground text-sm max-w-xs">
-                        <button
-                          type="button"
-                          onClick={() => setExpandedId(expandedId === msg.id ? null : msg.id)}
-                          className="flex items-center gap-1 text-right hover:text-foreground"
-                          aria-label={expandedId === msg.id ? 'طي الرسالة' : 'عرض الرسالة كاملة'}
-                        >
-                          <span className="truncate">{msg.message}</span>
-                          {expandedId === msg.id ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
-                        </button>
+                      <td className="px-6 py-4 text-muted-foreground text-sm">
+                        <div className="max-w-[220px]">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedId(expandedId === msg.id ? null : msg.id)}
+                            className="flex w-full min-w-0 items-center gap-1 text-right hover:text-foreground"
+                            aria-label={expandedId === msg.id ? 'طي الرسالة' : 'عرض الرسالة كاملة'}
+                          >
+                            <span className="min-w-0 flex-1 truncate">{msg.message}</span>
+                            {expandedId === msg.id ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+                          </button>
+                        </div>
                       </td>
                       <td className="px-6 py-4 text-muted-foreground whitespace-nowrap">{msg.createdAt ? formatShortDate(msg.createdAt) : '-'}</td>
                       <td className="px-6 py-4">
@@ -234,12 +243,23 @@ export default function AdminContactMessagesPage() {
                             size="sm"
                             onClick={() => handleDelete(msg)}
                             disabled={deletingId === msg.id}
-                            className="rounded-lg text-destructive hover:bg-destructive/10"
-                            aria-label={`حذف رسالة ${msg.name}`}
+                            className={`rounded-lg ${confirmDeleteId === msg.id ? 'text-white bg-red-600 hover:bg-red-700 border-red-600' : 'text-destructive hover:bg-destructive/10'}`}
+                            aria-label={confirmDeleteId === msg.id ? `تأكيد حذف رسالة ${msg.name}` : `حذف رسالة ${msg.name}`}
                           >
                             <Trash2 className="w-4 h-4 ml-1" />
-                            حذف
+                            {confirmDeleteId === msg.id ? 'تأكيد الحذف؟' : 'حذف'}
                           </Button>
+                          {confirmDeleteId === msg.id && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded-lg"
+                              aria-label="إلغاء حذف الرسالة"
+                            >
+                              إلغاء
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
