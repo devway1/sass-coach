@@ -64,7 +64,7 @@ function mapIcon(icon: any): string {
 function fmtDate(iso?: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /**

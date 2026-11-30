@@ -26,6 +26,7 @@ type MsgRow = {
   sender: 'coach' | 'client';
   content: string;
   timestamp: string;
+  time: string;
   avatar?: string;
 };
 
@@ -33,14 +34,21 @@ function fmtStamp(iso?: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
-  return `${d.toISOString().slice(0, 10)} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  return `${d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' })} ${d.toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 function fmtShort(iso?: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
+}
+
+// Time-only form for message bubbles (fmtStamp's date+time must not be split
+// by spaces — Arabic dates contain spaces, so split(' ')[1] would return the
+// month name instead of the time).
+function fmtTime(iso?: string): string {
+  return fmtShort(iso);
 }
 
 function ConversationItem({ conversation, isSelected, onClick }: any) {
@@ -99,7 +107,7 @@ function MessageBubble({ message }: any) {
         >
           {message.content}
         </div>
-        <span className="text-xs text-muted-foreground mt-1">{message.timestamp.split(' ')[1]}</span>
+        <span className="text-xs text-muted-foreground mt-1">{message.time}</span>
       </div>
     </div>
   );
@@ -126,6 +134,7 @@ export default function MessagesPage() {
       sender: myId && m.senderId === myId ? 'client' : 'coach',
       content: m.content,
       timestamp: fmtStamp(m.createdAt),
+      time: fmtTime(m.createdAt),
       avatar,
     }));
 
@@ -217,6 +226,7 @@ export default function MessagesPage() {
           sender: 'client',
           content: sent?.content || content,
           timestamp: fmtStamp(sent?.createdAt) || fmtStamp(new Date().toISOString()),
+          time: fmtTime(sent?.createdAt) || fmtTime(new Date().toISOString()),
         },
       ]);
       setNewMessage('');
