@@ -32,7 +32,7 @@ const navLinks = [
     ],
   },
   { href: '/about', label: 'من نحن' },
-  { href: '/#pricing', label: 'الباقات' },
+  { href: '/pricing', label: 'الباقات' },
   { href: '/contact', label: 'تواصل معنا' },
 ];
 

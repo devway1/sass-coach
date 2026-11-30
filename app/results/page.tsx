@@ -194,7 +194,7 @@ function StoryCard({ story, large = false }: { story: SuccessStory; large?: bool
   const afterImg = resolvePhoto(story.afterPhoto);
   const hasPhotos = !!(beforeImg || afterImg);
   const hasWeights = story.beforeWeight != null && story.afterWeight != null;
-  const diff = hasWeights ? Math.abs(story.afterWeight! - story.beforeWeight!) : 0;
+  const diff = hasWeights ? Math.round(Math.abs(story.afterWeight! - story.beforeWeight!) * 10) / 10 : 0;
   const hasFat = story.beforeBodyFat != null && story.afterBodyFat != null;
 
   if (large) {

@@ -39,7 +39,7 @@ export function CtaSection() {
               <span className="text-orange-400">النتائج تنتظرك</span>
             </h2>
             <p className="text-gray-300 text-base md:text-lg max-w-lg mx-auto mb-8 leading-relaxed">
-              انضم لأكثر من 500 عميل نجحوا في تحقيق أهدافهم مع برنامجنا الاحترافي المتخصص
+              انضم إلى متدربينا وابدأ رحلتك نحو هدفك مع برنامج احترافي متكامل ومتابعة أسبوعية
             </p>
 
             {/* CTA Buttons */}

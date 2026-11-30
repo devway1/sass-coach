@@ -1,13 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { loginWithApi } from '@/components/shared/auth-provider';
-import { ApiError, roleHome } from '@/lib/api';
+import { ApiError, api, roleHome } from '@/lib/api';
+import type { SuccessStory } from '@/components/marketing/transformations-section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,6 +28,30 @@ export default function LoginPage() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Testimonial is a real published success story from GET /stories — never
+  // invented numbers. Hidden entirely if the API is unreachable.
+  const [story, setStory] = useState<SuccessStory | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<SuccessStory[]>('/stories', { auth: false });
+        if (!cancelled && Array.isArray(data) && data.length > 0) {
+          setStory(data.find((s) => s.isFeatured) ?? data[0]);
+        }
+      } catch {
+        if (!cancelled) setStory(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  const storyChange =
+    story && story.beforeWeight != null && story.afterWeight != null
+      ? `${story.afterWeight < story.beforeWeight ? '-' : '+'}${Math.round(Math.abs(story.afterWeight - story.beforeWeight) * 10) / 10} كجم${
+          story.durationWeeks != null ? ` في ${story.durationWeeks} أسابيع` : ''
+        }`
+      : null;
 
   const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
@@ -193,28 +218,28 @@ export default function LoginPage() {
               تبدأ هنا
             </h2>
             <p className="text-gray-300 text-base leading-relaxed max-w-xs">
-              انضم لأكثر من 500 عميل حققوا أهدافهم مع برنامجنا الاحترافي المتكامل
+              سجّل دخولك لمتابعة خطتك ونتائجك مع مدربك
             </p>
 
-            {/* Testimonial */}
-            <div className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl p-5 max-w-xs">
-              <p className="text-gray-200 text-sm leading-relaxed mb-4">
-                "خسرت 20 كيلو في 4 أشهر بفضل هذا البرنامج الرائع. متابعة ممتازة وخطة مخصصة"
-              </p>
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full overflow-hidden">
-                  <img
-                    src="https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?w=100"
-                    alt="testimonial"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div>
-                  <div className="text-white text-sm font-semibold">محمد العتيبي</div>
-                  <div className="text-gray-400 text-xs">-20 كجم في 4 أشهر</div>
+            {/* Testimonial — a real published story, loaded from the API */}
+            {story && (
+              <div className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl p-5 max-w-xs">
+                <p className="text-gray-200 text-sm leading-relaxed mb-4">
+                  &quot;{story.story}&quot;
+                </p>
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center shrink-0">
+                    <span className="text-white text-xs font-black">
+                      {story.clientName.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('')}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="text-white text-sm font-semibold">{story.clientName}</div>
+                    {storyChange && <div className="text-gray-400 text-xs">{storyChange}</div>}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>

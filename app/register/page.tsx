@@ -326,7 +326,7 @@ export default function RegisterPage() {
                     <Label className="font-semibold">رقم الهاتف *</Label>
                     <Input
                       type="tel"
-                      placeholder="+966 50 000 0000"
+                      placeholder="+966 500 000 000"
                       value={formData.phone || ''}
                       onChange={(e) => updateForm('phone', e.target.value)}
                       className="h-11"

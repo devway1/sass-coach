@@ -141,7 +141,7 @@ export function TransformationsSection() {
                           ) : (
                             <TrendingUp className="w-3 h-3" />
                           )}
-                          {Math.abs(diff)}
+                          {Math.round(Math.abs(diff) * 10) / 10}
                         </div>
                       </div>
                       <div className="text-center bg-green-50 dark:bg-green-500/10 rounded-xl p-3">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navbar } from '@/components/shared/navbar';
 import { Footer } from '@/components/shared/footer';
 import { Button } from '@/components/ui/button';
@@ -12,16 +12,44 @@ import { Phone, Mail, MapPin, Clock, Send, MessageCircle, Instagram, Twitter } f
 import { toast } from 'sonner';
 import { api, ApiError } from '@/lib/api';
 
-const contactInfo = [
-  { icon: Phone, label: 'الهاتف', value: '+966 50 000 0000', dir: 'ltr' },
-  { icon: Mail, label: 'البريد الإلكتروني', value: 'info@fitcoach.pro', dir: 'ltr' },
-  { icon: MapPin, label: 'الموقع', value: 'الرياض، المملكة العربية السعودية' },
-  { icon: Clock, label: 'ساعات العمل', value: 'الأحد - الجمعة: 9 صباحاً - 10 مساءً' },
-];
+interface PlatformSettings {
+  supportEmail?: string;
+  supportPhone?: string;
+  phone?: string;
+  address?: string;
+}
+
+// Real contact details from the platform settings (GET /settings, public).
+const FALLBACK_CONTACT = {
+  phone: '+966500000000',
+  email: 'support@sass-coach.com',
+  address: 'الرياض، المملكة العربية السعودية',
+};
 
 export default function ContactPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', phone: '', subject: '', message: '' });
+  const [settings, setSettings] = useState<PlatformSettings | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<PlatformSettings>('/settings', { auth: false });
+        if (!cancelled && data) setSettings(data);
+      } catch {
+        if (!cancelled) setSettings(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const contactInfo = [
+    { icon: Phone, label: 'الهاتف', value: settings?.supportPhone || settings?.phone || FALLBACK_CONTACT.phone, dir: 'ltr' },
+    { icon: Mail, label: 'البريد الإلكتروني', value: settings?.supportEmail || FALLBACK_CONTACT.email, dir: 'ltr' },
+    { icon: MapPin, label: 'الموقع', value: settings?.address || FALLBACK_CONTACT.address },
+    { icon: Clock, label: 'ساعات العمل', value: 'الأحد - الجمعة: 9 صباحاً - 10 مساءً' },
+  ];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,7 +186,7 @@ export default function ContactPage() {
                         type="tel"
                         value={form.phone}
                         onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                        placeholder="+966 50 000 0000"
+                        placeholder="+966 500 000 000"
                         className="h-11"
                         dir="ltr"
                       />

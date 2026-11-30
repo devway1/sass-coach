@@ -1,5 +1,24 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Flame, Instagram, Twitter, Youtube, Phone, Mail, MapPin, ArrowLeft } from 'lucide-react';
+import { Flame, Phone, Mail, MapPin, ArrowLeft } from 'lucide-react';
+import { api } from '@/lib/api';
+
+interface PlatformSettings {
+  supportEmail?: string;
+  supportPhone?: string;
+  phone?: string;
+  address?: string;
+}
+
+// Real contact details from the platform settings (GET /settings, public).
+// Falls back to the values actually configured in settings if the API fails.
+const FALLBACK_SETTINGS: Required<Pick<PlatformSettings, 'supportEmail' | 'supportPhone' | 'address'>> = {
+  supportEmail: 'support@sass-coach.com',
+  supportPhone: '+966500000000',
+  address: 'الرياض، المملكة العربية السعودية',
+};
 
 const footerLinks = {
   platform: {
@@ -8,7 +27,7 @@ const footerLinks = {
       { href: '/calculator', label: 'حاسبة السعرات' },
       { href: '/results', label: 'نتائج العملاء' },
       { href: '/blog', label: 'المدونة' },
-      { href: '/#pricing', label: 'الباقات والأسعار' },
+      { href: '/pricing', label: 'الباقات والأسعار' },
     ],
   },
   company: {
@@ -31,13 +50,26 @@ const footerLinks = {
   },
 };
 
-const socialLinks = [
-  { href: '#', icon: Instagram, label: 'Instagram' },
-  { href: '#', icon: Twitter, label: 'Twitter' },
-  { href: '#', icon: Youtube, label: 'YouTube' },
-];
-
 export function Footer() {
+  const [settings, setSettings] = useState<PlatformSettings | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<PlatformSettings>('/settings', { auth: false });
+        if (!cancelled && data) setSettings(data);
+      } catch {
+        if (!cancelled) setSettings(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const email = settings?.supportEmail || FALLBACK_SETTINGS.supportEmail;
+  const phone = settings?.supportPhone || settings?.phone || FALLBACK_SETTINGS.supportPhone;
+  const address = settings?.address || FALLBACK_SETTINGS.address;
+
   return (
     <footer className="bg-background border-t border-border">
       {/* Main Footer */}
@@ -64,30 +96,16 @@ export function Footer() {
             <div className="space-y-3">
               <div className="flex items-center gap-3 text-sm text-muted-foreground">
                 <Phone className="w-4 h-4 text-orange-500 shrink-0" />
-                <span dir="ltr">+966 50 000 0000</span>
+                <span dir="ltr">{phone}</span>
               </div>
               <div className="flex items-center gap-3 text-sm text-muted-foreground">
                 <Mail className="w-4 h-4 text-orange-500 shrink-0" />
-                <span>info@fitcoach.pro</span>
+                <span>{email}</span>
               </div>
               <div className="flex items-center gap-3 text-sm text-muted-foreground">
                 <MapPin className="w-4 h-4 text-orange-500 shrink-0" />
-                <span>الرياض، المملكة العربية السعودية</span>
+                <span>{address}</span>
               </div>
-            </div>
-
-            {/* Social Links */}
-            <div className="flex items-center gap-3">
-              {socialLinks.map((social) => (
-                <Link
-                  key={social.label}
-                  href={social.href}
-                  className="w-9 h-9 rounded-xl bg-secondary hover:bg-orange-500 text-muted-foreground hover:text-white flex items-center justify-center transition-all duration-200 hover:shadow-lg hover:shadow-orange-500/25"
-                  aria-label={social.label}
-                >
-                  <social.icon className="w-4 h-4" />
-                </Link>
-              ))}
             </div>
           </div>
 

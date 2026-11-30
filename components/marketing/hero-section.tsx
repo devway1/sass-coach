@@ -90,14 +90,15 @@ export function HeroSection() {
 
             {/* Main Heading */}
             <div className="space-y-4">
-              <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-white leading-[1.15] tracking-tight">
-                حوّل جسمك مع{' '}
-                <span className="relative">
-                  <span className="gradient-text">أفضل مدرب</span>
-                  <span className="absolute -bottom-1 right-0 left-0 h-0.5 bg-gradient-to-l from-orange-500 to-transparent rounded-full" />
+              <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-white leading-[1.5] tracking-tight">
+                <span className="block">
+                  حوّل جسمك مع{' '}
+                  <span className="relative inline-block">
+                    <span className="gradient-text">أفضل مدرب</span>
+                    <span className="absolute -bottom-1 right-0 left-0 h-0.5 bg-gradient-to-l from-orange-500 to-transparent rounded-full" />
+                  </span>
                 </span>
-                <br />
-                في المنطقة
+                <span className="block">في المنطقة</span>
               </h1>
               <p className="text-lg text-gray-300 leading-relaxed max-w-md">
                 خطة غذائية وتدريبية مخصصة لك بالكامل مع متابعة أسبوعية احترافية تضمن وصولك لهدفك
@@ -158,7 +159,7 @@ export function HeroSection() {
 
               {/* Floating Cards — real counters from GET /stats only */}
               {stats && (
-                <div className="absolute -right-8 top-20 glass rounded-2xl p-4 shadow-xl animate-float">
+                <div className="absolute right-3 top-16 glass rounded-2xl p-4 shadow-xl animate-float">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-orange-500/20 rounded-xl flex items-center justify-center">
                       <Award className="w-5 h-5 text-orange-400" />
@@ -173,7 +174,7 @@ export function HeroSection() {
               )}
 
               {stats && (
-                <div className="absolute -left-8 bottom-32 glass rounded-2xl p-4 shadow-xl animate-float" style={{ animationDelay: '1.5s' }}>
+                <div className="absolute left-3 bottom-24 glass rounded-2xl p-4 shadow-xl animate-float" style={{ animationDelay: '1.5s' }}>
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-green-500/20 rounded-xl flex items-center justify-center">
                       <Dumbbell className="w-5 h-5 text-green-400" />
