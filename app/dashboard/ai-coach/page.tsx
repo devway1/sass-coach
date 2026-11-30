@@ -257,8 +257,9 @@ export default function AICoachPage() {
   const detectIntent = (text: string): Intent | null => {
     const t = text.toLowerCase();
     if (/(اشتراك|باقة|باقتي|ينتهي|انتهاء|تجديد|الدفع)/.test(t)) return 'subscription';
-    if (/(تمرين|تمارين|تدريب|جلسة|جيم)/.test(t)) return 'workout';
-    if (/(أكل|اكل|وجبة|وجبات|غذاء|تغذية|سعرات|فطار|غداء|عشاء|إفطار)/.test(t)) return 'nutrition';
+    // Nutrition first: "برنامجي الغذائي" contains برنامج but is about food.
+    if (/(أكل|اكل|وجبة|وجبات|غذاء|غذائ|تغذية|سعرات|فطار|غداء|عشاء|إفطار|دايت|رجيم|نظام)/.test(t)) return 'nutrition';
+    if (/(تمرين|تمارين|تدريب|برنامج|جلسة|جيم|عضلات|كارديو)/.test(t)) return 'workout';
     if (/(تقدم|تقدمي|وزن|وزني|خسرت|زدت|قياس|قياسات)/.test(t)) return 'progress';
     return null;
   };

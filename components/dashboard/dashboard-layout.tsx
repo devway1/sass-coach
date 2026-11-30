@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store';
 import { logoutFromApi } from '@/components/shared/auth-provider';
+import { useRequireRole } from '@/components/shared/require-auth';
+import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard,
@@ -72,6 +74,18 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const pathname = usePathname();
+  const { ready } = useRequireRole(['TRAINEE']);
+
+  // Logged-out (or wrong-role) visitors are redirected by the guard; show a
+  // neutral loading screen meanwhile — never the dashboard shell or an
+  // error card for data that was never going to load.
+  if (!ready) {
+    return (
+      <div className="min-h-screen bg-secondary/30 flex items-center justify-center">
+        <LoadingNote />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-secondary/30 flex">
@@ -161,6 +175,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             {sidebarOpen && <span>الإعدادات</span>}
           </Link>
           <button
+            onClick={() => logoutFromApi(router)}
             className={cn('sidebar-link w-full text-destructive hover:text-destructive hover:bg-destructive/10', !sidebarOpen && 'justify-center px-2')}
           >
             <LogOut className="w-5 h-5 shrink-0" />

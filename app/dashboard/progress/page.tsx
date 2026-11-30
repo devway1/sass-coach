@@ -257,11 +257,14 @@ export default function ProgressPage() {
     startWeight != null && currentWeight != null && targetWeight != null && startWeight !== targetWeight
       ? Math.min(100, Math.max(0, ((startWeight - currentWeight) / (startWeight - targetWeight)) * 100))
       : null;
-  const programWeeks = (() => {
+  // Current week of the program (1-based, matches the dashboard home's
+  // "الأسبوع 1 من برنامجك") — NOT elapsed full weeks, so a program that
+  // started 2 days ago correctly shows week 1, never "0 أسابيع".
+  const programWeek = (() => {
     if (!profile?.startDate) return null;
     const start = new Date(profile.startDate);
     if (isNaN(start.getTime())) return null;
-    return Math.max(0, Math.floor((Date.now() - start.getTime()) / (7 * 86400000)));
+    return Math.max(1, Math.floor((Date.now() - start.getTime()) / (7 * 86400000)) + 1);
   })();
 
   const displayWeightData = sortedAsc.map((c) => ({ week: `الأسبوع ${c.week}`, weight: c.weight, date: c.date }));
@@ -312,7 +315,9 @@ export default function ProgressPage() {
               <h3 className="font-bold text-foreground">الوزن</h3>
               <TrendingDown className="w-5 h-5 text-green-500" />
             </div>
-            {currentWeight != null ? (
+            {loading ? (
+              <div className="mt-2"><LoadingNote /></div>
+            ) : currentWeight != null ? (
               <>
                 <div className="space-y-3">
                   <div className="text-3xl font-black text-foreground">{currentWeight} كجم</div>
@@ -355,7 +360,9 @@ export default function ProgressPage() {
               <h3 className="font-bold text-foreground">الدهون</h3>
               <TrendingDown className="w-5 h-5 text-red-500" />
             </div>
-            {currentFat != null ? (
+            {loading ? (
+              <div className="mt-2"><LoadingNote /></div>
+            ) : currentFat != null ? (
               <>
                 <div className="space-y-3">
                   <div className="text-3xl font-black text-foreground">{currentFat}%</div>
@@ -387,14 +394,20 @@ export default function ProgressPage() {
               <Calendar className="w-5 h-5 text-blue-500" />
             </div>
             <div className="space-y-3">
-              <div className="text-3xl font-black text-foreground">
-                {programWeeks != null ? `${programWeeks} ${programWeeks === 1 ? 'أسبوع' : 'أسابيع'}` : `${checkIns.length} متابعة`}
-              </div>
-              <div className="text-sm text-muted-foreground space-y-1">
-                {profile?.startDate && <p>انطلاقاً من {String(profile.startDate).slice(0, 10)}</p>}
-                <p>{checkIns.length} متابعة أسبوعية مسجلة</p>
-                {sortedAsc.length > 0 && <p>آخر متابعة: {sortedAsc[sortedAsc.length - 1].date}</p>}
-              </div>
+              {loading ? (
+                <LoadingNote />
+              ) : (
+                <>
+                  <div className="text-3xl font-black text-foreground">
+                    {programWeek != null ? `${programWeek} ${programWeek === 1 ? 'أسبوع' : 'أسابيع'}` : `${checkIns.length} متابعة`}
+                  </div>
+                  <div className="text-sm text-muted-foreground space-y-1">
+                    {profile?.startDate && <p>انطلاقاً من {String(profile.startDate).slice(0, 10)}</p>}
+                    <p>{checkIns.length} متابعة أسبوعية مسجلة</p>
+                    {sortedAsc.length > 0 && <p>آخر متابعة: {sortedAsc[sortedAsc.length - 1].date}</p>}
+                  </div>
+                </>
+              )}
             </div>
             <div className="mt-4 pt-4 border-t border-border text-xs text-muted-foreground">
               بيانات حقيقية من متابعاتك المسجلة في المنصة
@@ -417,7 +430,9 @@ export default function ProgressPage() {
           <TabsContent value="weight" className="mt-6">
             <div className="bg-card border border-border rounded-2xl p-6">
               <h3 className="font-bold text-foreground mb-4">تطور الوزن الأسبوعي</h3>
-              {displayWeightData.length === 0 ? (
+              {loading ? (
+                <div className="py-10"><LoadingNote /></div>
+              ) : displayWeightData.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-10">لا توجد بيانات وزن بعد — أضف متابعتك الأولى ليظهر المنحنى هنا.</p>
               ) : (
               <ResponsiveContainer width="100%" height={300}>
@@ -451,7 +466,9 @@ export default function ProgressPage() {
           <TabsContent value="measurements" className="mt-6">
             <div className="bg-card border border-border rounded-2xl p-6">
               <h3 className="font-bold text-foreground mb-4">تطور القياسات (بالسنتيمتر)</h3>
-              {displayMeasurementsData.length === 0 ? (
+              {loading ? (
+                <div className="py-10"><LoadingNote /></div>
+              ) : displayMeasurementsData.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-10">لا توجد قياسات مسجلة بعد — أضف قياساتك (الصدر، الخصر...) في متابعاتك ليظهر تطورها هنا.</p>
               ) : (
               <ResponsiveContainer width="100%" height={300}>

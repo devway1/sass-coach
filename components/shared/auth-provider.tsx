@@ -56,14 +56,21 @@ export async function loginWithApi(email: string, password: string) {
   return data;
 }
 
-/** Shared logout helper: revokes the refresh token server-side and clears state. */
+/**
+ * Shared logout helper: clears the local session and navigates FIRST so the
+ * UI responds immediately, then revokes the refresh token server-side in the
+ * background (a slow /auth/logout round-trip must never freeze the UI).
+ */
 export async function logoutFromApi(router?: ReturnType<typeof useRouter>) {
-  try {
-    await api.post('/auth/logout', { refreshToken: tokenStore.refresh || undefined });
-  } catch { /* session is cleared locally regardless */ }
+  const refresh = tokenStore.refresh;
   tokenStore.clear();
   useAuthStore.getState().logout();
   if (router) router.push('/auth/login');
+  if (refresh) {
+    try {
+      await api.post('/auth/logout', { refreshToken: refresh });
+    } catch { /* already signed out locally — nothing to do */ }
+  }
 }
 
 export { roleHome };
