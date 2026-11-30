@@ -48,7 +48,7 @@ export function TestimonialsSection() {
             const hasWeights = story.beforeWeight != null && story.afterWeight != null;
             const diff = hasWeights ? story.afterWeight! - story.beforeWeight! : 0;
             const resultLabel = hasWeights
-              ? `${diff > 0 ? '+' : '-'}${Math.abs(diff)} كجم`
+              ? `${diff > 0 ? '+' : '-'}${Math.round(Math.abs(diff) * 10) / 10} كجم`
               : null;
             return (
               <div

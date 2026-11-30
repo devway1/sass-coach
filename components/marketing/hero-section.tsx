@@ -90,7 +90,7 @@ export function HeroSection() {
 
             {/* Main Heading */}
             <div className="space-y-4">
-              <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-white leading-[1.5] tracking-tight">
+              <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-white leading-[1.9] tracking-tight">
                 <span className="block">
                   حوّل جسمك مع{' '}
                   <span className="relative inline-block">
@@ -159,7 +159,7 @@ export function HeroSection() {
 
               {/* Floating Cards — real counters from GET /stats only */}
               {stats && (
-                <div className="absolute right-3 top-16 glass rounded-2xl p-4 shadow-xl animate-float">
+                <div className="absolute right-3 top-16 z-20 glass rounded-2xl p-4 shadow-xl animate-float">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-orange-500/20 rounded-xl flex items-center justify-center">
                       <Award className="w-5 h-5 text-orange-400" />
@@ -174,7 +174,7 @@ export function HeroSection() {
               )}
 
               {stats && (
-                <div className="absolute left-3 bottom-24 glass rounded-2xl p-4 shadow-xl animate-float" style={{ animationDelay: '1.5s' }}>
+                <div className="absolute left-3 bottom-24 z-20 glass rounded-2xl p-4 shadow-xl animate-float" style={{ animationDelay: '1.5s' }}>
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-green-500/20 rounded-xl flex items-center justify-center">
                       <Dumbbell className="w-5 h-5 text-green-400" />

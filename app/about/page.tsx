@@ -25,7 +25,7 @@ export default function AboutPage() {
               <Badge className="bg-orange-500/20 text-orange-400 border-orange-500/30 mb-4">
                 من نحن
               </Badge>
-              <h1 className="text-3xl md:text-5xl font-black text-white mb-4 leading-tight">
+              <h1 className="text-3xl md:text-5xl font-black text-white mb-4 leading-[1.7]">
                 نحن هنا لتحويل
                 <br />
                 <span className="text-orange-400">أجسامكم وحياتكم</span>

@@ -33,7 +33,7 @@ export function CtaSection() {
               <Flame className="w-8 h-8 text-orange-400" />
             </div>
 
-            <h2 className="text-3xl md:text-5xl font-black text-white mb-4 leading-tight">
+            <h2 className="text-3xl md:text-5xl font-black text-white mb-4 leading-[1.7]">
               ابدأ تحولك اليوم
               <br />
               <span className="text-orange-400">النتائج تنتظرك</span>
