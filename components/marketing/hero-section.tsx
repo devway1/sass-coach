@@ -90,14 +90,9 @@ export function HeroSection() {
 
             {/* Main Heading */}
             <div className="space-y-4">
-              <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-white leading-[1.9] tracking-tight">
-                <span className="block">
-                  حوّل جسمك مع{' '}
-                  <span className="relative inline-block">
-                    <span className="gradient-text">أفضل مدرب</span>
-                    <span className="absolute -bottom-1 right-0 left-0 h-0.5 bg-gradient-to-l from-orange-500 to-transparent rounded-full" />
-                  </span>
-                </span>
+              <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-white leading-[1.6] tracking-tight space-y-5">
+                <span className="block">حوّل جسمك مع</span>
+                <span className="block gradient-text">أفضل مدرب</span>
                 <span className="block">في المنطقة</span>
               </h1>
               <p className="text-lg text-gray-300 leading-relaxed max-w-md">
