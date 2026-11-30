@@ -280,6 +280,13 @@ export function ClientDashboardHome() {
               لا يوجد اشتراك نشط حالياً
             </Badge>
           ) : null}
+          {subsLoaded && !activeSub && !hasPendingSub && (
+            <Link href="/pricing">
+              <Button size="sm" className="rounded-xl h-8 text-xs bg-orange-500 hover:bg-orange-600 text-white font-bold">
+                اشترك الآن
+              </Button>
+            </Link>
+          )}
           <Link href="/dashboard/progress">
             <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs">
               تسجيل المتابعة الأسبوعية

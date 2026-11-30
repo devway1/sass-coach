@@ -24,6 +24,7 @@ import {
   X,
   Flame,
   ChevronLeft,
+  CreditCard,
   User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -39,6 +40,7 @@ import {
 
 const navItems = [
   { href: '/dashboard', label: 'الرئيسية', icon: LayoutDashboard },
+  { href: '/dashboard/subscription', label: 'الاشتراك', icon: CreditCard },
   { href: '/dashboard/nutrition', label: 'النظام الغذائي', icon: Utensils },
   { href: '/dashboard/training', label: 'التدريب', icon: Dumbbell },
   { href: '/dashboard/progress', label: 'التقدم والقياسات', icon: BarChart3 },

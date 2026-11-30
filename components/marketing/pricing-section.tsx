@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Check, Star, Zap, Shield, AlertCircle } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import { useAuthStore } from '@/store';
+import { toast } from 'sonner';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +25,8 @@ interface ApiPackage {
 
 interface PlanCard {
   id: string;
+  /** Real backend package id (id above is the slug, used as the React key). */
+  apiId: string;
   name: string;
   price: number;
   currencyLabel: string;
@@ -44,8 +49,49 @@ function toFeatures(raw: unknown): string[] {
 }
 
 export function PricingSection() {
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isTrainee = isAuthenticated && user?.role === 'client';
   const [plans, setPlans] = useState<PlanCard[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [mySubs, setMySubs] = useState<any[]>([]);
+  const [subscribingId, setSubscribingId] = useState<string | null>(null);
+
+  // A logged-in trainee's own subscriptions, so each plan button can show
+  // its real state (current plan / pending activation) instead of always
+  // sending the user back to the register form (QA 2026-11-30).
+  useEffect(() => {
+    if (!isTrainee) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<any>('/subscriptions');
+        if (!cancelled) setMySubs(Array.isArray(data) ? data : data?.items || []);
+      } catch { /* subscribe attempt will surface the error */ }
+    })();
+    return () => { cancelled = true; };
+  }, [isTrainee]);
+
+  const subscribe = async (plan: PlanCard) => {
+    if (subscribingId) return;
+    setSubscribingId(plan.apiId);
+    try {
+      await api.post('/subscriptions', { packageId: plan.apiId });
+      toast.success('تم إنشاء اشتراكك — بانتظار تأكيد الدفع من الإدارة');
+      setMySubs((prev) => [...prev, { packageId: plan.apiId, package: { id: plan.apiId }, status: 'PENDING' }]);
+      router.push('/dashboard');
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'تعذر إنشاء الاشتراك، حاول مجدداً');
+    } finally {
+      setSubscribingId(null);
+    }
+  };
+
+  const subForPlan = (plan: PlanCard) =>
+    mySubs.find((s: any) => (s.package?.id || s.packageId) === plan.apiId);
+
+  const staffHome = user?.role === 'coach' ? '/coach/dashboard' : '/admin/dashboard';
 
   useEffect(() => {
     let cancelled = false;
@@ -57,6 +103,7 @@ export function PricingSection() {
           setPlans(
             data.map((pkg) => ({
               id: pkg.slug || pkg.id,
+              apiId: pkg.id,
               name: pkg.name,
               price: pkg.price,
               currencyLabel: !pkg.currency || pkg.currency === 'SAR' ? 'ر.س' : pkg.currency,
@@ -131,6 +178,7 @@ export function PricingSection() {
             {plans.map((plan, i) => {
               const Icon = ICONS[i % ICONS.length];
               const style = COLORS[i % COLORS.length];
+              const sub = isTrainee ? subForPlan(plan) : null;
               return (
                 <div
                   key={plan.id}
@@ -188,19 +236,51 @@ export function PricingSection() {
                     </ul>
                   )}
 
-                  {/* CTA */}
-                  <Link href="/register" className="mt-auto">
+                  {/* CTA — logged-in trainees subscribe in place (POST
+                      /subscriptions); guests go to the register form; staff
+                      go to their dashboard. Previously every button linked
+                      to /register even for a signed-in trainee (QA 2026-11-30). */}
+                  {isTrainee && sub?.status === 'ACTIVE' ? (
+                    <Button disabled className="mt-auto w-full rounded-2xl font-bold py-6 bg-green-500 text-white">
+                      باقتك الحالية ✓
+                    </Button>
+                  ) : isTrainee && sub?.status === 'PENDING' ? (
+                    <Button disabled className="mt-auto w-full rounded-2xl font-bold py-6 bg-amber-500 text-white">
+                      قيد التفعيل — بانتظار تأكيد الدفع
+                    </Button>
+                  ) : isTrainee ? (
                     <Button
+                      onClick={() => subscribe(plan)}
+                      disabled={subscribingId === plan.apiId}
                       className={cn(
-                        'w-full rounded-2xl font-bold py-6',
+                        'mt-auto w-full rounded-2xl font-bold py-6',
                         plan.isPopular
                           ? 'bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/25'
                           : 'bg-secondary hover:bg-secondary/80 text-secondary-foreground'
                       )}
                     >
-                      ابدأ الآن
+                      {subscribingId === plan.apiId ? 'جارٍ إنشاء الاشتراك...' : 'اشترك الآن'}
                     </Button>
-                  </Link>
+                  ) : isAuthenticated ? (
+                    <Link href={staffHome} className="mt-auto">
+                      <Button className="w-full rounded-2xl font-bold py-6 bg-secondary hover:bg-secondary/80 text-secondary-foreground">
+                        لوحة التحكم
+                      </Button>
+                    </Link>
+                  ) : (
+                    <Link href="/register" className="mt-auto">
+                      <Button
+                        className={cn(
+                          'w-full rounded-2xl font-bold py-6',
+                          plan.isPopular
+                            ? 'bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/25'
+                            : 'bg-secondary hover:bg-secondary/80 text-secondary-foreground'
+                        )}
+                      >
+                        ابدأ الآن
+                      </Button>
+                    </Link>
+                  )}
                 </div>
               );
             })}

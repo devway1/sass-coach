@@ -27,7 +27,8 @@ import {
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { toast } from 'sonner';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, mapApiUser, tokenStore } from '@/lib/api';
+import { useAuthStore } from '@/store';
 
 const GOAL_MAP: Record<string, string> = {
   fat_loss: 'FAT_LOSS',
@@ -163,7 +164,10 @@ export default function RegisterPage() {
           if (match) packageId = match.id;
         } catch { /* package selection is optional — registration continues without it */ }
       }
-      await api.post('/auth/register', {
+      // The API issues tokens for the new account — log in immediately instead
+      // of bouncing the user to the login page (QA 2026-11-30: registration
+      // redirected to /auth/login even though the account was created).
+      const result = await api.post<any>('/auth/register', {
         email: formData.email,
         password: formData.password,
         fullName: formData.fullName,
@@ -193,8 +197,17 @@ export default function RegisterPage() {
         goal: formData.goal ? GOAL_MAP[formData.goal] : undefined,
         packageId,
       }, { auth: false });
-      toast.success('تم إنشاء حسابك بنجاح! سجّل دخولك لمتابعة رحلتك');
-      router.push('/auth/login');
+      if (result?.accessToken) {
+        tokenStore.set(result.accessToken, result.refreshToken);
+        useAuthStore.getState().setTokens(result.accessToken, result.refreshToken);
+      }
+      if (result?.user) useAuthStore.getState().setUser(mapApiUser(result.user));
+      toast.success(
+        packageId
+          ? 'تم إنشاء حسابك بنجاح! اشتراكك قيد التفعيل — بانتظار تأكيد الدفع من الإدارة'
+          : 'تم إنشاء حسابك بنجاح! أهلاً بك في SASS-Coach'
+      );
+      router.push('/dashboard');
     } catch (err) {
       if (err instanceof ApiError) {
         toast.error(err.message || 'حدث خطأ أثناء إنشاء الحساب');

@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { cn } from '@/lib/utils';
+import { tokenStore } from '@/lib/api';
+import { useAuthStore } from '@/store';
 import {
   Menu,
   Dumbbell,
@@ -40,6 +42,16 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  // A stored token means a signed-in user even before /auth/me hydrates the
+  // store, so the header never flashes "login" for a returning user.
+  const [hasToken, setHasToken] = useState(false);
+  useEffect(() => { setHasToken(!!tokenStore.access); }, [isAuthenticated]);
+  const loggedIn = isAuthenticated || hasToken;
+  // Store roles are client/coach/admin (mapApiUser) — not the API enum.
+  const dashboardHome =
+    user?.role === 'coach' ? '/coach/dashboard' : user?.role === 'admin' ? '/admin/dashboard' : '/dashboard';
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 20);
@@ -119,21 +131,33 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
             )}
           </nav>
 
-          {/* CTA Buttons */}
+          {/* CTA Buttons — a signed-in user goes to their dashboard instead
+              of seeing "login / start now" (QA 2026-11-30: /pricing header
+              showed login buttons to a logged-in trainee). */}
           <div className="hidden lg:flex items-center gap-3">
             <span className={cn(overHero && '[&_button]:text-white [&_button:hover]:bg-white/10')}>
               <ThemeToggle />
             </span>
-            <Link href="/auth/login">
-              <Button variant="ghost" size="sm" className={cn('font-semibold', overHero && 'text-white hover:bg-white/10 hover:text-white')}>
-                تسجيل الدخول
-              </Button>
-            </Link>
-            <Link href="/register">
-              <Button size="sm" className="btn-primary shadow-none px-5">
-                ابدأ الآن
-              </Button>
-            </Link>
+            {loggedIn ? (
+              <Link href={dashboardHome}>
+                <Button size="sm" className="btn-primary shadow-none px-5">
+                  لوحة التحكم
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link href="/auth/login">
+                  <Button variant="ghost" size="sm" className={cn('font-semibold', overHero && 'text-white hover:bg-white/10 hover:text-white')}>
+                    تسجيل الدخول
+                  </Button>
+                </Link>
+                <Link href="/register">
+                  <Button size="sm" className="btn-primary shadow-none px-5">
+                    ابدأ الآن
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
 
           {/* Mobile Menu */}
@@ -198,16 +222,26 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
                   </nav>
 
                   <div className="px-4 py-6 border-t border-border space-y-3">
-                    <Link href="/auth/login" onClick={() => setMobileOpen(false)}>
-                      <Button variant="outline" className="w-full rounded-xl font-semibold">
-                        تسجيل الدخول
-                      </Button>
-                    </Link>
-                    <Link href="/register" onClick={() => setMobileOpen(false)}>
-                      <Button className="w-full btn-primary shadow-none rounded-xl">
-                        ابدأ رحلتك الآن
-                      </Button>
-                    </Link>
+                    {loggedIn ? (
+                      <Link href={dashboardHome} onClick={() => setMobileOpen(false)}>
+                        <Button className="w-full btn-primary shadow-none rounded-xl">
+                          لوحة التحكم
+                        </Button>
+                      </Link>
+                    ) : (
+                      <>
+                        <Link href="/auth/login" onClick={() => setMobileOpen(false)}>
+                          <Button variant="outline" className="w-full rounded-xl font-semibold">
+                            تسجيل الدخول
+                          </Button>
+                        </Link>
+                        <Link href="/register" onClick={() => setMobileOpen(false)}>
+                          <Button className="w-full btn-primary shadow-none rounded-xl">
+                            ابدأ رحلتك الآن
+                          </Button>
+                        </Link>
+                      </>
+                    )}
                   </div>
                 </div>
               </SheetContent>
