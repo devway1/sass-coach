@@ -17,6 +17,7 @@ import {
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { formatShortDate } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import {
@@ -402,9 +403,9 @@ export default function ProgressPage() {
                     {programWeek != null ? `${programWeek} ${programWeek === 1 ? 'أسبوع' : 'أسابيع'}` : `${checkIns.length} متابعة`}
                   </div>
                   <div className="text-sm text-muted-foreground space-y-1">
-                    {profile?.startDate && <p>انطلاقاً من {String(profile.startDate).slice(0, 10)}</p>}
+                    {profile?.startDate && <p>انطلاقاً من {formatShortDate(profile.startDate)}</p>}
                     <p>{checkIns.length} متابعة أسبوعية مسجلة</p>
-                    {sortedAsc.length > 0 && <p>آخر متابعة: {sortedAsc[sortedAsc.length - 1].date}</p>}
+                    {sortedAsc.length > 0 && <p>آخر متابعة: {formatShortDate(sortedAsc[sortedAsc.length - 1].date)}</p>}
                   </div>
                 </>
               )}
@@ -557,7 +558,7 @@ export default function ProgressPage() {
               <div className="flex items-start justify-between mb-4">
                 <div>
                   <h3 className="font-bold text-foreground">الأسبوع {checkIn.week}</h3>
-                  <p className="text-sm text-muted-foreground">{checkIn.date}</p>
+                  <p className="text-sm text-muted-foreground">{formatShortDate(checkIn.date)}</p>
                 </div>
                 {checkIn.status === 'reviewed' && (
                   <Badge className="bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400 font-semibold">

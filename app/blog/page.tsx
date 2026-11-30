@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { Footer } from '@/components/shared/footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatShortDate } from '@/lib/utils';
 import { Calendar, User, Tag, ArrowLeft, Search } from 'lucide-react';
 import Link from 'next/link';
 
@@ -143,7 +144,7 @@ export default function BlogPage() {
                   <p className="text-muted-foreground leading-relaxed mb-5 text-sm">{featured.excerpt}</p>
                   <div className="flex items-center gap-4 text-xs text-muted-foreground mb-5">
                     <span className="flex items-center gap-1"><User className="w-3.5 h-3.5" />{featured.author}</span>
-                    <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" />{featured.date}</span>
+                    <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" />{formatShortDate(featured.date)}</span>
                     <span>{featured.readTime} قراءة</span>
                   </div>
                   <Link href={`/blog/${featured.id}`}>
@@ -190,7 +191,7 @@ export default function BlogPage() {
                       </span>
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3 h-3" />
-                        {post.date}
+                        {formatShortDate(post.date)}
                       </span>
                     </div>
                   </div>

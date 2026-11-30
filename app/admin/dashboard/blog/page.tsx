@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { formatShortDate } from '@/lib/utils';
 import { BookOpen, Search, Plus, MoreVertical, Eye, Edit, Trash2, ImagePlus, Loader2 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -390,7 +391,7 @@ export default function AdminBlogPage() {
                     <td className="px-6 py-4 text-muted-foreground">{post.author}</td>
                     <td className="px-6 py-4 font-medium text-foreground">{post.views.toLocaleString('ar-EG-u-nu-latn')}</td>
                     <td className="px-6 py-4 text-muted-foreground">
-                      {post.published ? post.publishedAt : post.createdAt}
+                      {formatShortDate(post.published ? post.publishedAt : post.createdAt)}
                     </td>
                     <td className="px-6 py-4">
                       <Badge

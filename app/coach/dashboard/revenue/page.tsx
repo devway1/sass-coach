@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CreditCard, DollarSign, AlertCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { formatMonthLabel, formatShortDate, getPaymentMethodLabel } from '@/lib/utils';
 
 type PaymentRow = {
   id: string;
@@ -44,7 +45,7 @@ export default function CoachRevenuePage() {
       if (data && Array.isArray(data.payments)) {
         setPayments(data.payments.map((p: any) => ({
           id: p.id,
-          date: (p.createdAt || '').slice(0, 10),
+          date: formatShortDate(p.createdAt || ''),
           amount: p.amount ?? 0,
           status: String(p.status || ''),
           method: p.method || '—',
@@ -55,7 +56,7 @@ export default function CoachRevenuePage() {
         setMonthlySeries(
           Array.isArray(data.monthlySeries)
             ? data.monthlySeries.map((r: any) => ({
-                month: String(r.month ?? ''),
+                month: formatMonthLabel(String(r.month ?? '')),
                 revenue: Number(r.revenue) || 0,
                 payments: Number(r.payments) || 0,
               }))
@@ -201,7 +202,7 @@ export default function CoachRevenuePage() {
                       <td className="px-6 py-4 font-medium text-foreground">{payment.date}</td>
                       <td className="px-6 py-4 text-muted-foreground">{payment.packageName}</td>
                       <td className="px-6 py-4 font-bold text-green-600 dark:text-green-400">{payment.amount.toLocaleString('ar-EG-u-nu-latn')} ر.س</td>
-                      <td className="px-6 py-4 text-muted-foreground">{payment.method}</td>
+                      <td className="px-6 py-4 text-muted-foreground">{getPaymentMethodLabel(payment.method)}</td>
                       <td className="px-6 py-4">
                         <Badge className={meta.className}>{meta.label}</Badge>
                       </td>

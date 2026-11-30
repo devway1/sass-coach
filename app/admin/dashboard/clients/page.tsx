@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { cn } from '@/lib/utils';
+import { cn, formatShortDate } from '@/lib/utils';
 import { Users, Search, Filter, Plus, MoreVertical, Mail, Phone, Calendar, TrendingUp, X } from 'lucide-react';
 import {
   DropdownMenu,
@@ -350,7 +350,7 @@ export default function AdminClientsPage() {
                     <td className="px-6 py-4 text-muted-foreground">{client.email}</td>
                     <td className="px-6 py-4 text-muted-foreground flex items-center gap-2">
                       <Calendar className="w-3.5 h-3.5" />
-                      {client.joinDate}
+                      {formatShortDate(client.joinDate)}
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">{client.coachId ? 'مُسند' : 'غير مُسند'}</td>
                     <td className="px-6 py-4 text-muted-foreground">

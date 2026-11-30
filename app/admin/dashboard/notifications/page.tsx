@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { formatShortDate } from '@/lib/utils';
 import { Bell, Search, Plus, CheckCheck, Info } from 'lucide-react';
 import {
   Dialog,
@@ -335,7 +336,7 @@ export default function AdminNotificationsPage() {
                         {TYPE_META[notif.type].label}
                       </Badge>
                     </td>
-                    <td className="px-6 py-4 text-muted-foreground">{notif.createdAt || '-'}</td>
+                    <td className="px-6 py-4 text-muted-foreground">{notif.createdAt ? formatShortDate(notif.createdAt) : '-'}</td>
                     <td className="px-6 py-4">
                       <Badge
                         className={

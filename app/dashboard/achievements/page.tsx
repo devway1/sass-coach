@@ -5,7 +5,7 @@ import { api, tokenStore } from '@/lib/api';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, formatShortDate } from '@/lib/utils';
 import { Trophy, Zap, AlertCircle, Lock } from 'lucide-react';
 
 type AchievementRow = {
@@ -86,7 +86,7 @@ function AchievementCard({ achievement }: { achievement: AchievementRow }) {
         </span>
         {achievement.earned ? (
           <span className="text-xs text-green-600 dark:text-green-400 font-medium">
-            {achievement.earnedDate ? `حققته في ${achievement.earnedDate}` : 'محقق ✓'}
+            {achievement.earnedDate ? `حققته في ${formatShortDate(achievement.earnedDate)}` : 'محقق ✓'}
           </span>
         ) : (
           <span className="text-xs text-muted-foreground">لم يُحقق بعد</span>

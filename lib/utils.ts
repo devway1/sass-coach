@@ -149,6 +149,43 @@ export function getActivityLabel(activity: string): string {
   return activities[activity] || activity;
 }
 
+/** «2026-06» -> «يونيو 2026» (Western digits, Arabic month). Values that are
+ * already display labels (e.g. the admin endpoint returns «يونيو») pass through. */
+export function formatMonthLabel(month: string): string {
+  const v = (month || '').trim();
+  if (!v) return '—';
+  if (!/^\d{4}-\d{2}$/.test(v)) return v;
+  const [y, m] = v.split('-').map(Number);
+  const d = new Date(y, m - 1, 1);
+  if (isNaN(d.getTime())) return v;
+  return d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' });
+}
+
+/** Payment method enum from the API -> Arabic label; unknown values pass through. */
+export function getPaymentMethodLabel(method: string): string {
+  if (!method) return '—';
+  const methods: Record<string, string> = {
+    bank_transfer: 'تحويل بنكي',
+    cash: 'نقدي',
+    card: 'بطاقة',
+    online: 'دفع إلكتروني',
+    instapay: 'انستا باي',
+    vodafone_cash: 'فودافون كاش',
+    mada: 'مدى',
+    apple_pay: 'Apple Pay',
+    stc_pay: 'STC Pay',
+  };
+  return methods[method.toLowerCase()] || method;
+}
+
+/** Short Arabic date with Western digits, e.g. «30 نوفمبر 2026». */
+export function formatShortDate(date: string | Date | null | undefined): string {
+  if (!date) return '—';
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 export function truncateText(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   return text.slice(0, maxLength) + '...';

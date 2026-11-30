@@ -8,6 +8,7 @@ import { Footer } from '@/components/shared/footer';
 import { api, ApiError } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatShortDate } from '@/lib/utils';
 import { Calendar, User, Tag, ArrowRight, Eye, FileQuestion, RefreshCw } from 'lucide-react';
 
 interface BlogPostDetail {
@@ -163,7 +164,7 @@ export default function BlogPostPage() {
                 {date && (
                   <span className="flex items-center gap-1.5">
                     <Calendar className="w-4 h-4" />
-                    {date}
+                    {formatShortDate(date)}
                   </span>
                 )}
                 {typeof post.views === 'number' && (

@@ -7,7 +7,7 @@ import { api, getMyTrainees, getTraineeCheckIns, type CoachTrainee } from '@/lib
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, formatMonthLabel } from '@/lib/utils';
 import {
   Users,
   TrendingUp,
@@ -164,7 +164,7 @@ export function CoachDashboardHome() {
       if (rev && Array.isArray(rev.monthlySeries)) {
         setMonthlySeries(
           rev.monthlySeries.map((r: any) => ({
-            month: String(r.month ?? ''),
+            month: formatMonthLabel(String(r.month ?? '')),
             revenue: Number(r.revenue) || 0,
             payments: Number(r.payments) || 0,
           }))

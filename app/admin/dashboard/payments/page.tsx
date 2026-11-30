@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { CreditCard, Search, Download, CheckCircle2 } from 'lucide-react';
+import { getPaymentMethodLabel, formatShortDate } from '@/lib/utils';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -74,8 +75,8 @@ export default function AdminPaymentsPage() {
             amount: Number(p.amount) || 0,
             currency: p.currency === 'SAR' || !p.currency ? 'ر.س' : p.currency,
             status: normalizeStatus(p.status),
-            method: p.method || '—',
-            date: (p.createdAt || '').slice(0, 10),
+            method: getPaymentMethodLabel(p.method || ''),
+            date: formatShortDate(p.createdAt || ''),
             transactionId: p.providerRef || p.id,
           })));
         }

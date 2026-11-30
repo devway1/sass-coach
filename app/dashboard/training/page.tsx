@@ -7,7 +7,7 @@ import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { cn } from '@/lib/utils';
+import { cn, formatShortDate } from '@/lib/utils';
 import {
   Dumbbell,
   Clock,
@@ -230,7 +230,7 @@ export default function TrainingPage() {
                   { label: 'تركيز اليوم المحدد', value: currentDay?.focus || '—', icon: '🎯' },
                   { label: 'أيام التدريب', value: `${plan.daysPerWeek ?? days.length} أيام/أسبوع`, icon: '📅' },
                   { label: 'إجمالي التمارين', value: `${totalExercises} تمرين`, icon: '💪' },
-                  { label: 'تاريخ البدء', value: plan.startDate ? String(plan.startDate).slice(0, 10) : '—', icon: '🚀' },
+                  { label: 'تاريخ البدء', value: plan.startDate ? formatShortDate(plan.startDate) : '—', icon: '🚀' },
                 ].map((item, i) => (
                   <div key={i} className="bg-secondary/30 rounded-xl p-4 text-center">
                     <div className="text-lg mb-2">{item.icon}</div>

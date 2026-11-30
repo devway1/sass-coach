@@ -8,6 +8,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsive
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { TrendingUp, Users, CheckCircle, Dumbbell, Utensils, AlertCircle } from 'lucide-react';
+import { formatMonthLabel } from '@/lib/utils';
 
 type Analytics = {
   traineesCount: number;
@@ -36,7 +37,7 @@ export default function CoachAnalyticsPage() {
           checkInsCount: data.checkInsCount ?? 0,
           monthlySeries: Array.isArray(data.monthlySeries)
             ? data.monthlySeries.map((r) => ({
-                month: String(r.month ?? ''),
+                month: formatMonthLabel(String(r.month ?? '')),
                 clients: Number(r.clients) || 0,
                 revenue: Number(r.revenue) || 0,
               }))
