@@ -15,6 +15,7 @@ import {
   DollarSign,
   FileText,
   Bell,
+  Mail,
   Settings,
   LogOut,
   Menu,
@@ -34,6 +35,7 @@ const navItems = [
   { href: '/admin/dashboard/payments', label: 'المدفوعات', icon: DollarSign },
   { href: '/admin/dashboard/blog', label: 'المدونة', icon: FileText },
   { href: '/admin/dashboard/notifications', label: 'الإشعارات', icon: Bell },
+  { href: '/admin/dashboard/contact-messages', label: 'رسائل التواصل', icon: Mail },
 ];
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
