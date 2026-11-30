@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,57 +42,6 @@ type PlanRow = {
 type TraineeOption = { id: string; name: string };
 type MealDraft = { name: string; time: string; calories: string; foodsText: string };
 
-const fallbackPlans: PlanRow[] = [
-  {
-    id: 1,
-    title: 'خطة حرق الدهون',
-    client: 'أحمد محمد',
-    calories: 1800,
-    protein: 150,
-    carbs: 180,
-    fats: 60,
-    meals: 4,
-    createdAt: '2026-05-20',
-    active: true,
-  },
-  {
-    id: 2,
-    title: 'خطة بناء العضلات',
-    client: 'سارة خالد',
-    calories: 2500,
-    protein: 200,
-    carbs: 280,
-    fats: 70,
-    meals: 5,
-    createdAt: '2026-05-15',
-    active: true,
-  },
-  {
-    id: 3,
-    title: 'خطة الحفاظ على الوزن',
-    client: 'محمود سالم',
-    calories: 2200,
-    protein: 180,
-    carbs: 220,
-    fats: 65,
-    meals: 4,
-    createdAt: '2026-05-10',
-    active: false,
-  },
-  {
-    id: 4,
-    title: 'خطة التمثيل الغذائي',
-    client: 'ليلى عمر',
-    calories: 1600,
-    protein: 130,
-    carbs: 160,
-    fats: 50,
-    meals: 3,
-    createdAt: '2026-05-05',
-    active: true,
-  },
-];
-
 function mapPlan(p: any): PlanRow {
   return {
     id: p.id,
@@ -109,8 +58,8 @@ function mapPlan(p: any): PlanRow {
 }
 
 export default function CoachNutritionPlansPage() {
-  const [plans, setPlans] = useState<PlanRow[]>(fallbackPlans);
-  const [fromApi, setFromApi] = useState(false);
+  const [plans, setPlans] = useState<PlanRow[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<PlanRow | null>(null);
   const [trainees, setTrainees] = useState<TraineeOption[]>([]);
@@ -135,18 +84,15 @@ export default function CoachNutritionPlansPage() {
       try {
         const data = await api.get<any>('/nutrition-plans');
         const items = Array.isArray(data) ? data : data?.items || [];
-        if (!cancelled && items.length > 0) {
-          setPlans(items.map(mapPlan));
-          setFromApi(true);
-        }
-      } catch { /* fallback demo data stays */ }
+        if (!cancelled) setPlans(items.map(mapPlan));
+      } catch {
+        if (!cancelled) setLoadError('تعذر تحميل الخطط الغذائية من الخادم.');
+      }
       try {
         const list = await api.get<any>('/coaches/me/trainees');
         const items = Array.isArray(list) ? list : list?.items || [];
-        if (!cancelled && items.length > 0) {
-          setTrainees(items.map((u: any) => ({ id: u.id, name: u.fullName })));
-        }
-      } catch { /* trainee select stays empty in demo mode */ } finally {
+        if (!cancelled) setTrainees(items.map((u: any) => ({ id: u.id, name: u.fullName })));
+      } catch { /* trainee select stays empty; the load error above covers it */ } finally {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -162,7 +108,7 @@ export default function CoachNutritionPlansPage() {
 
   const handleAddPlan = async () => {
     if (!formData.title.trim()) { toast.error('أدخل اسم الخطة'); return; }
-    if (fromApi && !formData.traineeId) { toast.error('اختر المتدرب'); return; }
+    if (!formData.traineeId) { toast.error('اختر المتدرب'); return; }
     // Meals matching nutritionPlanSchema: name/time/calories + foods[] parsed
     // from a comma/semicolon separated text (quantity 1, unit 'g' defaults).
     const meals = mealDrafts
@@ -191,27 +137,11 @@ export default function CoachNutritionPlansPage() {
     try {
       const created = await api.post<any>('/nutrition-plans', payload);
       setPlans((prev) => [mapPlan(created), ...prev]);
-      setFromApi(true);
       toast.success('تم إنشاء الخطة الغذائية');
     } catch (e) {
-      if (fromApi) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء الخطة');
-        setSaving(false);
-        return;
-      }
-      setPlans((prev) => [{
-        id: Date.now(),
-        title: payload.title,
-        client: trainees.find((t) => t.id === payload.traineeId)?.name || '',
-        calories: payload.totalCalories,
-        protein: payload.proteinG,
-        carbs: payload.carbsG,
-        fats: payload.fatsG,
-        meals: meals.length,
-        createdAt: new Date().toISOString().slice(0, 10),
-        active: true,
-      }, ...prev]);
-      toast.success('تم إنشاء الخطة (وضع تجريبي)');
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء الخطة');
+      setSaving(false);
+      return;
     }
     setSaving(false);
     setFormData({ title: '', traineeId: '', calories: '', protein: '', carbs: '', fats: '' });
@@ -221,15 +151,13 @@ export default function CoachNutritionPlansPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    if (fromApi) {
-      try {
-        await api.delete(`/nutrition-plans/${deleteTarget.id}`);
-        toast.success('تم حذف الخطة');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر حذف الخطة');
-        setDeleteTarget(null);
-        return;
-      }
+    try {
+      await api.delete(`/nutrition-plans/${deleteTarget.id}`);
+      toast.success('تم حذف الخطة');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حذف الخطة');
+      setDeleteTarget(null);
+      return;
     }
     setPlans((prev) => prev.filter((p) => p.id !== deleteTarget.id));
     setDeleteTarget(null);
@@ -246,7 +174,11 @@ export default function CoachNutritionPlansPage() {
               الأنظمة الغذائية
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد الخطط: {plans.length}</p>
-            <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+            <div className="mt-2">
+              {loading ? <LoadingNote /> : loadError ? (
+                <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>
+              ) : null}
+            </div>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -287,7 +219,7 @@ export default function CoachNutritionPlansPage() {
                     ))}
                   </select>
                   {trainees.length === 0 && (
-                    <p className="text-xs text-muted-foreground">لا يوجد متدربون مرتبطون بك بعد (أو الخادم غير متصل).</p>
+                    <p className="text-xs text-muted-foreground">لا يوجد متدربون مرتبطون بك بعد.</p>
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
@@ -452,6 +384,11 @@ export default function CoachNutritionPlansPage() {
         </div>
 
         {/* Plans Grid */}
+        {!loading && filteredPlans.length === 0 && (
+          <div className="border border-dashed border-border rounded-2xl py-12 text-center text-sm text-muted-foreground">
+            {plans.length === 0 ? 'لا توجد خطط غذائية بعد — أنشئ أول خطة من زر «خطة جديدة»' : 'لا توجد نتائج مطابقة للبحث'}
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredPlans.map((plan) => (
             <div key={plan.id} className="bg-card border border-border rounded-2xl p-6 hover:border-orange-300 transition-all">

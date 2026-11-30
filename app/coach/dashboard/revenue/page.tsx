@@ -1,81 +1,80 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Card } from '@/components/ui/card';
-import { CreditCard, TrendingUp, DollarSign } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { CreditCard, DollarSign, AlertCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
-const revenueData = [
-  { month: 'يناير', revenue: 1495, clients: 5 },
-  { month: 'فبراير', revenue: 2390, clients: 8 },
-  { month: 'مارس', revenue: 3890, clients: 12 },
-  { month: 'أبريل', revenue: 3490, clients: 10 },
-  { month: 'مايو', revenue: 4890, clients: 15 },
-  { month: 'يونيو', revenue: 5890, clients: 18 },
-];
-
 type PaymentRow = {
-  id: string | number;
+  id: string;
   date: string;
   amount: number;
-  status: string; // 'completed' | 'pending' | raw API status
+  status: string; // raw API status: PENDING | CONFIRMED | FAILED | REFUNDED
   method: string;
   packageName: string;
 };
 
-const fallbackPayouts: PaymentRow[] = [
-  { id: 1, date: '2026-06-01', amount: 5200, status: 'completed', method: 'تحويل بنكي', packageName: '—' },
-  { id: 2, date: '2026-05-01', amount: 4890, status: 'completed', method: 'تحويل بنكي', packageName: '—' },
-  { id: 3, date: '2026-04-01', amount: 3490, status: 'completed', method: 'تحويل بنكي', packageName: '—' },
-  { id: 4, date: '2026-06-15', amount: 2945, status: 'pending', method: 'تحويل بنكي', packageName: '—' },
-];
+type MonthlyRevenue = { month: string; revenue: number; payments: number };
+
+const statusMeta: Record<string, { label: string; className: string }> = {
+  CONFIRMED: { label: 'مؤكدة', className: 'bg-green-500/20 text-green-700 dark:text-green-400' },
+  PENDING: { label: 'قيد الانتظار', className: 'bg-orange-500/20 text-orange-700 dark:text-orange-400' },
+  FAILED: { label: 'فاشلة', className: 'bg-red-500/20 text-red-700 dark:text-red-400' },
+  REFUNDED: { label: 'مستردة', className: 'bg-secondary text-muted-foreground' },
+};
 
 export default function CoachRevenuePage() {
-  const [payments, setPayments] = useState<PaymentRow[]>(fallbackPayouts);
-  const [apiTotalRevenue, setApiTotalRevenue] = useState<number | null>(null);
-  const [confirmedPayments, setConfirmedPayments] = useState(0);
-  const [fromApi, setFromApi] = useState(false);
+  const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [totalRevenue, setTotalRevenue] = useState<number | null>(null);
+  const [confirmedPayments, setConfirmedPayments] = useState<number | null>(null);
+  const [monthlySeries, setMonthlySeries] = useState<MonthlyRevenue[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await api.get<any>('/coach/revenue');
-        if (!cancelled && data && Array.isArray(data.payments)) {
-          setPayments(data.payments.map((p: any) => ({
-            id: p.id,
-            date: (p.createdAt || '').slice(0, 10),
-            amount: p.amount ?? 0,
-            status: p.status === 'CONFIRMED' ? 'completed' : p.status === 'PENDING' ? 'pending' : String(p.status || '').toLowerCase(),
-            method: p.method || '—',
-            packageName: p.subscription?.package?.name || '—',
-          })));
-          setApiTotalRevenue(data.totalRevenue ?? 0);
-          setConfirmedPayments(data.confirmedPayments ?? 0);
-          setFromApi(true);
-        }
-      } catch { /* fallback demo data stays */ } finally {
-        if (!cancelled) setLoading(false);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api.get<any>('/coach/revenue');
+      if (data && Array.isArray(data.payments)) {
+        setPayments(data.payments.map((p: any) => ({
+          id: p.id,
+          date: (p.createdAt || '').slice(0, 10),
+          amount: p.amount ?? 0,
+          status: String(p.status || ''),
+          method: p.method || '—',
+          packageName: p.subscription?.package?.name || '—',
+        })));
+        setTotalRevenue(data.totalRevenue ?? 0);
+        setConfirmedPayments(data.confirmedPayments ?? 0);
+        setMonthlySeries(
+          Array.isArray(data.monthlySeries)
+            ? data.monthlySeries.map((r: any) => ({
+                month: String(r.month ?? ''),
+                revenue: Number(r.revenue) || 0,
+                payments: Number(r.payments) || 0,
+              }))
+            : []
+        );
+      } else {
+        setError('وصلت استجابة غير متوقعة من الخادم.');
       }
-    })();
-    return () => { cancelled = true; };
+    } catch {
+      setError('تعذر تحميل بيانات الإيرادات من الخادم. تحقق من الاتصال وحاول مرة أخرى.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const totalRevenue = fromApi && apiTotalRevenue !== null
-    ? apiTotalRevenue
-    : 21854;
-  const monthlyRevenue = 5890;
-  const totalEarnings = fromApi
-    ? payments.filter((p) => p.status === 'completed').reduce((s, p) => s + p.amount, 0)
-    : 19409;
-  const pendingAmount = fromApi
-    ? payments.filter((p) => p.status === 'pending').reduce((s, p) => s + p.amount, 0)
-    : 2945;
+  useEffect(() => { load(); }, [load]);
+
+  // Real sums computed from the payments the API actually returned.
+  const pendingAmount = payments.filter((p) => p.status === 'PENDING').reduce((s, p) => s + p.amount, 0);
 
   return (
     <CoachLayout>
@@ -87,71 +86,94 @@ export default function CoachRevenuePage() {
             الإيرادات والأرباح
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">تتبع إيراداتك والمدفوعات</p>
-          <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+          <div className="mt-2">{loading && <LoadingNote />}</div>
         </div>
 
-        {/* Stats */}
+        {error && (
+          <div className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-red-200 bg-red-50 dark:border-red-500/20 dark:bg-red-500/10">
+            <p className="text-sm text-red-700 dark:text-red-400 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {error}
+            </p>
+            <Button variant="outline" size="sm" className="rounded-lg shrink-0" onClick={load}>
+              إعادة المحاولة
+            </Button>
+          </div>
+        )}
+
+        {/* Stats — totals from GET /coach/revenue, pending sum from the returned list */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-6">
             <p className="text-muted-foreground text-xs mb-2">إجمالي الإيرادات</p>
-            <p className="text-3xl font-black text-green-600 dark:text-green-400">{totalRevenue.toLocaleString('ar-EG')} ر.س</p>
-            <p className="text-xs text-green-600 dark:text-green-400 mt-2">{fromApi ? 'مدفوعات مؤكدة فقط' : 'منذ البداية'}</p>
+            <p className="text-3xl font-black text-green-600 dark:text-green-400">
+              {totalRevenue !== null ? `${totalRevenue.toLocaleString('ar-EG')} ر.س` : '—'}
+            </p>
+            <p className="text-xs text-green-600 dark:text-green-400 mt-2">مدفوعات مؤكدة فقط</p>
           </div>
 
           <div className="bg-card border border-border rounded-2xl p-6">
-            <p className="text-muted-foreground text-xs mb-2">{fromApi ? 'مدفوعات مؤكدة' : 'الإيرادات الشهرية'}</p>
-            <p className="text-3xl font-black text-orange-600 dark:text-orange-400">{fromApi ? confirmedPayments : monthlyRevenue.toLocaleString('ar-EG')}{fromApi ? '' : ' ر.س'}</p>
-            <p className="text-xs text-orange-600 dark:text-orange-400 mt-2">{fromApi ? 'عملية دفع مؤكدة' : 'يونيو 2026'}</p>
+            <p className="text-muted-foreground text-xs mb-2">مدفوعات مؤكدة</p>
+            <p className="text-3xl font-black text-orange-600 dark:text-orange-400">{confirmedPayments !== null ? confirmedPayments : '—'}</p>
+            <p className="text-xs text-orange-600 dark:text-orange-400 mt-2">عملية دفع مؤكدة</p>
           </div>
 
           <div className="bg-card border border-border rounded-2xl p-6">
-            <p className="text-muted-foreground text-xs mb-2">إجمالي المدفوعات</p>
-            <p className="text-3xl font-black text-blue-600 dark:text-blue-400">{totalEarnings.toLocaleString('ar-EG')} ر.س</p>
-            <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">تم استلامها</p>
+            <p className="text-muted-foreground text-xs mb-2">قيد الانتظار</p>
+            <p className="text-3xl font-black text-blue-600 dark:text-blue-400">{pendingAmount.toLocaleString('ar-EG')} ر.س</p>
+            <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">مجموع المدفوعات المعلّقة في السجل</p>
           </div>
 
           <div className="bg-card border border-border rounded-2xl p-6">
-            <p className="text-muted-foreground text-xs mb-2">في انتظار التحويل</p>
-            <p className="text-3xl font-black text-orange-600 dark:text-orange-400">{pendingAmount.toLocaleString('ar-EG')} ر.س</p>
-            <p className="text-xs text-orange-600 dark:text-orange-400 mt-2">الدفعة القادمة</p>
+            <p className="text-muted-foreground text-xs mb-2">سجلات المدفوعات</p>
+            <p className="text-3xl font-black text-orange-600 dark:text-orange-400">{payments.length}</p>
+            <p className="text-xs text-orange-600 dark:text-orange-400 mt-2">أحدث المدفوعات من عملائك</p>
           </div>
         </div>
 
-        {/* Charts */}
+        {/* Charts — real monthly series from GET /coach/revenue */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Revenue Trend */}
           <Card className="p-6 border border-border rounded-2xl">
             <h3 className="font-bold text-foreground mb-4">اتجاه الإيرادات</h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={revenueData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={{ stroke: 'hsl(var(--border))' }} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '12px', color: 'hsl(var(--card-foreground))' }} />
-                <Legend wrapperStyle={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }} />
-                <Line type="monotone" dataKey="revenue" stroke="#f97316" name="الإيرادات (ر.س)" strokeWidth={2} />
-              </LineChart>
-            </ResponsiveContainer>
+            {monthlySeries.length > 0 ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={monthlySeries}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
+                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={{ stroke: 'hsl(var(--border))' }} tickLine={false} />
+                  <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '12px', color: 'hsl(var(--card-foreground))' }} />
+                  <Legend wrapperStyle={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }} />
+                  <Line type="monotone" dataKey="revenue" stroke="#f97316" name="الإيرادات (ر.س)" strokeWidth={2} />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[300px] flex items-center justify-center text-sm text-muted-foreground border border-dashed border-border rounded-xl">
+                {loading ? 'جاري تحميل البيانات الشهرية...' : 'لا توجد بيانات إيرادات شهرية بعد'}
+              </div>
+            )}
           </Card>
 
-          {/* Clients & Revenue */}
           <Card className="p-6 border border-border rounded-2xl">
-            <h3 className="font-bold text-foreground mb-4">نسبة العملاء إلى الإيرادات</h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={revenueData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={{ stroke: 'hsl(var(--border))' }} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '12px', color: 'hsl(var(--card-foreground))' }} />
-                <Legend wrapperStyle={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }} />
-                <Bar dataKey="clients" fill="#3b82f6" name="عدد العملاء" />
-                <Bar dataKey="revenue" fill="#22c55e" name="الإيرادات (ر.س)" />
-              </BarChart>
-            </ResponsiveContainer>
+            <h3 className="font-bold text-foreground mb-4">عدد المدفوعات شهريًا</h3>
+            {monthlySeries.length > 0 ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={monthlySeries}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
+                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={{ stroke: 'hsl(var(--border))' }} tickLine={false} />
+                  <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '12px', color: 'hsl(var(--card-foreground))' }} />
+                  <Legend wrapperStyle={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }} />
+                  <Bar dataKey="payments" fill="#22c55e" name="عدد المدفوعات" />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[300px] flex items-center justify-center text-sm text-muted-foreground border border-dashed border-border rounded-xl">
+                {loading ? 'جاري تحميل البيانات الشهرية...' : 'لا توجد بيانات مدفوعات شهرية بعد'}
+              </div>
+            )}
           </Card>
         </div>
 
-        {/* Payouts */}
+        {/* Payments log */}
         <div className="bg-card border border-border rounded-2xl overflow-hidden">
           <div className="px-6 py-4 border-b border-border">
             <h3 className="font-bold text-foreground flex items-center gap-2">
@@ -172,25 +194,27 @@ export default function CoachRevenuePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {payments.map((payout) => (
-                  <tr key={payout.id} className="hover:bg-secondary/20 transition-colors">
-                    <td className="px-6 py-4 font-medium text-foreground">{payout.date}</td>
-                    <td className="px-6 py-4 text-muted-foreground">{payout.packageName}</td>
-                    <td className="px-6 py-4 font-bold text-green-600 dark:text-green-400">{payout.amount.toLocaleString('ar-EG')} ر.س</td>
-                    <td className="px-6 py-4 text-muted-foreground">{payout.method}</td>
-                    <td className="px-6 py-4">
-                      <Badge
-                        className={
-                          payout.status === 'completed'
-                            ? 'bg-green-500/20 text-green-700 dark:text-green-400'
-                            : 'bg-orange-500/20 text-orange-700 dark:text-orange-400'
-                        }
-                      >
-                        {payout.status === 'completed' ? 'مؤكدة' : payout.status === 'pending' ? 'قيد الانتظار' : payout.status}
-                      </Badge>
+                {payments.map((payment) => {
+                  const meta = statusMeta[payment.status] || { label: payment.status, className: 'bg-secondary text-muted-foreground' };
+                  return (
+                    <tr key={payment.id} className="hover:bg-secondary/20 transition-colors">
+                      <td className="px-6 py-4 font-medium text-foreground">{payment.date}</td>
+                      <td className="px-6 py-4 text-muted-foreground">{payment.packageName}</td>
+                      <td className="px-6 py-4 font-bold text-green-600 dark:text-green-400">{payment.amount.toLocaleString('ar-EG')} ر.س</td>
+                      <td className="px-6 py-4 text-muted-foreground">{payment.method}</td>
+                      <td className="px-6 py-4">
+                        <Badge className={meta.className}>{meta.label}</Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!loading && payments.length === 0 && !error && (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-10 text-center text-sm text-muted-foreground">
+                      لا توجد مدفوعات مسجلة بعد
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>

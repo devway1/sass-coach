@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, tokenStore } from '@/lib/api';
 import { toast } from 'sonner';
-import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,24 +21,29 @@ export default function SettingsPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [fromApi, setFromApi] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
   const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' });
   const [changingPassword, setChangingPassword] = useState(false);
 
-  // Profile Form State
+  // Profile Form State — starts EMPTY; filled only from GET /auth/me.
   const [profile, setProfile] = useState({
-    firstName: 'أحمد',
-    lastName: 'محمد',
-    email: 'ahmed@example.com',
-    phone: '+966501234567',
-    age: 28,
-    city: 'الرياض',
-    country: 'السعودية',
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    age: '',
+    city: '',
+    country: '',
   });
 
-  // Notification Settings
+  // Notification & privacy toggles are local client preferences (no backend
+  // endpoint exists for them) — persisted in localStorage on this device.
+  const NOTIF_KEY = 'sass_notif_prefs';
+  const PRIV_KEY = 'sass_privacy_prefs';
   const [notifications, setNotifications] = useState({
     emailNotifications: true,
     trainingReminders: true,
@@ -57,22 +62,41 @@ export default function SettingsPage() {
     showWeight: false,
   });
 
+  useEffect(() => {
+    try {
+      const n = localStorage.getItem(NOTIF_KEY);
+      if (n) setNotifications((prev) => ({ ...prev, ...JSON.parse(n) }));
+      const p = localStorage.getItem(PRIV_KEY);
+      if (p) setPrivacy((prev) => ({ ...prev, ...JSON.parse(p) }));
+    } catch { /* storage unavailable — defaults stay */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleProfileChange = (field: string, value: string | number) => {
     setProfile((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleNotificationChange = (setting: string, value: boolean) => {
-    setNotifications((prev) => ({ ...prev, [setting]: value }));
+    setNotifications((prev) => {
+      const next = { ...prev, [setting]: value };
+      try { localStorage.setItem(NOTIF_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
   };
 
   const handlePrivacyChange = (setting: string, value: boolean) => {
-    setPrivacy((prev) => ({ ...prev, [setting]: value }));
+    setPrivacy((prev) => {
+      const next = { ...prev, [setting]: value };
+      try { localStorage.setItem(PRIV_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
   };
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!tokenStore.access) { setLoading(false); return; }
+      if (!tokenStore.access) { setLoading(false); setLoadError(true); return; }
+      setLoadError(false);
       try {
         const me = await api.get<any>('/auth/me');
         const user = me?.user || me;
@@ -85,23 +109,29 @@ export default function SettingsPage() {
             lastName: parts.slice(1).join(' ') || '',
             email: user.email || '',
             phone: user.phone || '',
-            age: typeof tp.age === 'number' ? tp.age : 28,
+            age: typeof tp.age === 'number' ? String(tp.age) : '',
             city: tp.city || '',
             country: tp.country || '',
           });
           setFromApi(true);
         }
-      } catch { /* not logged in / API down — demo data stays, labelled */ } finally {
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [reloadKey]);
 
   const handleSaveProfile = async () => {
     if (!tokenStore.access) {
       toast.error('سجّل الدخول أولاً لحفظ بيانات حقيقية');
+      return;
+    }
+    if (!fromApi) {
+      toast.error('لم يتم تحميل بياناتك من الخادم بعد — تحقق من الاتصال وحاول مجدداً قبل الحفظ');
       return;
     }
     const fullName = `${profile.firstName} ${profile.lastName}`.trim();
@@ -163,7 +193,15 @@ export default function SettingsPage() {
             الإعدادات
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">إدارة حسابك وتفضيلاتك</p>
-          <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+          {loading && <div className="mt-2"><LoadingNote /></div>}
+          {loadError && !loading && (
+            <div className="mt-2 flex items-center gap-2 text-sm text-destructive">
+              <span>تعذر تحميل بيانات حسابك من الخادم — الحقول فارغة حتى ينجح التحميل</span>
+              <Button size="sm" variant="outline" className="h-7 text-xs rounded-lg" onClick={() => setReloadKey((k) => k + 1)}>
+                إعادة المحاولة
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Tabs */}
@@ -261,7 +299,7 @@ export default function SettingsPage() {
                     id="age"
                     type="number"
                     value={profile.age}
-                    onChange={(e) => handleProfileChange('age', parseInt(e.target.value))}
+                    onChange={(e) => handleProfileChange('age', e.target.value)}
                     className="rounded-lg"
                   />
                 </div>
@@ -305,10 +343,11 @@ export default function SettingsPage() {
           {/* Notifications Tab */}
           <TabsContent value="notifications" className="space-y-6 mt-6">
             <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
-              <h2 className="font-bold text-foreground mb-6 flex items-center gap-2">
+              <h2 className="font-bold text-foreground mb-2 flex items-center gap-2">
                 <Bell className="w-5 h-5 text-orange-500" />
                 إعدادات التنبيهات
               </h2>
+              <p className="text-xs text-muted-foreground mb-6">تُحفظ هذه التفضيلات على هذا الجهاز فقط</p>
 
               {[
                 {
@@ -366,7 +405,8 @@ export default function SettingsPage() {
           {/* Privacy Tab */}
           <TabsContent value="privacy" className="space-y-6 mt-6">
             <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
-              <h2 className="font-bold text-foreground mb-6">إعدادات الخصوصية</h2>
+              <h2 className="font-bold text-foreground mb-2">إعدادات الخصوصية</h2>
+              <p className="text-xs text-muted-foreground mb-6">تُحفظ هذه التفضيلات على هذا الجهاز فقط</p>
 
               {[
                 {

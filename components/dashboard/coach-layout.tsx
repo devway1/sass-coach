@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useAuthStore } from '@/store';
+import { logoutFromApi } from '@/components/shared/auth-provider';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard,
@@ -37,7 +40,7 @@ const navItems = [
   { href: '/coach/dashboard/check-ins', label: 'مراجعة المتدربين', icon: ClipboardCheck },
   { href: '/coach/dashboard/nutrition-plans', label: 'الأنظمة الغذائية', icon: Utensils },
   { href: '/coach/dashboard/training-programs', label: 'البرامج التدريبية', icon: Dumbbell },
-  { href: '/coach/dashboard/messages', label: 'الرسائل', icon: MessageCircle, badge: 12 },
+  { href: '/coach/dashboard/messages', label: 'الرسائل', icon: MessageCircle },
   { href: '/coach/dashboard/analytics', label: 'التحليلات', icon: BarChart3 },
   { href: '/coach/dashboard/revenue', label: 'الإيرادات', icon: DollarSign },
 ];
@@ -47,6 +50,24 @@ interface CoachLayoutProps {
 }
 
 export function CoachLayout({ children }: CoachLayoutProps) {
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<any>('/conversations');
+        const items = Array.isArray(data) ? data : data?.items || [];
+        const total = items.reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0);
+        if (!cancelled) setUnread(total);
+      } catch { /* badge stays hidden offline */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  const displayItems: Array<{ href: string; label: string; icon: any; badge?: number }> = navItems.map((it) =>
+    it.href === '/coach/dashboard/messages' ? { ...it, badge: unread > 0 ? unread : undefined } : it
+  );
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const pathname = usePathname();
@@ -89,7 +110,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
               <Menu className="w-5 h-5" />
             </button>
           )}
-          {navItems.map((item) => {
+          {displayItems.map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link
@@ -145,19 +166,23 @@ export function CoachLayout({ children }: CoachLayoutProps) {
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all">
-                    <img src="https://images.pexels.com/photos/1552242/pexels-photo-1552242.jpeg?w=100" alt="المدرب" className="w-full h-full object-cover" />
+                  <button className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all bg-orange-500/15 text-orange-500 font-bold text-sm flex items-center justify-center">
+                    {user?.avatar_url ? (
+                      <img src={user.avatar_url} alt={user.full_name || 'المدرب'} className="w-full h-full object-cover" />
+                    ) : (
+                      (user?.full_name || '؟').trim().charAt(0)
+                    )}
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
                   <div className="px-3 py-2">
-                    <p className="font-semibold text-sm">أحمد المدرب</p>
+                    <p className="font-semibold text-sm">{user?.full_name || 'المدرب'}</p>
                     <p className="text-xs text-muted-foreground">مدرب</p>
                   </div>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem>الملف الشخصي</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/coach/dashboard/settings')}>الملف الشخصي</DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-destructive">تسجيل الخروج</DropdownMenuItem>
+                  <DropdownMenuItem className="text-destructive" onClick={() => logoutFromApi(router)}>تسجيل الخروج</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>

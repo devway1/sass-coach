@@ -1,5 +1,9 @@
-import { Award, BookOpen, Users, Star } from 'lucide-react';
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Award, BookOpen, Users, Dumbbell } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { api } from '@/lib/api';
 
 const certifications = [
   'NASM Certified Personal Trainer',
@@ -8,14 +12,40 @@ const certifications = [
   'ACE Fitness Nutrition Specialist',
 ];
 
-const achievements = [
-  { icon: Users, value: '+500', label: 'عميل محول' },
-  { icon: Star, value: '4.9/5', label: 'متوسط التقييم' },
-  { icon: BookOpen, value: '+50', label: 'مقالة متخصصة' },
-  { icon: Award, value: '8', label: 'شهادة دولية' },
-];
+interface PlatformStats {
+  traineesCount: number;
+  coachesCount: number;
+  successStoriesCount: number;
+  blogPostsCount: number;
+}
 
 export function AboutSection() {
+  // Numeric achievements come from GET /stats only. If the API is
+  // unreachable the stats grid is hidden — never filled with invented numbers.
+  const [stats, setStats] = useState<PlatformStats | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<PlatformStats>('/stats', { auth: false });
+        if (!cancelled && data) setStats(data);
+      } catch {
+        if (!cancelled) setStats(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const achievements = stats
+    ? [
+        { icon: Users, value: String(stats.traineesCount), label: 'متدرب مسجل' },
+        { icon: Dumbbell, value: String(stats.coachesCount), label: 'مدرب محترف' },
+        { icon: BookOpen, value: String(stats.blogPostsCount), label: 'مقالة متخصصة' },
+        { icon: Award, value: String(stats.successStoriesCount), label: 'قصة نجاح' },
+      ]
+    : [];
+
   return (
     <section className="section-padding bg-background">
       <div className="container-custom">
@@ -30,25 +60,6 @@ export function AboutSection() {
                   alt="المدرب"
                   className="w-full h-[500px] object-cover"
                 />
-              </div>
-
-              {/* Experience Badge */}
-              <div className="absolute -bottom-6 -right-6 bg-orange-500 text-white rounded-2xl p-5 shadow-xl shadow-orange-500/30">
-                <div className="text-3xl font-black">5+</div>
-                <div className="text-sm font-semibold opacity-90">سنوات خبرة</div>
-              </div>
-
-              {/* Rating Badge */}
-              <div className="absolute -top-4 -left-4 bg-card border border-border rounded-2xl p-4 shadow-xl">
-                <div className="flex items-center gap-2">
-                  <div className="flex">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                    ))}
-                  </div>
-                  <span className="font-bold text-foreground">4.9</span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">تقييم العملاء</p>
               </div>
             </div>
 
@@ -67,8 +78,8 @@ export function AboutSection() {
               </h2>
               <div className="space-y-4 text-muted-foreground leading-relaxed">
                 <p>
-                  مدرب رياضي متخصص في التغذية الرياضية وإعادة تشكيل الجسم مع خبرة تتجاوز 5 سنوات
-                  في مساعدة المئات من العملاء للوصول لأجسامهم المثالية.
+                  مدرب رياضي متخصص في التغذية الرياضية وإعادة تشكيل الجسم، يساعد العملاء
+                  على الوصول لأجسامهم المثالية بخطط مبنية على العلم والمتابعة المستمرة.
                 </p>
                 <p>
                   أؤمن بأن كل جسم فريد ويحتاج خطة مخصصة بالكامل. لذلك أصمم كل برنامج وفق
@@ -96,20 +107,22 @@ export function AboutSection() {
               </div>
             </div>
 
-            {/* Quick Stats */}
-            <div className="grid grid-cols-2 gap-4">
-              {achievements.map((item, i) => (
-                <div key={i} className="bg-secondary/50 rounded-2xl p-4 flex items-center gap-3">
-                  <div className="w-10 h-10 bg-orange-50 dark:bg-orange-500/20 rounded-xl flex items-center justify-center shrink-0">
-                    <item.icon className="w-5 h-5 text-orange-500" />
+            {/* Quick Stats — real counters from GET /stats; hidden if unavailable */}
+            {stats && (
+              <div className="grid grid-cols-2 gap-4">
+                {achievements.map((item, i) => (
+                  <div key={i} className="bg-secondary/50 rounded-2xl p-4 flex items-center gap-3">
+                    <div className="w-10 h-10 bg-orange-50 dark:bg-orange-500/20 rounded-xl flex items-center justify-center shrink-0">
+                      <item.icon className="w-5 h-5 text-orange-500" />
+                    </div>
+                    <div>
+                      <div className="font-black text-xl text-foreground">{item.value}</div>
+                      <div className="text-xs text-muted-foreground">{item.label}</div>
+                    </div>
                   </div>
-                  <div>
-                    <div className="font-black text-xl text-foreground">{item.value}</div>
-                    <div className="text-xs text-muted-foreground">{item.label}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
 
             {/* Vision & Mission */}
             <div className="space-y-4">

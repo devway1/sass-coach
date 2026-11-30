@@ -3,87 +3,29 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-import { MessageCircle, Search, Send, Paperclip } from 'lucide-react';
+import { MessageCircle, Search, Send, AlertCircle } from 'lucide-react';
 
 type ConvRow = {
-  id: string | number;
+  id: string;
   clientName: string;
   clientAvatar: string;
   lastMessage: string;
   timestamp: string;
   unreadCount: number;
-  isActive: boolean;
 };
 
 type MsgRow = {
-  id: string | number;
+  id: string;
   sender: 'client' | 'coach';
   content: string;
   timestamp: string;
 };
-
-const fallbackConversations: ConvRow[] = [
-  {
-    id: 1,
-    clientName: 'أحمد محمد',
-    clientAvatar: 'https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?h=80&w=80&fit=crop',
-    lastMessage: 'شكراً على النصائح!',
-    timestamp: '2 ساعة',
-    unreadCount: 0,
-    isActive: true,
-  },
-  {
-    id: 2,
-    clientName: 'سارة خالد',
-    clientAvatar: 'https://images.pexels.com/photos/3326437/pexels-photo-3326437.jpeg?h=80&w=80&fit=crop',
-    lastMessage: 'هل يمكنك مراجعة خطتي؟',
-    timestamp: '4 ساعات',
-    unreadCount: 2,
-    isActive: true,
-  },
-  {
-    id: 3,
-    clientName: 'محمود سالم',
-    clientAvatar: 'https://images.pexels.com/photos/3621519/pexels-photo-3621519.jpeg?h=80&w=80&fit=crop',
-    lastMessage: 'لدي سؤال عن التدريب',
-    timestamp: '1 يوم',
-    unreadCount: 1,
-    isActive: false,
-  },
-];
-
-const fallbackMessages: MsgRow[] = [
-  {
-    id: 1,
-    sender: 'client',
-    content: 'السلام عليكم! كيفك؟',
-    timestamp: '09:15',
-  },
-  {
-    id: 2,
-    sender: 'coach',
-    content: 'وعليكم السلام! بخير، كيف تسير مع التدريب؟',
-    timestamp: '09:20',
-  },
-  {
-    id: 3,
-    sender: 'client',
-    content: 'الحمد لله، التقدم رائع جداً',
-    timestamp: '09:25',
-  },
-  {
-    id: 4,
-    sender: 'coach',
-    content: 'ممتاز! استمر في هذا الأداء',
-    timestamp: '09:30',
-  },
-];
 
 function fmtTime(iso?: string) {
   if (!iso) return '';
@@ -103,15 +45,10 @@ function ConversationItem({ conversation, isSelected, onClick }: any) {
           : 'bg-card border-border hover:bg-secondary/30'
       )}
     >
-      <div className="relative">
-        <Avatar className="h-12 w-12">
-          <AvatarImage src={conversation.clientAvatar} />
-          <AvatarFallback>{conversation.clientName.charAt(0)}</AvatarFallback>
-        </Avatar>
-        {conversation.isActive && (
-          <div className="absolute bottom-0 left-0 w-3 h-3 bg-green-500 rounded-full border-2 border-background"></div>
-        )}
-      </div>
+      <Avatar className="h-12 w-12">
+        <AvatarImage src={conversation.clientAvatar || undefined} />
+        <AvatarFallback>{conversation.clientName.charAt(0)}</AvatarFallback>
+      </Avatar>
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between mb-1">
@@ -157,12 +94,12 @@ function MessageBubble({ message }: any) {
 }
 
 export default function CoachMessagesPage() {
-  const [conversations, setConversations] = useState<ConvRow[]>(fallbackConversations);
-  const [selectedConversation, setSelectedConversation] = useState<ConvRow>(fallbackConversations[0]);
-  const [chatMessages, setChatMessages] = useState<MsgRow[]>(fallbackMessages);
+  const [conversations, setConversations] = useState<ConvRow[]>([]);
+  const [selectedConversation, setSelectedConversation] = useState<ConvRow | null>(null);
+  const [chatMessages, setChatMessages] = useState<MsgRow[]>([]);
   const [myId, setMyId] = useState<string>('');
-  const [fromApi, setFromApi] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [newMessage, setNewMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -173,12 +110,17 @@ export default function CoachMessagesPage() {
     timestamp: fmtTime(m.createdAt),
   });
 
-  const loadMessages = async (convId: string | number, me: string) => {
+  const loadMessages = async (convId: string, me: string) => {
     try {
       const data = await api.get<any>(`/conversations/${convId}/messages`);
-      const items = Array.isArray(data) ? data : data?.items || data?.messages || [];
+      const items = Array.isArray(data) ? data : data?.messages || [];
       setChatMessages(items.map((m: any) => mapMessage(m, me)));
-    } catch { /* keep current messages */ }
+      // Opening a conversation marks its messages read server-side.
+      setConversations((prev) => prev.map((c) => (c.id === convId ? { ...c, unreadCount: 0 } : c)));
+    } catch {
+      setChatMessages([]);
+      toast.error('تعذر تحميل رسائل هذه المحادثة');
+    }
   };
 
   useEffect(() => {
@@ -186,26 +128,27 @@ export default function CoachMessagesPage() {
     (async () => {
       try {
         const me = await api.get<any>('/auth/me');
-        const meId = me?.id || '';
+        const meId = me?.user?.id || me?.id || '';
         if (!cancelled) setMyId(meId);
         const data = await api.get<any>('/conversations');
         const items = Array.isArray(data) ? data : data?.items || [];
-        if (!cancelled && items.length > 0) {
-          const mapped: ConvRow[] = items.map((c: any) => ({
-            id: c.id,
-            clientName: c.trainee?.fullName || 'متدرب',
-            clientAvatar: c.trainee?.avatarUrl || '',
-            lastMessage: c.messages?.[0]?.content || '',
-            timestamp: fmtTime(c.lastMessageAt || c.messages?.[0]?.createdAt),
-            unreadCount: c.unreadCount || 0,
-            isActive: false,
-          }));
-          setConversations(mapped);
+        if (cancelled) return;
+        const mapped: ConvRow[] = items.map((c: any) => ({
+          id: c.id,
+          clientName: c.trainee?.fullName || 'متدرب',
+          clientAvatar: c.trainee?.avatarUrl || '',
+          lastMessage: c.messages?.[0]?.content || '',
+          timestamp: fmtTime(c.lastMessageAt || c.messages?.[0]?.createdAt),
+          unreadCount: c.unreadCount || 0,
+        }));
+        setConversations(mapped);
+        if (mapped.length > 0) {
           setSelectedConversation(mapped[0]);
-          setFromApi(true);
           await loadMessages(mapped[0].id, meId);
         }
-      } catch { /* fallback demo data stays */ } finally {
+      } catch {
+        if (!cancelled) setError('تعذر تحميل المحادثات من الخادم. تحقق من الاتصال وحاول مرة أخرى.');
+      } finally {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -215,34 +158,23 @@ export default function CoachMessagesPage() {
 
   const handleSelect = (conv: ConvRow) => {
     setSelectedConversation(conv);
-    if (fromApi) {
-      setChatMessages([]);
-      loadMessages(conv.id, myId);
-    } else {
-      setChatMessages(fallbackMessages);
-    }
+    setChatMessages([]);
+    loadMessages(conv.id, myId);
   };
 
   const handleSend = async () => {
     const content = newMessage.trim();
-    if (!content) return;
-    if (fromApi) {
-      try {
-        const sent = await api.post<any>(`/conversations/${selectedConversation.id}/messages`, { content });
-        setChatMessages((prev) => [...prev, mapMessage(sent, myId)]);
-        setNewMessage('');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر إرسال الرسالة');
-      }
-      return;
+    if (!content || !selectedConversation) return;
+    try {
+      const sent = await api.post<any>(`/conversations/${selectedConversation.id}/messages`, { content });
+      setChatMessages((prev) => [...prev, mapMessage(sent, myId)]);
+      setConversations((prev) =>
+        prev.map((c) => (c.id === selectedConversation.id ? { ...c, lastMessage: content, timestamp: fmtTime(new Date().toISOString()) } : c))
+      );
+      setNewMessage('');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إرسال الرسالة');
     }
-    setChatMessages((prev) => [...prev, {
-      id: Date.now(),
-      sender: 'coach',
-      content,
-      timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
-    }]);
-    setNewMessage('');
   };
 
   const filteredConversations = conversations.filter((c) => c.clientName.includes(searchQuery));
@@ -257,8 +189,17 @@ export default function CoachMessagesPage() {
             الرسائل
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">التواصل مع عملائك</p>
-          <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+          <div className="mt-2">{loading && <LoadingNote />}</div>
         </div>
+
+        {error && (
+          <div className="flex items-center gap-3 p-4 rounded-2xl border border-red-200 bg-red-50 dark:border-red-500/20 dark:bg-red-500/10">
+            <p className="text-sm text-red-700 dark:text-red-400 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {error}
+            </p>
+          </div>
+        )}
 
         {/* Messages Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[600px]">
@@ -279,62 +220,73 @@ export default function CoachMessagesPage() {
                 <ConversationItem
                   key={conversation.id}
                   conversation={conversation}
-                  isSelected={selectedConversation.id === conversation.id}
+                  isSelected={selectedConversation?.id === conversation.id}
                   onClick={() => handleSelect(conversation)}
                 />
               ))}
+              {!loading && filteredConversations.length === 0 && !error && (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  {conversations.length === 0 ? 'لا توجد محادثات بعد' : 'لا توجد نتائج مطابقة للبحث'}
+                </p>
+              )}
             </div>
           </div>
 
           {/* Chat Window */}
           <div className="lg:col-span-2 bg-card border border-border rounded-2xl flex flex-col overflow-hidden">
-            {/* Chat Header */}
-            <div className="border-b border-border p-4">
-              <div className="flex items-center gap-3">
-                <Avatar className="h-10 w-10">
-                  <AvatarImage src={selectedConversation.clientAvatar} />
-                  <AvatarFallback>{selectedConversation.clientName.charAt(0)}</AvatarFallback>
-                </Avatar>
-                <div>
-                  <h3 className="font-bold text-foreground">{selectedConversation.clientName}</h3>
-                  <p className="text-xs text-muted-foreground">
-                    {selectedConversation.isActive ? 'نشط الآن' : 'غير متصل'}
-                  </p>
+            {selectedConversation ? (
+              <>
+                {/* Chat Header */}
+                <div className="border-b border-border p-4">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={selectedConversation.clientAvatar || undefined} />
+                      <AvatarFallback>{selectedConversation.clientName.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <h3 className="font-bold text-foreground">{selectedConversation.clientName}</h3>
+                    </div>
+                  </div>
                 </div>
+
+                {/* Messages */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                  {chatMessages.map((message) => (
+                    <MessageBubble key={message.id} message={message} />
+                  ))}
+                  {chatMessages.length === 0 && (
+                    <p className="text-sm text-muted-foreground text-center py-8">لا توجد رسائل في هذه المحادثة بعد</p>
+                  )}
+                </div>
+
+                {/* Message Input */}
+                <div className="border-t border-border p-4 bg-secondary/30">
+                  <div className="flex items-center gap-3">
+                    <Input
+                      placeholder="اكتب رسالتك..."
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+                      className="rounded-xl"
+                    />
+
+                    <Button
+                      onClick={handleSend}
+                      size="sm"
+                      className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg h-9 w-9 p-0"
+                    >
+                      <Send className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="flex-1 flex items-center justify-center p-8">
+                <p className="text-sm text-muted-foreground">
+                  {loading ? 'جاري تحميل المحادثات...' : 'اختر محادثة من القائمة لعرض الرسائل'}
+                </p>
               </div>
-            </div>
-
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {chatMessages.map((message) => (
-                <MessageBubble key={message.id} message={message} />
-              ))}
-            </div>
-
-            {/* Message Input */}
-            <div className="border-t border-border p-4 bg-secondary/30">
-              <div className="flex items-center gap-3">
-                <Button size="sm" variant="ghost" className="rounded-lg h-9 w-9 p-0">
-                  <Paperclip className="w-4 h-4" />
-                </Button>
-
-                <Input
-                  placeholder="اكتب رسالتك..."
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && handleSend()}
-                  className="rounded-xl"
-                />
-
-                <Button
-                  onClick={handleSend}
-                  size="sm"
-                  className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg h-9 w-9 p-0"
-                >
-                  <Send className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
+            )}
           </div>
         </div>
       </div>

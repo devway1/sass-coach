@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, uploadImage } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,64 +40,9 @@ type BlogRow = {
   createdAt: string;
 };
 
-const fallbackPosts: BlogRow[] = [
-  {
-    id: 1,
-    title: 'أفضل 5 تمارين لبناء العضلات',
-    slug: 'best-5-exercises-muscle',
-    coverImage: '',
-    excerpt: 'اكتشف أفضل التمارين الفعالة لبناء عضلات قوية',
-    category: 'تدريب',
-    author: 'أحمد محمد',
-    views: 1250,
-    published: true,
-    publishedAt: '2026-05-28',
-    createdAt: '2026-05-25',
-  },
-  {
-    id: 2,
-    title: 'دليل التغذية الشامل للرياضيين',
-    slug: 'complete-nutrition-guide',
-    coverImage: '',
-    excerpt: 'كل ما تحتاج لمعرفته عن التغذية السليمة',
-    category: 'تغذية',
-    author: 'فاطمة علي',
-    views: 892,
-    published: true,
-    publishedAt: '2026-05-20',
-    createdAt: '2026-05-18',
-  },
-  {
-    id: 3,
-    title: 'استراتيجيات فقدان الوزن المثبتة',
-    slug: 'proven-weight-loss-strategies',
-    coverImage: '',
-    excerpt: 'تعرف على الطرق الفعالة والآمنة لفقدان الوزن',
-    category: 'فقدان الوزن',
-    author: 'محمود سالم',
-    views: 2104,
-    published: true,
-    publishedAt: '2026-05-15',
-    createdAt: '2026-05-10',
-  },
-  {
-    id: 4,
-    title: 'مبتدئ في عالم الرياضة؟ إليك خطتك',
-    slug: 'beginner-fitness-plan',
-    coverImage: '',
-    excerpt: 'دليل شامل للمبتدئين في عالم اللياقة البدنية',
-    category: 'مبتدئين',
-    author: 'هناء أحمد',
-    views: 0,
-    published: false,
-    publishedAt: null,
-    createdAt: '2026-06-02',
-  },
-];
-
 export default function AdminBlogPage() {
-  const [blogPosts, setBlogPosts] = useState<BlogRow[]>(fallbackPosts);
-  const [fromApi, setFromApi] = useState(false);
+  const [blogPosts, setBlogPosts] = useState<BlogRow[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<BlogRow | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -145,7 +90,7 @@ export default function AdminBlogPage() {
       try {
         const data = await api.get<any>('/blog/admin/all?limit=100');
         const items = data?.items || [];
-        if (!cancelled && items.length > 0) {
+        if (!cancelled) {
           setBlogPosts(items.map((post: any) => ({
             id: post.id,
             title: post.title,
@@ -159,9 +104,10 @@ export default function AdminBlogPage() {
             publishedAt: post.publishedAt ? String(post.publishedAt).slice(0, 10) : null,
             createdAt: (post.createdAt || '').slice(0, 10),
           })));
-          setFromApi(true);
         }
-      } catch { /* fallback demo data stays */ } finally {
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -170,29 +116,25 @@ export default function AdminBlogPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    if (fromApi) {
-      try {
-        await api.delete(`/blog/${deleteTarget.id}`);
-        toast.success('تم حذف المقالة');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر حذف المقالة');
-        setDeleteTarget(null);
-        return;
-      }
+    try {
+      await api.delete(`/blog/${deleteTarget.id}`);
+      toast.success('تم حذف المقالة');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حذف المقالة');
+      setDeleteTarget(null);
+      return;
     }
     setBlogPosts((prev) => prev.filter((x) => x.id !== deleteTarget.id));
     setDeleteTarget(null);
   };
 
   const handleTogglePublish = async (post: BlogRow) => {
-    if (fromApi) {
-      try {
-        await api.patch(`/blog/${post.id}`, { isPublished: !post.published });
-        toast.success(post.published ? 'تم إلغاء نشر المقالة' : 'تم نشر المقالة');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث المقالة');
-        return;
-      }
+    try {
+      await api.patch(`/blog/${post.id}`, { isPublished: !post.published });
+      toast.success(post.published ? 'تم إلغاء نشر المقالة' : 'تم نشر المقالة');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث المقالة');
+      return;
     }
     setBlogPosts((prev) => prev.map((x) => (x.id === post.id ? { ...x, published: !x.published } : x)));
   };
@@ -208,48 +150,41 @@ export default function AdminBlogPage() {
   const totalViews = blogPosts.reduce((sum, p) => sum + p.views, 0);
 
   const handleAddPost = async () => {
-    if (fromApi) {
-      try {
-        if (editingPost) {
-          const updated = await api.patch<any>(`/blog/${editingPost.id}`, {
-            title: formData.title,
-            category: formData.category,
-            coverImage: formData.coverImage || undefined,
-          });
-          setBlogPosts((prev) => prev.map((x) => (x.id === editingPost.id ? {
-            ...x,
-            title: updated.title ?? formData.title,
-            category: updated.category || formData.category,
-            coverImage: updated.coverImage ?? formData.coverImage,
-          } : x)));
-          toast.success('تم حفظ تعديلات المقالة');
-        } else {
-          const createdPost = await api.post<any>('/blog', {
-            title: formData.title,
-            category: formData.category,
-            content: formData.title,
-            excerpt: '',
-            coverImage: formData.coverImage || undefined,
-            isPublished: false,
-          });
-          setBlogPosts((prev) => [{
-            id: createdPost.id, title: createdPost.title, slug: createdPost.slug,
-            excerpt: createdPost.excerpt || '', coverImage: createdPost.coverImage || '',
-            category: createdPost.category || 'عام',
-            author: 'SASS-Coach', views: 0, published: !!createdPost.isPublished,
-            publishedAt: null, createdAt: (createdPost.createdAt || '').slice(0, 10),
-          }, ...prev]);
-          toast.success('تم إنشاء المقالة كمسودة — أكمل محتواها من المحرر');
-        }
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ المقالة');
-        return;
+    try {
+      if (editingPost) {
+        const updated = await api.patch<any>(`/blog/${editingPost.id}`, {
+          title: formData.title,
+          category: formData.category,
+          coverImage: formData.coverImage || undefined,
+        });
+        setBlogPosts((prev) => prev.map((x) => (x.id === editingPost.id ? {
+          ...x,
+          title: updated.title ?? formData.title,
+          category: updated.category || formData.category,
+          coverImage: updated.coverImage ?? formData.coverImage,
+        } : x)));
+        toast.success('تم حفظ تعديلات المقالة');
+      } else {
+        const createdPost = await api.post<any>('/blog', {
+          title: formData.title,
+          category: formData.category,
+          content: formData.title,
+          excerpt: '',
+          coverImage: formData.coverImage || undefined,
+          isPublished: false,
+        });
+        setBlogPosts((prev) => [{
+          id: createdPost.id, title: createdPost.title, slug: createdPost.slug,
+          excerpt: createdPost.excerpt || '', coverImage: createdPost.coverImage || '',
+          category: createdPost.category || 'عام',
+          author: createdPost.author?.fullName || 'SASS-Coach', views: 0, published: !!createdPost.isPublished,
+          publishedAt: null, createdAt: (createdPost.createdAt || '').slice(0, 10),
+        }, ...prev]);
+        toast.success('تم إنشاء المقالة كمسودة — أكمل محتواها من المحرر');
       }
-    } else if (editingPost) {
-      // Demo mode: reflect the edit locally so the UI stays consistent.
-      setBlogPosts((prev) => prev.map((x) => (x.id === editingPost.id
-        ? { ...x, title: formData.title, category: formData.category, coverImage: formData.coverImage }
-        : x)));
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ المقالة');
+      return;
     }
     setFormData({ title: '', category: 'تدريب', coverImage: '' });
     setEditingPost(null);
@@ -267,7 +202,7 @@ export default function AdminBlogPage() {
               إدارة المدونة
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد المقالات: {blogPosts.length}</p>
-            <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -363,6 +298,12 @@ export default function AdminBlogPage() {
           </Dialog>
         </div>
 
+        {loadError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+            تعذر تحميل المقالات من الخادم — تحقق من الاتصال وحاول مجدداً.
+          </div>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
@@ -421,6 +362,13 @@ export default function AdminBlogPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
+                {filteredPosts.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-10 text-center text-muted-foreground">
+                      {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا توجد مقالات لعرضها'}
+                    </td>
+                  </tr>
+                )}
                 {filteredPosts.map((post) => (
                   <tr key={post.id} className="hover:bg-secondary/20 transition-colors">
                     <td className="px-6 py-4">

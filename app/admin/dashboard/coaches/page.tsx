@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,68 +32,39 @@ import {
 } from '@/components/ui/dialog';
 
 type CoachRow = {
-  id: string | number;
+  id: string;
   name: string;
   email: string;
+  avatarUrl: string | null;
   specializations: string[];
-  clientsCount: number;
+  // 0 in the profile means "not rated yet" — rendered as '—'.
   rating: number;
-  reviews: number;
+  experienceYears: number;
+  isAcceptingClients: boolean;
   status: string;
   role?: string;
   joinDate: string;
 };
 
-const fallbackCoaches: CoachRow[] = [
-  {
-    id: 1,
-    name: 'أحمد محمد',
-    email: 'ahmed@example.com',
-    specializations: ['بناء العضلات', 'فقدان الوزن'],
-    clientsCount: 12,
-    rating: 4.9,
-    reviews: 23,
-    status: 'active',
-    joinDate: '2024-01-15',
-  },
-  {
-    id: 2,
-    name: 'فاطمة علي',
-    email: 'fatima@example.com',
-    specializations: ['اللياقة البدنية', 'التحمل'],
-    clientsCount: 8,
-    rating: 4.7,
-    reviews: 18,
-    status: 'active',
-    joinDate: '2024-02-20',
-  },
-  {
-    id: 3,
-    name: 'محمود سالم',
-    email: 'mahmoud@example.com',
-    specializations: ['تدريب القوة', 'الأداء الرياضي'],
-    clientsCount: 15,
-    rating: 4.8,
-    reviews: 31,
-    status: 'active',
-    joinDate: '2023-12-10',
-  },
-  {
-    id: 4,
-    name: 'هناء أحمد',
-    email: 'hanaa@example.com',
-    specializations: ['اليوغا', 'المرونة'],
-    clientsCount: 5,
-    rating: 4.6,
-    reviews: 12,
-    status: 'inactive',
-    joinDate: '2024-03-05',
-  },
-];
+function mapCoach(u: any): CoachRow {
+  return {
+    id: u.id,
+    name: u.fullName,
+    email: u.email,
+    avatarUrl: u.avatarUrl || null,
+    specializations: Array.isArray(u.coachProfile?.specializations) ? u.coachProfile.specializations : [],
+    rating: u.coachProfile?.rating ?? 0,
+    experienceYears: u.coachProfile?.experienceYears ?? 0,
+    isAcceptingClients: u.coachProfile?.isAcceptingClients ?? true,
+    status: u.isActive ? 'active' : 'inactive',
+    role: u.role || 'COACH',
+    joinDate: (u.createdAt || '').slice(0, 10),
+  };
+}
 
 export default function AdminCoachesPage() {
-  const [coaches, setCoaches] = useState<CoachRow[]>(fallbackCoaches);
-  const [fromApi, setFromApi] = useState(false);
+  const [coaches, setCoaches] = useState<CoachRow[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<CoachRow | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -101,6 +72,7 @@ export default function AdminCoachesPage() {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
+    password: '',
     specialization: '',
   });
 
@@ -110,22 +82,10 @@ export default function AdminCoachesPage() {
       try {
         const data = await api.get<any>('/users?role=COACH&limit=100');
         const items = data?.items || [];
-        if (!cancelled && items.length > 0) {
-          setCoaches(items.map((u: any) => ({
-            id: u.id,
-            name: u.fullName,
-            email: u.email,
-            specializations: Array.isArray(u.coachProfile?.specializations) ? u.coachProfile.specializations : [],
-            clientsCount: 0,
-            rating: u.coachProfile?.rating ?? 0,
-            reviews: 0,
-            status: u.isActive ? 'active' : 'inactive',
-            role: u.role || 'COACH',
-            joinDate: (u.createdAt || '').slice(0, 10),
-          })));
-          setFromApi(true);
-        }
-      } catch { /* fallback demo data stays */ } finally {
+        if (!cancelled) setCoaches(items.map(mapCoach));
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -134,14 +94,12 @@ export default function AdminCoachesPage() {
 
   const handleToggleStatus = async (coach: CoachRow) => {
     const next = coach.status === 'active' ? 'inactive' : 'active';
-    if (fromApi) {
-      try {
-        await api.patch(`/users/${coach.id}`, { isActive: next === 'active' });
-        toast.success(next === 'active' ? 'تم تفعيل الحساب' : 'تم تعطيل الحساب');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الحالة');
-        return;
-      }
+    try {
+      await api.patch(`/users/${coach.id}`, { isActive: next === 'active' });
+      toast.success(next === 'active' ? 'تم تفعيل الحساب' : 'تم تعطيل الحساب');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الحالة');
+      return;
     }
     setCoaches((prev) => prev.map((c) => (c.id === coach.id ? { ...c, status: next } : c)));
   };
@@ -155,33 +113,29 @@ export default function AdminCoachesPage() {
 
   const handleChangeRole = async (coach: CoachRow, role: string) => {
     if ((coach.role || 'COACH') === role) return;
-    if (fromApi) {
-      try {
-        await api.patch(`/users/${coach.id}`, { role });
-        toast.success('تم تغيير الدور بنجاح');
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 403) {
-          toast.error('تغيير الدور يتطلب صلاحية Super Admin');
-        } else {
-          toast.error(e instanceof ApiError ? e.message : 'تعذر تغيير الدور');
-        }
-        return;
+    try {
+      await api.patch(`/users/${coach.id}`, { role });
+      toast.success('تم تغيير الدور بنجاح');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) {
+        toast.error('تغيير الدور يتطلب صلاحية Super Admin');
+      } else {
+        toast.error(e instanceof ApiError ? e.message : 'تعذر تغيير الدور');
       }
+      return;
     }
     setCoaches((prev) => prev.map((c) => (c.id === coach.id ? { ...c, role } : c)));
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    if (fromApi) {
-      try {
-        await api.delete(`/users/${deleteTarget.id}`);
-        toast.success('تم حذف المدرب');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر حذف المدرب');
-        setDeleteTarget(null);
-        return;
-      }
+    try {
+      await api.delete(`/users/${deleteTarget.id}`);
+      toast.success('تم حذف المدرب');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حذف المدرب');
+      setDeleteTarget(null);
+      return;
     }
     setCoaches((prev) => prev.filter((c) => c.id !== deleteTarget.id));
     setDeleteTarget(null);
@@ -191,11 +145,33 @@ export default function AdminCoachesPage() {
     coach.name.includes(searchQuery) || coach.email.includes(searchQuery)
   );
 
-  const handleAddCoach = () => {
-    console.log('Adding new coach:', formData);
-    setFormData({ name: '', email: '', specialization: '' });
+  const handleAddCoach = async () => {
+    if (!formData.name.trim() || !formData.email.trim() || formData.password.length < 8) {
+      toast.error('يرجى إدخال الاسم والبريد الإلكتروني وكلمة مرور من 8 أحرف على الأقل');
+      return;
+    }
+    try {
+      const created = await api.post<any>('/users', {
+        fullName: formData.name,
+        email: formData.email,
+        password: formData.password,
+        role: 'COACH',
+        specializations: formData.specialization.trim() ? [formData.specialization.trim()] : [],
+      });
+      setCoaches((prev) => [mapCoach(created), ...prev]);
+      toast.success('تم إنشاء حساب المدرب');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء المدرب');
+      return;
+    }
+    setFormData({ name: '', email: '', password: '', specialization: '' });
     setIsDialogOpen(false);
   };
+
+  const ratedCoaches = coaches.filter((c) => c.rating > 0);
+  const avgRating = ratedCoaches.length > 0
+    ? (ratedCoaches.reduce((sum, c) => sum + c.rating, 0) / ratedCoaches.length).toFixed(1)
+    : '—';
 
   return (
     <AdminLayout>
@@ -208,7 +184,7 @@ export default function AdminCoachesPage() {
               إدارة المدربين
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد المدربين: {coaches.length}</p>
-            <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -247,6 +223,17 @@ export default function AdminCoachesPage() {
                   />
                 </div>
                 <div className="space-y-2">
+                  <Label htmlFor="coach-password" className="text-sm font-medium">كلمة المرور</Label>
+                  <Input
+                    id="coach-password"
+                    type="password"
+                    placeholder="8 أحرف على الأقل"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    className="rounded-lg"
+                  />
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="specialization" className="text-sm font-medium">التخصص</Label>
                   <Input
                     id="specialization"
@@ -276,6 +263,12 @@ export default function AdminCoachesPage() {
           </Dialog>
         </div>
 
+        {loadError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+            تعذر تحميل المدربين من الخادم — تحقق من الاتصال وحاول مجدداً.
+          </div>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
@@ -287,12 +280,12 @@ export default function AdminCoachesPage() {
             <p className="text-2xl font-black text-green-600 dark:text-green-400">{coaches.filter(c => c.status === 'active').length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
-            <p className="text-muted-foreground text-xs mb-1">إجمالي العملاء</p>
-            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{coaches.reduce((sum, c) => sum + c.clientsCount, 0)}</p>
+            <p className="text-muted-foreground text-xs mb-1">يقبلون عملاء جدد</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{coaches.filter(c => c.isAcceptingClients).length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">متوسط التقييم</p>
-            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{(coaches.reduce((sum, c) => sum + c.rating, 0) / coaches.length).toFixed(1)}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{avgRating}</p>
           </div>
         </div>
 
@@ -308,13 +301,18 @@ export default function AdminCoachesPage() {
         </div>
 
         {/* Coaches Grid */}
+        {filteredCoaches.length === 0 && (
+          <div className="bg-card border border-border rounded-2xl px-6 py-10 text-center text-muted-foreground">
+            {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا يوجد مدربون لعرضهم'}
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredCoaches.map((coach) => (
             <div key={coach.id} className="bg-card border border-border rounded-2xl p-6 hover:border-orange-300 transition-all">
               {/* Header */}
               <div className="flex items-start justify-between mb-4">
                 <Avatar className="h-12 w-12">
-                  <AvatarImage src="https://images.pexels.com/photos/3621519/pexels-photo-3621519.jpeg?w=80" />
+                  <AvatarImage src={coach.avatarUrl || undefined} />
                   <AvatarFallback>{coach.name.charAt(0)}</AvatarFallback>
                 </Avatar>
                 <DropdownMenu>
@@ -371,16 +369,22 @@ export default function AdminCoachesPage() {
                 <div className="flex items-center justify-between text-sm">
                   <span className="flex items-center gap-1 text-muted-foreground">
                     <Users2 className="w-3.5 h-3.5" />
-                    عدد العملاء
+                    سنوات الخبرة
                   </span>
-                  <span className="font-bold text-foreground">{coach.clientsCount}</span>
+                  <span className="font-bold text-foreground">{coach.experienceYears}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="flex items-center gap-1 text-muted-foreground">
                     <Star className="w-3.5 h-3.5" />
                     التقييم
                   </span>
-                  <span className="font-bold text-orange-600 dark:text-orange-400">{coach.rating} ⭐ ({coach.reviews})</span>
+                  <span className="font-bold text-orange-600 dark:text-orange-400">
+                    {coach.rating > 0 ? `${coach.rating} ⭐` : '—'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">قبول عملاء جدد</span>
+                  <span className="font-bold text-foreground">{coach.isAcceptingClients ? 'نعم' : 'لا'}</span>
                 </div>
               </div>
 

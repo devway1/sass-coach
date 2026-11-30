@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,13 +32,6 @@ type NotifRow = {
 
 type UserOption = { id: string; fullName: string; email: string };
 
-const fallbackNotifications: NotifRow[] = [
-  { id: 1, title: 'ترقية الباقة', message: 'لقد تمت ترقيتك إلى الباقة الاحترافية', type: 'SUCCESS', isRead: true, createdAt: '2026-06-04' },
-  { id: 2, title: 'تذكير التدريب', message: 'حان الوقت للقيام بتمرينك اليومي', type: 'INFO', isRead: false, createdAt: '2026-06-03' },
-  { id: 3, title: 'رسالة جديدة من مدربك', message: 'لديك رسالة جديدة من مدربك الشخصي', type: 'INFO', isRead: false, createdAt: '2026-06-02' },
-  { id: 4, title: 'تحديث جديد', message: 'تحديث جديد متاح لتطبيقنا', type: 'WARNING', isRead: true, createdAt: '2026-06-01' },
-];
-
 const TYPE_META: Record<NotifType, { label: string; className: string }> = {
   SUCCESS: { label: 'نجاح', className: 'bg-green-500/20 text-green-700 dark:text-green-400' },
   WARNING: { label: 'تنبيه', className: 'bg-orange-500/20 text-orange-700 dark:text-orange-400' },
@@ -53,8 +46,8 @@ function normalizeType(t: string): NotifType {
 }
 
 export default function AdminNotificationsPage() {
-  const [notifications, setNotifications] = useState<NotifRow[]>(fallbackNotifications);
-  const [fromApi, setFromApi] = useState(false);
+  const [notifications, setNotifications] = useState<NotifRow[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<UserOption[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -74,7 +67,7 @@ export default function AdminNotificationsPage() {
       try {
         const data = await api.get<any>('/notifications');
         const items = data?.items || (Array.isArray(data) ? data : []);
-        if (!cancelled && items.length > 0) {
+        if (!cancelled) {
           setNotifications(items.map((n: any) => ({
             id: n.id,
             title: n.title,
@@ -83,9 +76,10 @@ export default function AdminNotificationsPage() {
             isRead: !!n.isRead,
             createdAt: (n.createdAt || '').slice(0, 10),
           })));
-          setFromApi(true);
         }
-      } catch { /* fallback demo data stays */ } finally {
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -104,14 +98,12 @@ export default function AdminNotificationsPage() {
 
   const handleMarkRead = async (notif: NotifRow) => {
     if (notif.isRead) return;
-    if (fromApi) {
-      try {
-        await api.patch(`/notifications/${notif.id}/read`);
-        toast.success('تم تحديد الإشعار كمقروء');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الإشعار');
-        return;
-      }
+    try {
+      await api.patch(`/notifications/${notif.id}/read`);
+      toast.success('تم تحديد الإشعار كمقروء');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الإشعار');
+      return;
     }
     setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n)));
   };
@@ -121,22 +113,6 @@ export default function AdminNotificationsPage() {
       toast.error('يرجى إدخال عنوان الإشعار والرسالة');
       return;
     }
-    if (!fromApi) {
-      // Demo mode: no server — just reflect locally, honestly labelled as demo data.
-      setNotifications((prev) => [{
-        id: Date.now(),
-        title: formData.title,
-        message: formData.message,
-        type: formData.type,
-        isRead: false,
-        createdAt: new Date().toISOString().slice(0, 10),
-      }, ...prev]);
-      toast.success('تمت إضافة الإشعار (وضع تجريبي)');
-      setFormData({ title: '', message: '', type: 'INFO', recipient: 'all' });
-      setIsDialogOpen(false);
-      return;
-    }
-
     const recipients = formData.recipient === 'all'
       ? users
       : users.filter((u) => u.id === formData.recipient);
@@ -195,7 +171,7 @@ export default function AdminNotificationsPage() {
               إدارة الإشعارات
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">إشعارات حساب المدير — عدد الإشعارات: {notifications.length}</p>
-            <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -282,6 +258,12 @@ export default function AdminNotificationsPage() {
           </Dialog>
         </div>
 
+        {loadError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+            تعذر تحميل الإشعارات من الخادم — تحقق من الاتصال وحاول مجدداً.
+          </div>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
@@ -337,6 +319,13 @@ export default function AdminNotificationsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
+                {filteredNotifications.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-10 text-center text-muted-foreground">
+                      {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا توجد إشعارات لعرضها'}
+                    </td>
+                  </tr>
+                )}
                 {filteredNotifications.map((notif) => (
                   <tr key={notif.id} className={`hover:bg-secondary/20 transition-colors ${notif.isRead ? '' : 'bg-orange-500/5'}`}>
                     <td className="px-6 py-4 font-medium text-foreground">{notif.title}</td>

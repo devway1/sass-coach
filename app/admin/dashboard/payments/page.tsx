@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,14 +35,6 @@ type PaymentRow = {
   transactionId: string;
 };
 
-const fallbackPayments: PaymentRow[] = [
-  { id: 'PAY001', client: 'أحمد محمد', email: '', package: 'الباقة الاحترافية', amount: 499, currency: 'ر.س', status: 'CONFIRMED', method: 'بطاقة ائتمان', date: '2026-06-04', transactionId: 'TXN-20260604-001' },
-  { id: 'PAY002', client: 'سارة خالد', email: '', package: 'الباقة الأساسية', amount: 299, currency: 'ر.س', status: 'CONFIRMED', method: 'بطاقة ائتمان', date: '2026-06-04', transactionId: 'TXN-20260604-002' },
-  { id: 'PAY003', client: 'محمود سالم', email: '', package: 'الباقة الفاخرة', amount: 799, currency: 'ر.س', status: 'CONFIRMED', method: 'تحويل بنكي', date: '2026-06-03', transactionId: 'TXN-20260603-001' },
-  { id: 'PAY004', client: 'ليلى عمر', email: '', package: 'الباقة الاحترافية', amount: 499, currency: 'ر.س', status: 'PENDING', method: 'بطاقة ائتمان', date: '2026-06-02', transactionId: 'TXN-20260602-003' },
-  { id: 'PAY005', client: 'عمر حسن', email: '', package: 'الباقة الأساسية', amount: 299, currency: 'ر.س', status: 'FAILED', method: 'بطاقة ائتمان', date: '2026-06-01', transactionId: 'TXN-20260601-004' },
-];
-
 const STATUS_META: Record<PaymentStatus, { label: string; className: string }> = {
   CONFIRMED: { label: 'مؤكد', className: 'bg-green-500/20 text-green-700 dark:text-green-400 border-green-200' },
   PENDING: { label: 'قيد الانتظار', className: 'bg-orange-500/20 text-orange-700 dark:text-orange-400 border-orange-200' },
@@ -59,8 +51,8 @@ function normalizeStatus(s: string): PaymentStatus {
 }
 
 export default function AdminPaymentsPage() {
-  const [payments, setPayments] = useState<PaymentRow[]>(fallbackPayments);
-  const [fromApi, setFromApi] = useState(false);
+  const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -73,22 +65,23 @@ export default function AdminPaymentsPage() {
       try {
         const data = await api.get<any>('/payments?limit=100');
         const items = data?.items || (Array.isArray(data) ? data : []);
-        if (!cancelled && items.length > 0) {
+        if (!cancelled) {
           setPayments(items.map((p: any) => ({
             id: p.id,
-            client: p.trainee?.fullName || p.user?.fullName || p.trainee?.name || '—',
-            email: p.trainee?.email || p.user?.email || '',
-            package: p.subscription?.package?.name || p.package?.name || '—',
+            client: p.trainee?.fullName || '—',
+            email: p.trainee?.email || '',
+            package: p.subscription?.package?.name || '—',
             amount: Number(p.amount) || 0,
-            currency: p.currency || 'ر.س',
+            currency: p.currency === 'SAR' || !p.currency ? 'ر.س' : p.currency,
             status: normalizeStatus(p.status),
-            method: p.paymentMethod || p.method || '—',
+            method: p.method || '—',
             date: (p.createdAt || '').slice(0, 10),
             transactionId: p.providerRef || p.id,
           })));
-          setFromApi(true);
         }
-      } catch { /* fallback demo data stays */ } finally {
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -98,16 +91,14 @@ export default function AdminPaymentsPage() {
   const handleConfirmPayment = async () => {
     if (!confirmTarget) return;
     setConfirming(true);
-    if (fromApi) {
-      try {
-        await api.post(`/payments/${confirmTarget.id}/confirm`, {});
-        toast.success('تم تأكيد الدفع وتفعيل الاشتراك');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر تأكيد الدفع');
-        setConfirming(false);
-        setConfirmTarget(null);
-        return;
-      }
+    try {
+      await api.post(`/payments/${confirmTarget.id}/confirm`, {});
+      toast.success('تم تأكيد الدفع وتفعيل الاشتراك');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تأكيد الدفع');
+      setConfirming(false);
+      setConfirmTarget(null);
+      return;
     }
     setPayments((prev) => prev.map((p) => (p.id === confirmTarget.id ? { ...p, status: 'CONFIRMED' as PaymentStatus } : p)));
     setConfirming(false);
@@ -145,13 +136,19 @@ export default function AdminPaymentsPage() {
               إدارة المدفوعات
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد المعاملات: {payments.length}</p>
-            <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <button className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg font-medium transition-colors">
             <Download className="w-4 h-4" />
             تحميل التقرير
           </button>
         </div>
+
+        {loadError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+            تعذر تحميل المدفوعات من الخادم — تحقق من الاتصال وحاول مجدداً.
+          </div>
+        )}
 
         {/* Stats — revenue from confirmed payments only */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -214,6 +211,13 @@ export default function AdminPaymentsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
+                {filteredPayments.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-6 py-10 text-center text-muted-foreground">
+                      {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا توجد معاملات لعرضها'}
+                    </td>
+                  </tr>
+                )}
                 {filteredPayments.map((payment) => (
                   <tr key={payment.id} className="hover:bg-secondary/20 transition-colors">
                     <td className="px-6 py-4 font-mono text-xs text-muted-foreground">{payment.transactionId}</td>

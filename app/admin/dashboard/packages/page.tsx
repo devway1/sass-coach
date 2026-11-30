@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,80 +28,34 @@ import {
 } from '@/components/ui/dialog';
 
 type PackageRow = {
-  id: string | number;
+  id: string;
   name: string;
   price: number;
   currency: string;
   duration: number;
   description: string;
   features: string[];
-  subscriptions: number;
   isPopular: boolean;
   isActive: boolean;
 };
 
-const fallbackPackages: PackageRow[] = [
-  {
-    id: 1,
-    name: 'الباقة الأساسية',
-    price: 299,
-    currency: 'ر.س',
-    duration: 1,
-    description: 'مناسبة للمبتدئين',
-    features: [
-      'خطة تدريب أساسية',
-      'خطة تغذية بسيطة',
-      'تحديثات أسبوعية',
-      'دعم عبر البريد الإلكتروني',
-    ],
-    subscriptions: 145,
-    isPopular: false,
-    isActive: true,
-  },
-  {
-    id: 2,
-    name: 'الباقة الاحترافية',
-    price: 499,
-    currency: 'ر.س',
-    duration: 1,
-    description: 'الخيار الأكثر شهرة',
-    features: [
-      'برنامج تدريب مخصص',
-      'نظام غذائي شامل',
-      'تحديثات أسبوعية',
-      'رسائل مباشرة مع المدرب',
-      'تحليل التقدم',
-      'دعم الأولوية',
-    ],
-    subscriptions: 312,
-    isPopular: true,
-    isActive: true,
-  },
-  {
-    id: 3,
-    name: 'الباقة الفاخرة',
-    price: 799,
-    currency: 'ر.س',
-    duration: 1,
-    description: 'أفضل الخدمات',
-    features: [
-      'برنامج تدريب متقدم',
-      'نظام غذائي متخصص',
-      'تحديثات يومية',
-      'استدعاءات فيديو أسبوعية',
-      'تحليل شامل للتقدم',
-      'دعم 24/7',
-      'مكملات غذائية موصى بها',
-    ],
-    subscriptions: 89,
-    isPopular: false,
-    isActive: true,
-  },
-];
+function mapPackage(pkg: any): PackageRow {
+  return {
+    id: pkg.id,
+    name: pkg.name,
+    price: pkg.price,
+    currency: pkg.currency === 'SAR' || !pkg.currency ? 'ر.س' : pkg.currency,
+    duration: pkg.durationMonths ?? 1,
+    description: pkg.description || '',
+    features: Array.isArray(pkg.features) ? pkg.features : [],
+    isPopular: !!pkg.isPopular,
+    isActive: !!pkg.isActive,
+  };
+}
 
 export default function AdminPackagesPage() {
-  const [packages, setPackages] = useState<PackageRow[]>(fallbackPackages);
-  const [fromApi, setFromApi] = useState(false);
+  const [packages, setPackages] = useState<PackageRow[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<PackageRow | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -116,22 +70,12 @@ export default function AdminPackagesPage() {
     (async () => {
       try {
         const data = await api.get<any[]>('/packages/all');
-        if (!cancelled && Array.isArray(data) && data.length > 0) {
-          setPackages(data.map((pkg: any) => ({
-            id: pkg.id,
-            name: pkg.name,
-            price: pkg.price,
-            currency: 'ر.س',
-            duration: pkg.durationMonths ?? 1,
-            description: pkg.description || '',
-            features: Array.isArray(pkg.features) ? pkg.features : [],
-            subscriptions: 0,
-            isPopular: !!pkg.isPopular,
-            isActive: !!pkg.isActive,
-          })));
-          setFromApi(true);
+        if (!cancelled && Array.isArray(data)) {
+          setPackages(data.map(mapPackage));
         }
-      } catch { /* fallback demo data stays */ } finally {
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -139,54 +83,43 @@ export default function AdminPackagesPage() {
   }, []);
 
   const handleToggleActive = async (pkg: PackageRow) => {
-    if (fromApi) {
-      try {
-        await api.patch(`/packages/${pkg.id}`, { isActive: !pkg.isActive });
-        toast.success(pkg.isActive ? 'تم تعطيل الباقة' : 'تم تفعيل الباقة');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الباقة');
-        return;
-      }
+    try {
+      await api.patch(`/packages/${pkg.id}`, { isActive: !pkg.isActive });
+      toast.success(pkg.isActive ? 'تم تعطيل الباقة' : 'تم تفعيل الباقة');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الباقة');
+      return;
     }
     setPackages((prev) => prev.map((x) => (x.id === pkg.id ? { ...x, isActive: !x.isActive } : x)));
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    if (fromApi) {
-      try {
-        await api.delete(`/packages/${deleteTarget.id}`);
-        toast.success('تم حذف الباقة');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر حذف الباقة');
-        setDeleteTarget(null);
-        return;
-      }
+    try {
+      await api.delete(`/packages/${deleteTarget.id}`);
+      toast.success('تم حذف الباقة');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حذف الباقة');
+      setDeleteTarget(null);
+      return;
     }
     setPackages((prev) => prev.filter((x) => x.id !== deleteTarget.id));
     setDeleteTarget(null);
   };
 
   const handleAddPackage = async () => {
-    if (fromApi) {
-      try {
-        const createdPkg = await api.post<any>('/packages', {
-          name: formData.name,
-          price: Number(formData.price) || 0,
-          durationMonths: Number(formData.duration) || 1,
-          features: [],
-        });
-        setPackages((prev) => [...prev, {
-          id: createdPkg.id, name: createdPkg.name, price: createdPkg.price, currency: 'ر.س',
-          duration: createdPkg.durationMonths ?? 1, description: createdPkg.description || '',
-          features: Array.isArray(createdPkg.features) ? createdPkg.features : [],
-          subscriptions: 0, isPopular: !!createdPkg.isPopular, isActive: !!createdPkg.isActive,
-        }]);
-        toast.success('تم إنشاء الباقة');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء الباقة');
-        return;
-      }
+    try {
+      const createdPkg = await api.post<any>('/packages', {
+        name: formData.name,
+        price: Number(formData.price) || 0,
+        durationMonths: Number(formData.duration) || 1,
+        features: [],
+      });
+      setPackages((prev) => [...prev, mapPackage(createdPkg)]);
+      toast.success('تم إنشاء الباقة');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء الباقة');
+      return;
     }
     setFormData({ name: '', price: '', duration: '1' });
     setIsDialogOpen(false);
@@ -202,7 +135,7 @@ export default function AdminPackagesPage() {
               إدارة الباقات
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد الباقات: {packages.length}</p>
-            <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -271,27 +204,40 @@ export default function AdminPackagesPage() {
           </Dialog>
         </div>
 
+        {loadError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+            تعذر تحميل الباقات من الخادم — تحقق من الاتصال وحاول مجدداً.
+          </div>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
-            <p className="text-muted-foreground text-xs mb-1">إجمالي الاشتراكات</p>
-            <p className="text-2xl font-black text-foreground">{packages.reduce((sum, p) => sum + p.subscriptions, 0)}</p>
+            <p className="text-muted-foreground text-xs mb-1">إجمالي الباقات</p>
+            <p className="text-2xl font-black text-foreground">{packages.length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
-            <p className="text-muted-foreground text-xs mb-1">الإيرادات الشهرية (تقريباً)</p>
+            <p className="text-muted-foreground text-xs mb-1">الباقات المفعّلة</p>
             <p className="text-2xl font-black text-green-600 dark:text-green-400">
-              {(packages.reduce((sum, p) => sum + (p.price * p.subscriptions), 0) / 1000).toFixed(1)}K
+              {packages.filter((p) => p.isActive).length}
             </p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
-            <p className="text-muted-foreground text-xs mb-1">الباقة الأكثر استخداماً</p>
+            <p className="text-muted-foreground text-xs mb-1">متوسط السعر</p>
             <p className="text-2xl font-black text-orange-600 dark:text-orange-400">
-              {packages.reduce((max, p) => p.subscriptions > max.subscriptions ? p : max).name}
+              {packages.length > 0
+                ? `${Math.round(packages.reduce((sum, p) => sum + p.price, 0) / packages.length).toLocaleString('ar-EG')} ر.س`
+                : '—'}
             </p>
           </div>
         </div>
 
         {/* Packages Grid */}
+        {packages.length === 0 && (
+          <div className="bg-card border border-border rounded-2xl px-6 py-10 text-center text-muted-foreground">
+            {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا توجد باقات لعرضها'}
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {packages.map((pkg) => (
             <div key={pkg.id} className="relative bg-card border border-border rounded-2xl p-6 overflow-hidden">
@@ -333,7 +279,7 @@ export default function AdminPackagesPage() {
                   <span className="text-3xl font-black text-foreground">{pkg.price}</span>
                   <span className="text-muted-foreground">{pkg.currency}</span>
                 </div>
-                <p className="text-xs text-muted-foreground mt-1">/ شهر واحد</p>
+                <p className="text-xs text-muted-foreground mt-1">لمدة {pkg.duration} {pkg.duration === 1 ? 'شهر' : 'أشهر'}</p>
               </div>
 
               {/* Features */}
@@ -349,12 +295,12 @@ export default function AdminPackagesPage() {
               {/* Stats */}
               <div className="bg-secondary/30 rounded-lg p-3 mb-4 space-y-1">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">الاشتراكات النشطة</span>
-                  <span className="font-bold text-foreground">{pkg.subscriptions}</span>
+                  <span className="text-muted-foreground">مدة الاشتراك</span>
+                  <span className="font-bold text-foreground">{pkg.duration} {pkg.duration === 1 ? 'شهر' : 'أشهر'}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">الإيرادات الشهرية</span>
-                  <span className="font-bold text-green-600 dark:text-green-400">{(pkg.price * pkg.subscriptions).toLocaleString('ar-EG')} {pkg.currency}</span>
+                  <span className="text-muted-foreground">عدد المزايا</span>
+                  <span className="font-bold text-foreground">{pkg.features.length}</span>
                 </div>
               </div>
 

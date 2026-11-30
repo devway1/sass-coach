@@ -1,26 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api } from '@/lib/api';
-import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { api, getMyTrainees, getTraineeCheckIns, type CoachTrainee } from '@/lib/api';
+import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
   Users,
   TrendingUp,
-  DollarSign,
   Bell,
-  MessageCircle,
-  AlertCircle,
   CheckCircle2,
-  Clock,
   ArrowLeft,
   BarChart3,
   UserPlus,
   Flame,
   Eye,
+  AlertCircle,
 } from 'lucide-react';
 import {
   BarChart,
@@ -32,16 +29,29 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 
-const revenueData = [
-  { month: 'يناير', revenue: 8500 },
-  { month: 'فبراير', revenue: 9200 },
-  { month: 'مارس', revenue: 11000 },
-  { month: 'أبريل', revenue: 10500 },
-  { month: 'مايو', revenue: 12300 },
-  { month: 'يونيو', revenue: 14200 },
-];
+type ClientRow = {
+  id: string;
+  name: string;
+  goal: string;
+  weightNow: string;
+  target: string;
+  /** Real progress toward the target weight (0-100), null when it cannot be computed from real data. */
+  progress: number | null;
+  status: 'active' | 'inactive';
+  lastCheckin: string;
+  avatar: string | null;
+};
 
-type ClientRow = { name: string; goal: string; weight: string; target: string; progress: number; status: string; lastCheckin: string; avatar: string };
+type PendingReview = {
+  checkInId: string;
+  traineeId: string;
+  traineeName: string;
+  weekNumber: number;
+  createdAt: string;
+};
+
+type Analytics = { traineesCount: number; workoutPlans: number; nutritionPlans: number; checkInsCount: number };
+type MonthlyRevenue = { month: string; revenue: number; payments: number };
 
 const goalLabels: Record<string, string> = {
   MUSCLE_GAIN: 'بناء عضلات',
@@ -51,72 +61,130 @@ const goalLabels: Record<string, string> = {
   COMPETITION: 'منافسات',
 };
 
-const fallbackClients: ClientRow[] = [
-  { name: 'محمد العتيبي', goal: 'حرق دهون', weight: '86 كجم', target: '78 كجم', progress: 72, status: 'active', lastCheckin: 'اليوم', avatar: 'https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?w=100' },
-  { name: 'سارة الأحمدي', goal: 'خسارة وزن', weight: '68 كجم', target: '60 كجم', progress: 45, status: 'active', lastCheckin: 'أمس', avatar: 'https://images.pexels.com/photos/1181519/pexels-photo-1181519.jpeg?w=100' },
-  { name: 'عبدالله الزهراني', goal: 'بناء عضلات', weight: '85 كجم', target: '92 كجم', progress: 60, status: 'active', lastCheckin: 'اليوم', avatar: 'https://images.pexels.com/photos/1547248/pexels-photo-1547248.jpeg?w=100' },
-  { name: 'نورة الراشد', goal: 'اللياقة', weight: '65 كجم', target: '58 كجم', progress: 30, status: 'late', lastCheckin: 'منذ 4 أيام', avatar: 'https://images.pexels.com/photos/1121796/pexels-photo-1121796.jpeg?w=100' },
-  { name: 'خالد المنصور', goal: 'حرق دهون', weight: '92 كجم', target: '82 كجم', progress: 25, status: 'inactive', lastCheckin: 'منذ أسبوع', avatar: 'https://images.pexels.com/photos/1516680/pexels-photo-1516680.jpeg?w=100' },
-];
+function fmtDate(iso?: string | null) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 
-const pendingTasks = [
-  { type: 'checkin', text: 'مراجعة متابعة محمد العتيبي', priority: 'high' },
-  { type: 'plan', text: 'تجديد خطة سارة الأحمدي', priority: 'medium' },
-  { type: 'message', text: 'رد على رسائل 3 عملاء', priority: 'high' },
-  { type: 'review', text: 'مراجعة صور عبدالله الزهراني', priority: 'low' },
-];
+/**
+ * Progress toward the target weight, computed only from real data:
+ * first recorded check-in weight -> latest check-in weight -> profile target.
+ * Returns null when any of the three is missing (we never invent a number).
+ */
+function computeProgress(checkIns: { weight: number }[], targetWeight?: number | null): number | null {
+  if (!targetWeight || checkIns.length === 0) return null;
+  const start = checkIns[checkIns.length - 1].weight; // API returns newest first
+  const current = checkIns[0].weight;
+  if (start === targetWeight) return null;
+  const pct = ((start - current) / (start - targetWeight)) * 100;
+  if (!isFinite(pct)) return null;
+  return Math.max(0, Math.min(100, Math.round(pct)));
+}
 
 export function CoachDashboardHome() {
-  const [clientsList, setClientsList] = useState<ClientRow[]>(fallbackClients);
-  const [analytics, setAnalytics] = useState<{ traineesCount: number; workoutPlans: number; nutritionPlans: number; checkInsCount: number } | null>(null);
-  const [fromApi, setFromApi] = useState(false);
+  const [clientsList, setClientsList] = useState<ClientRow[]>([]);
+  const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [monthlySeries, setMonthlySeries] = useState<MonthlyRevenue[] | null>(null);
+  const [pendingReviews, setPendingReviews] = useState<PendingReview[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const list = await api.get<any>('/coaches/me/trainees');
-        const items = Array.isArray(list) ? list : list?.items || [];
-        if (!cancelled && items.length > 0) {
-          setClientsList(items.map((u: any) => ({
-            name: u.fullName,
-            goal: goalLabels[u.traineeProfile?.goal] || u.traineeProfile?.goal || '—',
-            weight: u.traineeProfile?.currentWeight ? `${u.traineeProfile.currentWeight} كجم` : '—',
-            target: u.traineeProfile?.targetWeight ? `${u.traineeProfile.targetWeight} كجم` : '—',
-            progress: 0,
-            status: u.isActive ? 'active' : 'inactive',
-            lastCheckin: '—',
-            avatar: u.avatarUrl || 'https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?w=100',
-          })));
-          setFromApi(true);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    let trainees: CoachTrainee[] = [];
+    try {
+      trainees = await getMyTrainees();
+    } catch {
+      setError('تعذر تحميل بياناتك من الخادم. تحقق من الاتصال وحاول مرة أخرى.');
+      setLoading(false);
+      return;
+    }
+
+    // Per-trainee check-ins drive the real progress, last check-in date and
+    // the pending-review list. A single trainee failing must not sink the page.
+    const checkInsByTrainee = new Map<string, Awaited<ReturnType<typeof getTraineeCheckIns>>>();
+    await Promise.all(
+      trainees.map(async (t) => {
+        try {
+          checkInsByTrainee.set(t.id, await getTraineeCheckIns(t.id));
+        } catch {
+          checkInsByTrainee.set(t.id, []);
         }
-      } catch { /* fallback demo data stays */ }
-      try {
-        const data = await api.get<any>('/coach/analytics');
-        if (!cancelled && data && typeof data.traineesCount === 'number') {
-          setAnalytics(data);
-          setFromApi(true);
+      })
+    );
+
+    setClientsList(
+      trainees.map((u) => {
+        const checkIns = checkInsByTrainee.get(u.id) || [];
+        const latest = checkIns[0];
+        const weightNow = latest?.weight ?? u.traineeProfile?.currentWeight ?? null;
+        return {
+          id: u.id,
+          name: u.fullName,
+          goal: goalLabels[u.traineeProfile?.goal] || u.traineeProfile?.goal || '—',
+          weightNow: weightNow != null ? `${weightNow} كجم` : '—',
+          target: u.traineeProfile?.targetWeight ? `${u.traineeProfile.targetWeight} كجم` : '—',
+          progress: computeProgress(checkIns, u.traineeProfile?.targetWeight),
+          status: (u as any).isActive === false ? 'inactive' : 'active',
+          lastCheckin: fmtDate(latest?.createdAt),
+          avatar: u.avatarUrl || null,
+        } as ClientRow;
+      })
+    );
+
+    const pending: PendingReview[] = [];
+    for (const t of trainees) {
+      for (const c of checkInsByTrainee.get(t.id) || []) {
+        if (!c.coachFeedback || !String(c.coachFeedback).trim()) {
+          pending.push({
+            checkInId: c.id,
+            traineeId: t.id,
+            traineeName: t.fullName,
+            weekNumber: c.weekNumber,
+            createdAt: c.createdAt,
+          });
         }
-      } catch { /* analytics overlay stays off */ } finally {
-        if (!cancelled) setLoading(false);
       }
-    })();
-    return () => { cancelled = true; };
+    }
+    pending.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    setPendingReviews(pending);
+
+    try {
+      const data = await api.get<Analytics>('/coach/analytics');
+      if (data && typeof data.traineesCount === 'number') setAnalytics(data);
+    } catch { /* counters stay as placeholders */ }
+
+    try {
+      const rev = await api.get<any>('/coach/revenue');
+      if (rev && Array.isArray(rev.monthlySeries)) {
+        setMonthlySeries(
+          rev.monthlySeries.map((r: any) => ({
+            month: String(r.month ?? ''),
+            revenue: Number(r.revenue) || 0,
+            payments: Number(r.payments) || 0,
+          }))
+        );
+      }
+    } catch { /* chart stays in its empty state */ }
+
+    setLoading(false);
   }, []);
 
-  const totalClients = analytics ? analytics.traineesCount : fromApi ? clientsList.length : 48;
-  const activeClients = fromApi ? clientsList.filter((c) => c.status === 'active').length : 41;
-  const plansTotal = analytics ? analytics.workoutPlans + analytics.nutritionPlans : null;
+  useEffect(() => { load(); }, [load]);
+
+  const todayLabel = new Date().toLocaleDateString('ar-EG', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  });
+
+  const activeClients = clientsList.filter((c) => c.status === 'active').length;
   const statCards = [
-    { icon: Users, label: 'إجمالي العملاء', value: String(totalClients), suffix: '', change: fromApi ? 'من حسابك' : '+3 هذا الشهر', color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' },
-    { icon: Flame, label: 'العملاء النشطين', value: String(activeClients), suffix: '', change: fromApi ? 'حسابات مفعّلة' : '85% من الإجمالي', color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-500/10' },
-    ...(plansTotal !== null
-      ? [{ icon: TrendingUp, label: 'الخطط (تدريب + غذاء)', value: String(plansTotal), suffix: '', change: `${analytics!.workoutPlans} تدريبية · ${analytics!.nutritionPlans} غذائية`, color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-500/10' }]
-      : [{ icon: DollarSign, label: 'إيرادات الشهر', value: '14,200', suffix: ' ر.س', change: '+15% عن الشهر الماضي', color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-500/10' }]),
-    ...(analytics
-      ? [{ icon: CheckCircle2, label: 'المتابعات المسجلة', value: String(analytics.checkInsCount), suffix: '', change: 'من عملائك', color: 'text-red-500', bg: 'bg-red-50 dark:bg-red-500/10' }]
-      : [{ icon: AlertCircle, label: 'يحتاجون متابعة', value: '5', suffix: '', change: 'لم يسجلوا هذا الأسبوع', color: 'text-red-500', bg: 'bg-red-50 dark:bg-red-500/10' }]),
+    { icon: Users, label: 'إجمالي العملاء', value: analytics ? String(analytics.traineesCount) : '—', change: 'مرتبطون بحسابك', color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' },
+    { icon: Flame, label: 'العملاء النشطون', value: loading ? '—' : String(activeClients), change: 'حسابات مفعّلة', color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-500/10' },
+    { icon: TrendingUp, label: 'الخطط (تدريب + غذاء)', value: analytics ? String(analytics.workoutPlans + analytics.nutritionPlans) : '—', change: analytics ? `${analytics.workoutPlans} تدريبية · ${analytics.nutritionPlans} غذائية` : '', color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-500/10' },
+    { icon: CheckCircle2, label: 'المتابعات المسجلة', value: analytics ? String(analytics.checkInsCount) : '—', change: 'من عملائك', color: 'text-red-500', bg: 'bg-red-50 dark:bg-red-500/10' },
   ];
 
   return (
@@ -125,8 +193,8 @@ export function CoachDashboardHome() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-foreground">لوحة المدرب</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">الأربعاء، 4 يونيو 2026</p>
-          <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+          <p className="text-muted-foreground text-sm mt-0.5">{todayLabel}</p>
+          <div className="mt-2">{loading && <LoadingNote />}</div>
         </div>
         <Link href="/coach/clients/new">
           <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl shadow-lg shadow-orange-500/25">
@@ -136,22 +204,32 @@ export function CoachDashboardHome() {
         </Link>
       </div>
 
+      {error && (
+        <div className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-red-200 bg-red-50 dark:border-red-500/20 dark:bg-red-500/10">
+          <p className="text-sm text-red-700 dark:text-red-400 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </p>
+          <Button variant="outline" size="sm" className="rounded-lg shrink-0" onClick={load}>
+            إعادة المحاولة
+          </Button>
+        </div>
+      )}
+
       {/* Key Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {statCards.map((stat, i) => (
           <div key={i} className={cn('rounded-2xl p-5 border border-border', stat.bg)}>
             <stat.icon className={cn('w-5 h-5 mb-3', stat.color)} />
-            <div className="text-2xl font-black text-foreground">
-              {stat.value}{stat.suffix}
-            </div>
+            <div className="text-2xl font-black text-foreground">{stat.value}</div>
             <div className="text-xs text-muted-foreground mt-0.5">{stat.label}</div>
-            <div className={cn('text-xs font-medium mt-2', stat.color)}>{stat.change}</div>
+            {stat.change && <div className={cn('text-xs font-medium mt-2', stat.color)}>{stat.change}</div>}
           </div>
         ))}
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6">
-        {/* Revenue Chart */}
+        {/* Revenue Chart — real monthly series from GET /coach/revenue */}
         <div className="lg:col-span-2 dashboard-section">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-bold text-foreground flex items-center gap-2">
@@ -159,49 +237,60 @@ export function CoachDashboardHome() {
               الإيرادات الشهرية
             </h3>
           </div>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={revenueData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
-              <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
-              <Tooltip
-                contentStyle={{
-                  background: 'hsl(var(--card))',
-                  border: '1px solid hsl(var(--border))',
-                  borderRadius: '12px',
-                  fontSize: '12px',
-                }}
-                formatter={(value) => [`${value} ر.س`, 'الإيرادات']}
-              />
-              <Bar dataKey="revenue" fill="#f97316" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          {monthlySeries && monthlySeries.length > 0 ? (
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={monthlySeries}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                <Tooltip
+                  contentStyle={{
+                    background: 'hsl(var(--card))',
+                    border: '1px solid hsl(var(--border))',
+                    borderRadius: '12px',
+                    fontSize: '12px',
+                  }}
+                  formatter={(value) => [`${value} ر.س`, 'الإيرادات']}
+                />
+                <Bar dataKey="revenue" fill="#f97316" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-[200px] flex items-center justify-center text-sm text-muted-foreground border border-dashed border-border rounded-xl">
+              {loading ? 'جاري تحميل بيانات الإيرادات...' : 'لا توجد بيانات إيرادات شهرية بعد'}
+            </div>
+          )}
         </div>
 
-        {/* Pending Tasks */}
+        {/* Pending check-in reviews — composed from real check-ins without coach feedback */}
         <div className="dashboard-section">
           <h3 className="font-bold text-foreground mb-4 flex items-center gap-2">
             <Bell className="w-5 h-5 text-orange-500" />
-            مهام معلّقة
+            متابعات بانتظار المراجعة
+            {pendingReviews.length > 0 && (
+              <Badge className="bg-red-500/15 text-red-600 dark:text-red-400 border-none text-xs">{pendingReviews.length}</Badge>
+            )}
           </h3>
           <div className="space-y-3">
-            {pendingTasks.map((task, i) => (
-              <div key={i} className={cn(
-                'flex items-start gap-3 p-3 rounded-xl border',
-                task.priority === 'high'
-                  ? 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/20'
-                  : task.priority === 'medium'
-                  ? 'bg-yellow-50 dark:bg-yellow-500/10 border-yellow-200 dark:border-yellow-500/20'
-                  : 'bg-secondary/50 border-border'
-              )}>
-                <div className={cn(
-                  'w-2 h-2 rounded-full mt-1.5 shrink-0',
-                  task.priority === 'high' ? 'bg-red-500' :
-                  task.priority === 'medium' ? 'bg-yellow-500' : 'bg-muted-foreground/40'
-                )} />
-                <p className="text-sm text-foreground">{task.text}</p>
-              </div>
-            ))}
+            {loading ? (
+              <p className="text-sm text-muted-foreground">جاري التحميل...</p>
+            ) : pendingReviews.length === 0 ? (
+              <p className="text-sm text-muted-foreground">لا توجد متابعات بانتظار المراجعة — كل المتابعات تم الرد عليها.</p>
+            ) : (
+              pendingReviews.slice(0, 6).map((task) => (
+                <Link
+                  key={task.checkInId}
+                  href="/coach/dashboard/check-ins"
+                  className="flex items-start gap-3 p-3 rounded-xl border bg-secondary/50 border-border hover:bg-secondary transition-colors"
+                >
+                  <div className="w-2 h-2 rounded-full mt-1.5 shrink-0 bg-orange-500" />
+                  <div className="min-w-0">
+                    <p className="text-sm text-foreground">مراجعة متابعة {task.traineeName} — الأسبوع {task.weekNumber}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{fmtDate(task.createdAt)}</p>
+                  </div>
+                </Link>
+              ))
+            )}
           </div>
         </div>
       </div>
@@ -228,6 +317,7 @@ export function CoachDashboardHome() {
                 <th className="pb-3 text-xs font-semibold text-muted-foreground">العميل</th>
                 <th className="pb-3 text-xs font-semibold text-muted-foreground hidden md:table-cell">الهدف</th>
                 <th className="pb-3 text-xs font-semibold text-muted-foreground hidden lg:table-cell">الوزن الحالي</th>
+                <th className="pb-3 text-xs font-semibold text-muted-foreground hidden lg:table-cell">الوزن المستهدف</th>
                 <th className="pb-3 text-xs font-semibold text-muted-foreground">التقدم</th>
                 <th className="pb-3 text-xs font-semibold text-muted-foreground">الحالة</th>
                 <th className="pb-3 text-xs font-semibold text-muted-foreground hidden sm:table-cell">آخر متابعة</th>
@@ -235,32 +325,41 @@ export function CoachDashboardHome() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {clientsList.map((client, i) => (
-                <tr key={i} className="hover:bg-secondary/30 transition-colors">
+              {clientsList.map((client) => (
+                <tr key={client.id} className="hover:bg-secondary/30 transition-colors">
                   <td className="py-3 pl-2">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0">
-                        <img src={client.avatar} alt={client.name} className="w-full h-full object-cover" />
-                      </div>
+                      {client.avatar ? (
+                        <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0">
+                          <img src={client.avatar} alt={client.name} className="w-full h-full object-cover" />
+                        </div>
+                      ) : (
+                        <div className="w-9 h-9 rounded-xl shrink-0 bg-orange-500/15 text-orange-600 dark:text-orange-400 flex items-center justify-center font-bold text-sm">
+                          {client.name.charAt(0)}
+                        </div>
+                      )}
                       <span className="font-semibold text-foreground text-sm">{client.name}</span>
                     </div>
                   </td>
                   <td className="py-3 hidden md:table-cell">
                     <Badge variant="secondary" className="text-xs font-medium">{client.goal}</Badge>
                   </td>
-                  <td className="py-3 text-sm text-muted-foreground hidden lg:table-cell">
-                    {client.weight} → {client.target}
-                  </td>
+                  <td className="py-3 text-sm text-muted-foreground hidden lg:table-cell">{client.weightNow}</td>
+                  <td className="py-3 text-sm text-muted-foreground hidden lg:table-cell">{client.target}</td>
                   <td className="py-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-orange-500 rounded-full"
-                          style={{ width: `${client.progress}%` }}
-                        />
+                    {client.progress !== null ? (
+                      <div className="flex items-center gap-2">
+                        <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-orange-500 rounded-full"
+                            style={{ width: `${client.progress}%` }}
+                          />
+                        </div>
+                        <span className="text-xs font-semibold text-foreground">{client.progress}%</span>
                       </div>
-                      <span className="text-xs font-semibold text-foreground">{client.progress}%</span>
-                    </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">لا توجد بيانات كافية</span>
+                    )}
                   </td>
                   <td className="py-3">
                     <Badge
@@ -268,12 +367,10 @@ export function CoachDashboardHome() {
                         'text-xs font-semibold border-none',
                         client.status === 'active'
                           ? 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
-                          : client.status === 'late'
-                          ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/20 dark:text-yellow-400'
                           : 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400'
                       )}
                     >
-                      {client.status === 'active' ? 'نشط' : client.status === 'late' ? 'متأخر' : 'غير نشط'}
+                      {client.status === 'active' ? 'نشط' : 'غير نشط'}
                     </Badge>
                   </td>
                   <td className="py-3 text-xs text-muted-foreground hidden sm:table-cell">{client.lastCheckin}</td>
@@ -284,6 +381,13 @@ export function CoachDashboardHome() {
                   </td>
                 </tr>
               ))}
+              {!loading && clientsList.length === 0 && !error && (
+                <tr>
+                  <td colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                    لا يوجد عملاء مرتبطون بك بعد
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

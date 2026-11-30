@@ -13,7 +13,7 @@ import {
   tokenStore,
 } from '@/lib/api';
 import { toast } from 'sonner';
-import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -136,7 +136,9 @@ export default function CoachCheckInsPage() {
           <p className="text-muted-foreground text-sm mt-0.5">
             راجع المتابعات الأسبوعية وصور التقدم لمتدربيك ورد عليهم من مكان واحد
           </p>
-          <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+          <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && (
+            <Badge variant="outline" className="border-amber-400 text-amber-600 dark:text-amber-400 font-semibold">الخادم غير متصل — لا تُعرض أي بيانات</Badge>
+          )}</div>
         </div>
 
         {/* Stats */}

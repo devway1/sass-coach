@@ -1,17 +1,214 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api, ApiError, mapApiUser } from '@/lib/api';
+import { useAuthStore } from '@/store';
+import { toast } from 'sonner';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { AvatarUpload } from '@/components/dashboard/avatar-upload';
+import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Settings, User, Bell, Lock, DollarSign } from 'lucide-react';
+import { Settings, User, Bell, Lock, X, Plus } from 'lucide-react';
+
+const NOTIF_KEY = 'coach_notification_prefs';
+
+type NotifPrefs = {
+  clientMessages: boolean;
+  weeklyReports: boolean;
+  newReviews: boolean;
+  paymentsAvailable: boolean;
+};
+
+const defaultPrefs: NotifPrefs = {
+  clientMessages: true,
+  weeklyReports: true,
+  newReviews: true,
+  paymentsAvailable: true,
+};
+
+function asStringArray(v: any): string[] {
+  return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+}
 
 export default function CoachSettingsPage() {
   const [activeTab, setActiveTab] = useState('profile');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Profile (GET /auth/me -> user) + coach profile (GET /auth/me -> coachProfile)
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
+  const [bio, setBio] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Coach profile extras (PATCH /coaches/me/profile)
+  const [specializations, setSpecializations] = useState<string[]>([]);
+  const [certifications, setCertifications] = useState<string[]>([]);
+  const [experienceYears, setExperienceYears] = useState('');
+  const [isAcceptingClients, setIsAcceptingClients] = useState(true);
+  const [newSpecialization, setNewSpecialization] = useState('');
+  const [newCertification, setNewCertification] = useState('');
+  const [savingSpecs, setSavingSpecs] = useState(false);
+
+  // Notification preferences (persisted locally — no backend endpoint for them)
+  const [prefs, setPrefs] = useState<NotifPrefs>(defaultPrefs);
+
+  // Security (POST /auth/change-password)
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingSecurity, setSavingSecurity] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<any>('/auth/me');
+        const user = data?.user || data;
+        const coachProfile = data?.coachProfile || null;
+        if (cancelled) return;
+        setFullName(user?.fullName || '');
+        setEmail(user?.email || '');
+        setPhone(user?.phone || '');
+        setAvatarUrl(user?.avatarUrl || undefined);
+        setBio(coachProfile?.bio || '');
+        setSpecializations(asStringArray(coachProfile?.specializations));
+        setCertifications(asStringArray(coachProfile?.certifications));
+        setExperienceYears(coachProfile?.experienceYears != null ? String(coachProfile.experienceYears) : '');
+        setIsAcceptingClients(coachProfile?.isAcceptingClients !== false);
+      } catch {
+        if (!cancelled) setLoadError('تعذر تحميل بيانات حسابك من الخادم.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    try {
+      const raw = localStorage.getItem(NOTIF_KEY);
+      if (raw) setPrefs({ ...defaultPrefs, ...JSON.parse(raw) });
+    } catch { /* defaults stay */ }
+    return () => { cancelled = true; };
+  }, []);
+
+  const updatePref = (key: keyof NotifPrefs, value: boolean) => {
+    setPrefs((prev) => {
+      const next = { ...prev, [key]: value };
+      try { localStorage.setItem(NOTIF_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
+
+  const handleSaveProfile = async () => {
+    if (fullName.trim().length < 2) { toast.error('أدخل الاسم الكامل'); return; }
+    setSavingProfile(true);
+    try {
+      const updated = await api.patch<any>('/auth/me', { fullName: fullName.trim(), phone: phone.trim() || undefined });
+      await api.patch('/coaches/me/profile', { bio: bio.trim() });
+      const user = updated?.user || updated;
+      if (user) useAuthStore.getState().setUser(mapApiUser(user));
+      toast.success('تم حفظ بياناتك بنجاح');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ البيانات');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleSaveSpecs = async () => {
+    setSavingSpecs(true);
+    try {
+      await api.patch('/coaches/me/profile', {
+        specializations,
+        certifications,
+        experienceYears: experienceYears === '' ? undefined : Number(experienceYears),
+        isAcceptingClients,
+      });
+      toast.success('تم حفظ التخصصات بنجاح');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ التخصصات');
+    } finally {
+      setSavingSpecs(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (!currentPassword) { toast.error('أدخل كلمة المرور الحالية'); return; }
+    if (newPassword.length < 8) { toast.error('كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل'); return; }
+    if (newPassword !== confirmPassword) { toast.error('تأكيد كلمة المرور غير متطابق'); return; }
+    setSavingSecurity(true);
+    try {
+      await api.post('/auth/change-password', { currentPassword, newPassword });
+      toast.success('تم تغيير كلمة المرور بنجاح');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تغيير كلمة المرور');
+    } finally {
+      setSavingSecurity(false);
+    }
+  };
+
+  const chipList = (
+    items: string[],
+    setItems: (v: string[]) => void,
+    draft: string,
+    setDraft: (v: string) => void,
+    placeholder: string
+  ) => (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {items.map((item) => (
+          <span key={item} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-500/15 text-orange-700 dark:text-orange-400 rounded-lg text-sm font-medium">
+            {item}
+            <button
+              type="button"
+              aria-label={`حذف ${item}`}
+              onClick={() => setItems(items.filter((x) => x !== item))}
+              className="hover:text-red-500"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </span>
+        ))}
+        {items.length === 0 && <span className="text-sm text-muted-foreground">لا توجد عناصر مضافة بعد</span>}
+      </div>
+      <div className="flex gap-2">
+        <Input
+          placeholder={placeholder}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              const v = draft.trim();
+              if (v && !items.includes(v)) setItems([...items, v]);
+              setDraft('');
+            }
+          }}
+          className="rounded-lg"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          className="rounded-lg shrink-0"
+          onClick={() => {
+            const v = draft.trim();
+            if (v && !items.includes(v)) setItems([...items, v]);
+            setDraft('');
+          }}
+        >
+          <Plus className="w-4 h-4 ml-1" />
+          إضافة
+        </Button>
+      </div>
+    </div>
+  );
 
   return (
     <CoachLayout>
@@ -23,11 +220,16 @@ export default function CoachSettingsPage() {
             الإعدادات
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">إدارة حسابك وتفضيلاتك</p>
+          <div className="mt-2">
+            {loading ? <LoadingNote /> : loadError ? (
+              <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>
+            ) : null}
+          </div>
         </div>
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-5 rounded-xl h-11 p-1 bg-secondary">
+          <TabsList className="grid w-full grid-cols-4 rounded-xl h-11 p-1 bg-secondary">
             <TabsTrigger value="profile" className="rounded-lg font-semibold text-xs sm:text-sm">
               الملف الشخصي
             </TabsTrigger>
@@ -36,9 +238,6 @@ export default function CoachSettingsPage() {
             </TabsTrigger>
             <TabsTrigger value="notifications" className="rounded-lg font-semibold text-xs sm:text-sm">
               التنبيهات
-            </TabsTrigger>
-            <TabsTrigger value="payment" className="rounded-lg font-semibold text-xs sm:text-sm">
-              الدفع
             </TabsTrigger>
             <TabsTrigger value="security" className="rounded-lg font-semibold text-xs sm:text-sm">
               الأمان
@@ -49,7 +248,7 @@ export default function CoachSettingsPage() {
           <TabsContent value="profile" className="space-y-6 mt-6">
             <div className="bg-card border border-border rounded-2xl p-6">
               <h2 className="font-bold text-foreground mb-4">صورة البروفايل</h2>
-              <AvatarUpload fallback="م" />
+              <AvatarUpload initialUrl={avatarUrl} fallback={fullName.charAt(0) || 'م'} />
             </div>
             <div className="bg-card border border-border rounded-2xl p-6 space-y-6">
               <h2 className="font-bold text-foreground text-lg flex items-center gap-2">
@@ -59,37 +258,38 @@ export default function CoachSettingsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">الاسم الأول</Label>
-                  <Input defaultValue="أحمد" className="rounded-lg" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium">الاسم الأخير</Label>
-                  <Input defaultValue="محمد" className="rounded-lg" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium">البريد الإلكتروني</Label>
-                  <Input defaultValue="ahmed@coach.com" className="rounded-lg" />
+                  <Label className="text-sm font-medium">الاسم الكامل</Label>
+                  <Input value={fullName} onChange={(e) => setFullName(e.target.value)} className="rounded-lg" />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">الهاتف</Label>
-                  <Input defaultValue="+966501234567" className="rounded-lg" />
+                  <Input value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-lg" dir="ltr" />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">البريد الإلكتروني</Label>
+                <Input value={email} disabled className="rounded-lg" dir="ltr" />
+                <p className="text-xs text-muted-foreground">البريد الإلكتروني لا يمكن تغييره من هنا.</p>
               </div>
 
               <div className="space-y-2">
                 <Label className="text-sm font-medium">السيرة الذاتية</Label>
                 <textarea
-                  defaultValue="مدرب لياقة بدنية متخصص في بناء العضلات وفقدان الوزن"
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="نبذة مختصرة عنك تظهر في ملفك كمدرب"
                   className="w-full px-4 py-2 border border-border rounded-lg bg-card text-foreground"
                   rows={4}
                 />
               </div>
 
-              <Button className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
-                حفظ التغييرات
+              <Button
+                onClick={handleSaveProfile}
+                disabled={savingProfile || loading}
+                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+              >
+                {savingProfile ? 'جاري الحفظ...' : 'حفظ التغييرات'}
               </Button>
             </div>
           </TabsContent>
@@ -99,48 +299,54 @@ export default function CoachSettingsPage() {
             <div className="bg-card border border-border rounded-2xl p-6 space-y-6">
               <h2 className="font-bold text-foreground text-lg">التخصصات والشهادات</h2>
 
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium">التخصصات (اختر أو أضف)</Label>
-                  <div className="flex flex-wrap gap-2 mb-3">
-                    <button className="px-3 py-2 bg-orange-500/20 text-orange-700 dark:text-orange-400 rounded-lg text-sm font-medium hover:bg-orange-500/30 transition-colors">
-                      ✓ بناء العضلات
-                    </button>
-                    <button className="px-3 py-2 bg-orange-500/20 text-orange-700 dark:text-orange-400 rounded-lg text-sm font-medium hover:bg-orange-500/30 transition-colors">
-                      ✓ فقدان الوزن
-                    </button>
-                    <button className="px-3 py-2 bg-secondary hover:bg-secondary/80 text-foreground rounded-lg text-sm font-medium transition-colors">
-                      + إضافة تخصص
-                    </button>
-                  </div>
-                </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">التخصصات</Label>
+                {chipList(specializations, setSpecializations, newSpecialization, setNewSpecialization, 'أضف تخصصًا (مثال: بناء العضلات)')}
+              </div>
 
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium">الشهادات</Label>
-                  <div className="space-y-2">
-                    <Input placeholder="أضف شهادة (مثل NASM, PN, ISSA)" className="rounded-lg" />
-                  </div>
-                </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">الشهادات</Label>
+                {chipList(certifications, setCertifications, newCertification, setNewCertification, 'أضف شهادة (مثل NASM, PN, ISSA)')}
+              </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">سنوات الخبرة</Label>
-                  <Input defaultValue="5" type="number" className="rounded-lg" />
+                  <Input
+                    value={experienceYears}
+                    onChange={(e) => setExperienceYears(e.target.value)}
+                    type="number"
+                    min={0}
+                    className="rounded-lg"
+                  />
+                </div>
+                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30 self-end">
+                  <div>
+                    <p className="font-medium text-foreground">قبول عملاء جدد</p>
+                    <p className="text-xs text-muted-foreground mt-1">إظهار ملفك كمتاح لاستقبال عملاء</p>
+                  </div>
+                  <Switch checked={isAcceptingClients} onCheckedChange={setIsAcceptingClients} />
                 </div>
               </div>
 
-              <Button className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
-                حفظ التخصصات
+              <Button
+                onClick={handleSaveSpecs}
+                disabled={savingSpecs || loading}
+                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+              >
+                {savingSpecs ? 'جاري الحفظ...' : 'حفظ التخصصات'}
               </Button>
             </div>
           </TabsContent>
 
-          {/* Notifications */}
+          {/* Notifications — local preferences only */}
           <TabsContent value="notifications" className="space-y-6 mt-6">
             <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
               <h2 className="font-bold text-foreground text-lg flex items-center gap-2">
                 <Bell className="w-5 h-5 text-orange-500" />
                 إعدادات التنبيهات
               </h2>
+              <p className="text-xs text-muted-foreground">تُحفظ هذه التفضيلات على هذا الجهاز مباشرة عند التبديل.</p>
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
@@ -148,7 +354,7 @@ export default function CoachSettingsPage() {
                     <p className="font-medium text-foreground">رسائل العملاء</p>
                     <p className="text-xs text-muted-foreground mt-1">إخطارات عند استقبال رسائل</p>
                   </div>
-                  <Switch defaultChecked />
+                  <Switch checked={prefs.clientMessages} onCheckedChange={(v) => updatePref('clientMessages', v)} />
                 </div>
 
                 <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
@@ -156,7 +362,7 @@ export default function CoachSettingsPage() {
                     <p className="font-medium text-foreground">تقارير الأسبوع</p>
                     <p className="text-xs text-muted-foreground mt-1">ملخص أسبوعي لأداء عملائك</p>
                   </div>
-                  <Switch defaultChecked />
+                  <Switch checked={prefs.weeklyReports} onCheckedChange={(v) => updatePref('weeklyReports', v)} />
                 </div>
 
                 <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
@@ -164,7 +370,7 @@ export default function CoachSettingsPage() {
                     <p className="font-medium text-foreground">التقييمات الجديدة</p>
                     <p className="text-xs text-muted-foreground mt-1">إخطار عند استقبال تقييم</p>
                   </div>
-                  <Switch defaultChecked />
+                  <Switch checked={prefs.newReviews} onCheckedChange={(v) => updatePref('newReviews', v)} />
                 </div>
 
                 <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
@@ -172,50 +378,9 @@ export default function CoachSettingsPage() {
                     <p className="font-medium text-foreground">الدفعات المتاحة</p>
                     <p className="text-xs text-muted-foreground mt-1">إخطار عند توفر دفعة جديدة</p>
                   </div>
-                  <Switch defaultChecked />
+                  <Switch checked={prefs.paymentsAvailable} onCheckedChange={(v) => updatePref('paymentsAvailable', v)} />
                 </div>
               </div>
-            </div>
-          </TabsContent>
-
-          {/* Payment */}
-          <TabsContent value="payment" className="space-y-6 mt-6">
-            <div className="bg-card border border-border rounded-2xl p-6 space-y-6">
-              <h2 className="font-bold text-foreground text-lg flex items-center gap-2">
-                <DollarSign className="w-5 h-5 text-orange-500" />
-                بيانات الدفع
-              </h2>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium">اسم البنك</Label>
-                  <Input defaultValue="البنك الأهلي" className="rounded-lg" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium">رقم الحساب</Label>
-                  <Input defaultValue="****5678" type="password" className="rounded-lg" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium">الرقم الدولي للبنك</Label>
-                  <Input placeholder="IBAN" className="rounded-lg" />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium">كود SWIFT</Label>
-                  <Input placeholder="SWIFT Code" className="rounded-lg" />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">اسم صاحب الحساب</Label>
-                <Input defaultValue="أحمد محمد" className="rounded-lg" />
-              </div>
-
-              <Button className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
-                حفظ بيانات الدفع
-              </Button>
             </div>
           </TabsContent>
 
@@ -224,38 +389,32 @@ export default function CoachSettingsPage() {
             <div className="bg-card border border-border rounded-2xl p-6 space-y-6">
               <h2 className="font-bold text-foreground text-lg flex items-center gap-2">
                 <Lock className="w-5 h-5 text-orange-500" />
-                الأمان
+                تغيير كلمة المرور
               </h2>
 
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">كلمة المرور الحالية</Label>
-                  <Input type="password" className="rounded-lg" />
+                  <Input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="rounded-lg" />
                 </div>
 
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">كلمة المرور الجديدة</Label>
-                  <Input type="password" className="rounded-lg" />
+                  <Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="rounded-lg" />
                 </div>
 
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">تأكيد كلمة المرور</Label>
-                  <Input type="password" className="rounded-lg" />
+                  <Input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="rounded-lg" />
                 </div>
               </div>
 
-              <div className="space-y-3 pt-4 border-t border-border">
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
-                    <p className="font-medium text-foreground">مصادقة ثنائية</p>
-                    <p className="text-xs text-muted-foreground mt-1">أمان إضافي لحسابك</p>
-                  </div>
-                  <Switch />
-                </div>
-              </div>
-
-              <Button className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
-                حفظ إعدادات الأمان
+              <Button
+                onClick={handleChangePassword}
+                disabled={savingSecurity}
+                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+              >
+                {savingSecurity ? 'جاري الحفظ...' : 'تغيير كلمة المرور'}
               </Button>
             </div>
           </TabsContent>

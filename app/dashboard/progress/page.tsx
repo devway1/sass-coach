@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, PHOTO_TYPE_LABELS, ProgressPhoto, ProgressPhotoType, tokenStore, uploadProgressPhoto } from '@/lib/api';
 import { toast } from 'sonner';
-import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -47,23 +47,6 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 
-const weightData = [
-  { week: 'الأسبوع 1', weight: 95, date: '2026-05-01' },
-  { week: 'الأسبوع 2', weight: 93.5, date: '2026-05-08' },
-  { week: 'الأسبوع 3', weight: 92.8, date: '2026-05-15' },
-  { week: 'الأسبوع 4', weight: 91, date: '2026-05-22' },
-  { week: 'الأسبوع 5', weight: 90.2, date: '2026-05-29' },
-  { week: 'الأسبوع 6', weight: 88.5, date: '2026-06-05' },
-  { week: 'الأسبوع 7', weight: 87.3, date: '2026-06-12' },
-  { week: 'الأسبوع 8', weight: 86.1, date: '2026-06-19' },
-];
-
-const measurementsData = [
-  { week: 'الأسبوع 1', chest: 102, waist: 98, hips: 105, arm: 34, thigh: 58 },
-  { week: 'الأسبوع 4', chest: 100, waist: 94, hips: 102, arm: 33, thigh: 56 },
-  { week: 'الأسبوع 8', chest: 98, waist: 88, hips: 99, arm: 32, thigh: 54 },
-];
-
 /** The four angles a trainee uploads, in display order. */
 const PHOTO_SLOTS: ProgressPhotoType[] = ['FRONT', 'SIDE_LEFT', 'SIDE_RIGHT', 'BACK'];
 
@@ -80,50 +63,10 @@ type CheckInRow = {
   coachFeedback: string;
 };
 
-const fallbackCheckIns: CheckInRow[] = [
-  {
-    week: 8,
-    date: '2026-06-19',
-    weight: 86.1,
-    bodyFat: 18,
-    photos: { front: 'photo1.jpg', side: 'photo2.jpg', back: 'photo3.jpg' },
-    photoList: [],
-    measurements: { chest: 98, waist: 88, hips: 99, arm: 32, thigh: 54 },
-    notes: 'شعرت بتحسن كبير، الطاقة عالية جداً',
-    status: 'reviewed',
-    coachFeedback: 'تقدم ممتاز! استمر على هذا النهج',
-  },
-  {
-    week: 7,
-    date: '2026-06-12',
-    weight: 87.3,
-    bodyFat: 19.5,
-    photos: { front: 'photo1.jpg', side: 'photo2.jpg', back: 'photo3.jpg' },
-    photoList: [],
-    measurements: { chest: 99, waist: 90, hips: 101, arm: 33, thigh: 55 },
-    notes: 'متعب قليلاً لكن ملتزم بالخطة',
-    status: 'reviewed',
-    coachFeedback: 'زيادة السعرات قليلاً قد تساعدك',
-  },
-  {
-    week: 6,
-    date: '2026-06-05',
-    weight: 88.5,
-    bodyFat: 20,
-    photos: { front: 'photo1.jpg', side: 'photo2.jpg', back: 'photo3.jpg' },
-    photoList: [],
-    measurements: { chest: 100, waist: 91, hips: 102, arm: 33.5, thigh: 56 },
-    notes: 'الالتزام مستمر، بدأت أشعر بفرق',
-    status: 'reviewed',
-    coachFeedback: 'ممتاز، حافظ على الالتزام',
-  },
-];
-
-const goals = {
-  start: { weight: 95, bodyFat: 32 },
-  target: { weight: 80, bodyFat: 15 },
-  current: { weight: 86.1, bodyFat: 18 },
-};
+/** Display helper: real values only — missing measurements render as a dash, never a fake 0. */
+function fmtMeasure(v?: number | null): string {
+  return typeof v === 'number' && v > 0 ? String(v) : '—';
+}
 
 /** One labelled upload slot for a single photo angle (front / side-left / side-right / back). */
 function PhotoUploadSlot({
@@ -199,10 +142,13 @@ function PhotoUploadSlot({
 
 export default function ProgressPage() {
   const [activeTab, setActiveTab] = useState('weight');
-  const [checkIns, setCheckIns] = useState<CheckInRow[]>(fallbackCheckIns);
+  const [checkIns, setCheckIns] = useState<CheckInRow[]>([]);
+  const [progressData, setProgressData] = useState<any | null>(null);
   const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
   const [photosFromApi, setPhotosFromApi] = useState(false);
   const [fromApi, setFromApi] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -211,7 +157,13 @@ export default function ProgressPage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!tokenStore.access) { setLoading(false); return; }
+      if (!tokenStore.access) { setLoading(false); setLoadError(true); return; }
+      setLoadError(false);
+      // Progress payload (profile + summary + weight series) — goals come from here.
+      try {
+        const prog = await api.get<any>('/trainees/me/progress');
+        if (!cancelled && prog) setProgressData(prog);
+      } catch { /* progress summary unavailable — cards fall back to check-in data only */ }
       try {
         const data = await api.get<any[]>('/check-ins');
         if (!cancelled && Array.isArray(data) && data.length > 0) {
@@ -238,7 +190,9 @@ export default function ProgressPage() {
           setCheckIns([]);
           setFromApi(true);
         }
-      } catch { /* not logged in / API down — demo data stays, labelled */ } finally {
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
         if (!cancelled) setLoading(false);
       }
       // Progress photos are independent of check-ins: fetch them separately so
@@ -249,10 +203,10 @@ export default function ProgressPage() {
           setPhotos(list);
           setPhotosFromApi(true);
         }
-      } catch { /* API down — upload section explains via DemoBadge above */ }
+      } catch { /* API down — photos section simply stays empty */ }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   const handleAddCheckIn = async () => {
     const weight = Number(form.weight);
@@ -289,12 +243,39 @@ export default function ProgressPage() {
     }
   };
 
-  const displayWeightData = fromApi && checkIns.length > 0
-    ? [...checkIns].sort((a, b) => a.week - b.week).map((c) => ({ week: `الأسبوع ${c.week}`, weight: c.weight, date: c.date }))
-    : weightData;
+  // ---- Real derivations only (API progress payload + check-ins) ----
+  const sortedAsc = [...checkIns].sort((a, b) => a.week - b.week);
+  const profile = progressData?.profile ?? null;
+  const summary = progressData?.summary ?? null;
+  const startWeight: number | null = summary?.startWeight ?? sortedAsc[0]?.weight ?? profile?.currentWeight ?? null;
+  const currentWeight: number | null = summary?.currentWeight ?? sortedAsc[sortedAsc.length - 1]?.weight ?? profile?.currentWeight ?? null;
+  const targetWeight: number | null = profile?.targetWeight ?? null;
+  const withFat = sortedAsc.filter((c) => c.bodyFat > 0);
+  const startFat: number | null = withFat[0]?.bodyFat ?? null;
+  const currentFat: number | null = withFat[withFat.length - 1]?.bodyFat ?? profile?.bodyFatPercentage ?? null;
+  const weightProgress =
+    startWeight != null && currentWeight != null && targetWeight != null && startWeight !== targetWeight
+      ? Math.min(100, Math.max(0, ((startWeight - currentWeight) / (startWeight - targetWeight)) * 100))
+      : null;
+  const programWeeks = (() => {
+    if (!profile?.startDate) return null;
+    const start = new Date(profile.startDate);
+    if (isNaN(start.getTime())) return null;
+    return Math.max(0, Math.floor((Date.now() - start.getTime()) / (7 * 86400000)));
+  })();
 
-  const weightProgress = ((goals.start.weight - goals.current.weight) / (goals.start.weight - goals.target.weight)) * 100;
-  const fatProgress = ((goals.start.bodyFat - goals.current.bodyFat) / (goals.start.bodyFat - goals.target.bodyFat)) * 100;
+  const displayWeightData = sortedAsc.map((c) => ({ week: `الأسبوع ${c.week}`, weight: c.weight, date: c.date }));
+
+  const displayMeasurementsData = sortedAsc
+    .filter((c) => [c.measurements.chest, c.measurements.waist, c.measurements.hips, c.measurements.arm, c.measurements.thigh].some((v) => v > 0))
+    .map((c) => ({
+      week: `الأسبوع ${c.week}`,
+      chest: c.measurements.chest || undefined,
+      waist: c.measurements.waist || undefined,
+      hips: c.measurements.hips || undefined,
+      arm: c.measurements.arm || undefined,
+      thigh: c.measurements.thigh || undefined,
+    }));
 
   return (
     <DashboardLayout>
@@ -307,7 +288,15 @@ export default function ProgressPage() {
               التقدم والقياسات
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">متابعة تقدمك والقياسات الأسبوعية</p>
-            <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+            {loading && <div className="mt-2"><LoadingNote /></div>}
+            {loadError && !loading && (
+              <div className="mt-2 flex items-center gap-2 text-sm text-destructive">
+                <span>تعذر تحميل بيانات التقدم من الخادم</span>
+                <Button size="sm" variant="outline" className="h-7 text-xs rounded-lg" onClick={() => setReloadKey((k) => k + 1)}>
+                  إعادة المحاولة
+                </Button>
+              </div>
+            )}
           </div>
           <Button onClick={() => setDialogOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25">
             <Plus className="w-4 h-4 ml-2" />
@@ -317,84 +306,98 @@ export default function ProgressPage() {
 
         {/* Progress Overview */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Weight Progress */}
+          {/* Weight Progress — from the API progress payload */}
           <div className="bg-card border border-border rounded-2xl p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-foreground">الوزن</h3>
               <TrendingDown className="w-5 h-5 text-green-500" />
             </div>
-            <div className="space-y-3">
-              <div className="text-3xl font-black text-foreground">{goals.current.weight} كجم</div>
-              <div className="text-sm text-muted-foreground space-y-1">
-                <p>من {goals.start.weight} كجم</p>
-                <p>إلى {goals.target.weight} كجم</p>
-              </div>
-              <div className="bg-secondary rounded-full h-2 overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-l from-green-500 to-green-400 rounded-full transition-all"
-                  style={{ width: `${Math.min(100, weightProgress)}%` }}
-                />
-              </div>
-              <div className="text-xs font-bold text-green-600 dark:text-green-400">
-                {Math.min(100, weightProgress).toFixed(0)}% من الهدف
-              </div>
-            </div>
-            <div className="mt-4 pt-4 border-t border-border text-xs text-muted-foreground">
-              خسرت {(goals.start.weight - goals.current.weight).toFixed(1)} كجم
-            </div>
+            {currentWeight != null ? (
+              <>
+                <div className="space-y-3">
+                  <div className="text-3xl font-black text-foreground">{currentWeight} كجم</div>
+                  <div className="text-sm text-muted-foreground space-y-1">
+                    {startWeight != null && <p>بدأت من {startWeight} كجم</p>}
+                    {targetWeight != null && <p>الهدف {targetWeight} كجم</p>}
+                  </div>
+                  {weightProgress != null && (
+                    <>
+                      <div className="bg-secondary rounded-full h-2 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-l from-green-500 to-green-400 rounded-full transition-all"
+                          style={{ width: `${weightProgress}%` }}
+                        />
+                      </div>
+                      <div className="text-xs font-bold text-green-600 dark:text-green-400">
+                        {weightProgress.toFixed(0)}% من الهدف
+                      </div>
+                    </>
+                  )}
+                </div>
+                {startWeight != null && (
+                  <div className="mt-4 pt-4 border-t border-border text-xs text-muted-foreground">
+                    {currentWeight - startWeight < 0
+                      ? `خسرت ${Math.abs(currentWeight - startWeight).toFixed(1)} كجم منذ البداية`
+                      : currentWeight - startWeight > 0
+                      ? `زدت ${(currentWeight - startWeight).toFixed(1)} كجم منذ البداية`
+                      : 'لا تغيير عن وزن البداية بعد'}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">لا توجد بيانات وزن بعد — أضف أول متابعة لبدء التتبع.</p>
+            )}
           </div>
 
-          {/* Body Fat Progress */}
+          {/* Body Fat — latest real reading; the API has no fat target, so none is shown */}
           <div className="bg-card border border-border rounded-2xl p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-foreground">الدهون</h3>
               <TrendingDown className="w-5 h-5 text-red-500" />
             </div>
-            <div className="space-y-3">
-              <div className="text-3xl font-black text-foreground">{goals.current.bodyFat}%</div>
-              <div className="text-sm text-muted-foreground space-y-1">
-                <p>من {goals.start.bodyFat}%</p>
-                <p>إلى {goals.target.bodyFat}%</p>
-              </div>
-              <div className="bg-secondary rounded-full h-2 overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-l from-red-500 to-red-400 rounded-full transition-all"
-                  style={{ width: `${Math.min(100, fatProgress)}%` }}
-                />
-              </div>
-              <div className="text-xs font-bold text-red-600 dark:text-red-400">
-                {Math.min(100, fatProgress).toFixed(0)}% من الهدف
-              </div>
-            </div>
-            <div className="mt-4 pt-4 border-t border-border text-xs text-muted-foreground">
-              خسرت {(goals.start.bodyFat - goals.current.bodyFat).toFixed(0)}% من الدهون
-            </div>
+            {currentFat != null ? (
+              <>
+                <div className="space-y-3">
+                  <div className="text-3xl font-black text-foreground">{currentFat}%</div>
+                  {startFat != null && startFat !== currentFat && (
+                    <div className="text-sm text-muted-foreground space-y-1">
+                      <p>كانت {startFat}% في أول متابعة مسجلة</p>
+                    </div>
+                  )}
+                </div>
+                {startFat != null && (
+                  <div className="mt-4 pt-4 border-t border-border text-xs text-muted-foreground">
+                    {currentFat - startFat < 0
+                      ? `انخفضت ${Math.abs(currentFat - startFat).toFixed(1)}% منذ أول متابعة`
+                      : currentFat - startFat > 0
+                      ? `ارتفعت ${(currentFat - startFat).toFixed(1)}% منذ أول متابعة`
+                      : 'لا تغيير منذ أول متابعة'}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">لا توجد قراءات لنسبة الدهون بعد — أضفها في متابعتك القادمة.</p>
+            )}
           </div>
 
-          {/* Timeline */}
+          {/* Timeline — derived from the profile start date and real check-in count */}
           <div className="bg-card border border-border rounded-2xl p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-foreground">الجدول</h3>
               <Calendar className="w-5 h-5 text-blue-500" />
             </div>
             <div className="space-y-3">
-              <div className="text-3xl font-black text-foreground">8 أسابيع</div>
+              <div className="text-3xl font-black text-foreground">
+                {programWeeks != null ? `${programWeeks} ${programWeeks === 1 ? 'أسبوع' : 'أسابيع'}` : `${checkIns.length} متابعة`}
+              </div>
               <div className="text-sm text-muted-foreground space-y-1">
-                <p>انطلاقاً من 1 مايو</p>
-                <p>إلى الآن 19 يونيو</p>
-              </div>
-              <div className="bg-secondary rounded-full h-2 overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-l from-blue-500 to-blue-400 rounded-full transition-all"
-                  style={{ width: '67%' }}
-                />
-              </div>
-              <div className="text-xs font-bold text-blue-600 dark:text-blue-400">
-                8 من 12 أسبوع متوقع
+                {profile?.startDate && <p>انطلاقاً من {String(profile.startDate).slice(0, 10)}</p>}
+                <p>{checkIns.length} متابعة أسبوعية مسجلة</p>
+                {sortedAsc.length > 0 && <p>آخر متابعة: {sortedAsc[sortedAsc.length - 1].date}</p>}
               </div>
             </div>
             <div className="mt-4 pt-4 border-t border-border text-xs text-muted-foreground">
-              4 أسابيع متبقية
+              بيانات حقيقية من متابعاتك المسجلة في المنصة
             </div>
           </div>
         </div>
@@ -414,11 +417,14 @@ export default function ProgressPage() {
           <TabsContent value="weight" className="mt-6">
             <div className="bg-card border border-border rounded-2xl p-6">
               <h3 className="font-bold text-foreground mb-4">تطور الوزن الأسبوعي</h3>
+              {displayWeightData.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-10">لا توجد بيانات وزن بعد — أضف متابعتك الأولى ليظهر المنحنى هنا.</p>
+              ) : (
               <ResponsiveContainer width="100%" height={300}>
                 <RechartsLineChart data={displayWeightData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                   <XAxis dataKey="week" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
-                  <YAxis domain={[83, 97]} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
+                  <YAxis domain={[(dataMin: number) => Math.floor(dataMin - 2), (dataMax: number) => Math.ceil(dataMax + 2)]} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
                   <Tooltip
                     contentStyle={{
                       background: 'hsl(var(--card))',
@@ -437,6 +443,7 @@ export default function ProgressPage() {
                   />
                 </RechartsLineChart>
               </ResponsiveContainer>
+              )}
             </div>
           </TabsContent>
 
@@ -444,8 +451,11 @@ export default function ProgressPage() {
           <TabsContent value="measurements" className="mt-6">
             <div className="bg-card border border-border rounded-2xl p-6">
               <h3 className="font-bold text-foreground mb-4">تطور القياسات (بالسنتيمتر)</h3>
+              {displayMeasurementsData.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-10">لا توجد قياسات مسجلة بعد — أضف قياساتك (الصدر، الخصر...) في متابعاتك ليظهر تطورها هنا.</p>
+              ) : (
               <ResponsiveContainer width="100%" height={300}>
-                <RechartsBarChart data={measurementsData}>
+                <RechartsBarChart data={displayMeasurementsData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                   <XAxis dataKey="week" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
                   <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
@@ -462,6 +472,7 @@ export default function ProgressPage() {
                   <Bar dataKey="hips" fill="#ec4899" radius={[6, 6, 0, 0]} />
                 </RechartsBarChart>
               </ResponsiveContainer>
+              )}
             </div>
           </TabsContent>
         </Tabs>
@@ -546,19 +557,19 @@ export default function ProgressPage() {
                 </div>
                 <div className="text-center">
                   <div className="text-xs text-muted-foreground mb-1">الدهون</div>
-                  <div className="font-bold text-orange-500">{checkIn.bodyFat}%</div>
+                  <div className="font-bold text-orange-500">{checkIn.bodyFat > 0 ? `${checkIn.bodyFat}%` : '—'}</div>
                 </div>
                 <div className="text-center">
                   <div className="text-xs text-muted-foreground mb-1">الصدر</div>
-                  <div className="font-bold text-foreground">{checkIn.measurements.chest}سم</div>
+                  <div className="font-bold text-foreground">{fmtMeasure(checkIn.measurements.chest)}{checkIn.measurements.chest > 0 ? 'سم' : ''}</div>
                 </div>
                 <div className="text-center">
                   <div className="text-xs text-muted-foreground mb-1">الخصر</div>
-                  <div className="font-bold text-foreground">{checkIn.measurements.waist}سم</div>
+                  <div className="font-bold text-foreground">{fmtMeasure(checkIn.measurements.waist)}{checkIn.measurements.waist > 0 ? 'سم' : ''}</div>
                 </div>
                 <div className="text-center">
                   <div className="text-xs text-muted-foreground mb-1">الأرجل</div>
-                  <div className="font-bold text-foreground">{checkIn.measurements.thigh}سم</div>
+                  <div className="font-bold text-foreground">{fmtMeasure(checkIn.measurements.thigh)}{checkIn.measurements.thigh > 0 ? 'سم' : ''}</div>
                 </div>
               </div>
 

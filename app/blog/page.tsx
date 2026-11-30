@@ -9,87 +9,22 @@ import { Button } from '@/components/ui/button';
 import { Calendar, User, Tag, ArrowLeft, Search } from 'lucide-react';
 import Link from 'next/link';
 
-const fallbackPosts = [
-  {
-    id: 1,
-    title: 'كيف تحرق الدهون بشكل علمي وصحيح',
-    excerpt: 'دليل شامل لحرق الدهون بطريقة علمية تضمن لك الحفاظ على العضلات مع أقصى خسارة في الدهون.',
-    category: 'التغذية',
-    author: 'أحمد المدرب',
-    date: '2026-05-28',
-    image: 'https://images.pexels.com/photos/1640770/pexels-photo-1640770.jpeg?w=600',
-    readTime: '5 دقائق',
-    tags: ['حرق دهون', 'تغذية', 'نظام غذائي'],
-    featured: true,
-  },
-  {
-    id: 2,
-    title: 'أفضل تمارين لبناء صدر قوي ومتناسق',
-    excerpt: 'تعرف على التمارين الأكثر فعالية لبناء عضلة الصدر مع التقنية الصحيحة لكل تمرين.',
-    category: 'التدريب',
-    author: 'أحمد المدرب',
-    date: '2026-05-20',
-    image: 'https://images.pexels.com/photos/1552242/pexels-photo-1552242.jpeg?w=600',
-    readTime: '7 دقائق',
-    tags: ['تمارين', 'صدر', 'تدريب'],
-    featured: false,
-  },
-  {
-    id: 3,
-    title: 'البروتين: كم تحتاج يومياً لبناء العضلات',
-    excerpt: 'الجواب العلمي الدقيق على سؤال: كم جرام بروتين أحتاج يومياً لأبني العضلات بفعالية؟',
-    category: 'التغذية',
-    author: 'سلمى الغذائية',
-    date: '2026-05-15',
-    image: 'https://images.pexels.com/photos/1640773/pexels-photo-1640773.jpeg?w=600',
-    readTime: '4 دقائق',
-    tags: ['بروتين', 'تغذية', 'بناء عضلات'],
-    featured: false,
-  },
-  {
-    id: 4,
-    title: 'أهمية النوم في تحقيق أهدافك الرياضية',
-    excerpt: 'لماذا النوم هو أهم عامل في التعافي وبناء العضلات وخسارة الدهون؟',
-    category: 'الصحة العامة',
-    author: 'أحمد المدرب',
-    date: '2026-05-10',
-    image: 'https://images.pexels.com/photos/3771069/pexels-photo-3771069.jpeg?w=600',
-    readTime: '6 دقائق',
-    tags: ['نوم', 'تعافي', 'صحة'],
-    featured: false,
-  },
-  {
-    id: 5,
-    title: 'دليلك الكامل للمبتدئين في التدريب بالجيم',
-    excerpt: 'كل ما تحتاج معرفته قبل أن تبدأ رحلتك في التدريب: من الأساسيات إلى الخطط.',
-    category: 'التدريب',
-    author: 'أحمد المدرب',
-    date: '2026-05-05',
-    image: 'https://images.pexels.com/photos/1229356/pexels-photo-1229356.jpeg?w=600',
-    readTime: '10 دقائق',
-    tags: ['مبتدئين', 'جيم', 'تدريب'],
-    featured: false,
-  },
-  {
-    id: 6,
-    title: 'الكربوهيدرات ليست عدوك: كيف تستخدمها صحيح',
-    excerpt: 'حقيقة الكربوهيدرات وكيف يمكنك الاستفادة منها لتحسين أدائك وخسارة الدهون.',
-    category: 'التغذية',
-    author: 'سلمى الغذائية',
-    date: '2026-04-28',
-    image: 'https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg?w=600',
-    readTime: '5 دقائق',
-    tags: ['كربوهيدرات', 'تغذية'],
-    featured: false,
-  },
-];
-
-const categories = ['الكل', 'التغذية', 'التدريب', 'الصحة العامة', 'قصص نجاح'];
-
-type BlogCard = (typeof fallbackPosts)[number];
+interface BlogCard {
+  id: string;
+  title: string;
+  excerpt: string;
+  category: string;
+  author: string;
+  date: string;
+  image: string;
+  readTime: string;
+  tags: string[];
+  featured: boolean;
+}
 
 export default function BlogPage() {
-  const [posts, setPosts] = useState<BlogCard[]>(fallbackPosts);
+  const [posts, setPosts] = useState<BlogCard[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -101,7 +36,6 @@ export default function BlogPage() {
         if (!cancelled && Array.isArray(items) && items.length > 0) {
           setPosts(
             items.map((post: any, i: number) => {
-              const fb = fallbackPosts[i % fallbackPosts.length];
               return {
                 id: post.slug || post.id,
                 title: post.title,
@@ -109,7 +43,7 @@ export default function BlogPage() {
                 category: post.category || 'عام',
                 author: post.author?.fullName || 'SASS-Coach',
                 date: (post.publishedAt || post.createdAt || '').slice(0, 10),
-                image: post.coverImage || fb.image,
+                image: post.coverImage || '',
                 readTime: `${Math.max(2, Math.round((post.content?.length || 600) / 600))} دقائق`,
                 tags: Array.isArray(post.tags) ? post.tags : [],
                 featured: i === 0,
@@ -118,7 +52,7 @@ export default function BlogPage() {
           );
         }
       } catch {
-        // API unavailable — static marketing posts remain as fallback content.
+        if (!cancelled) setLoadError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -128,6 +62,7 @@ export default function BlogPage() {
 
   const featured = posts.find((p) => p.featured);
   const otherPosts = posts.filter((p) => !p.featured);
+  const categories = ['الكل', ...Array.from(new Set(posts.map((p) => p.category)))];
 
   return (
     <main className="min-h-screen bg-background">
@@ -163,6 +98,12 @@ export default function BlogPage() {
               جاري تحميل أحدث المقالات...
             </p>
           )}
+          {!loading && loadError && (
+            <p className="text-sm text-destructive mb-6">تعذر تحميل المقالات من الخادم — حاول تحديث الصفحة.</p>
+          )}
+          {!loading && !loadError && posts.length === 0 && (
+            <p className="text-sm text-muted-foreground mb-6">لا توجد مقالات منشورة بعد.</p>
+          )}
           {/* Categories */}
           <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-8">
             {categories.map((cat) => (
@@ -179,12 +120,14 @@ export default function BlogPage() {
           {featured && (
             <div className="mb-10">
               <div className="grid md:grid-cols-2 gap-8 bg-card border border-border rounded-3xl overflow-hidden hover:shadow-xl transition-all duration-300">
-                <div className="h-64 md:h-auto overflow-hidden">
-                  <img
-                    src={featured.image}
-                    alt={featured.title}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-                  />
+                <div className="h-64 md:h-auto overflow-hidden bg-gradient-to-br from-orange-500/25 via-background to-orange-600/10">
+                  {featured.image ? (
+                    <img
+                      src={featured.image}
+                      alt={featured.title}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : null}
                 </div>
                 <div className="p-8 flex flex-col justify-center">
                   <div className="flex items-center gap-2 mb-4">
@@ -218,12 +161,14 @@ export default function BlogPage() {
             {otherPosts.map((post) => (
               <Link key={post.id} href={`/blog/${post.id}`}>
                 <article className="bg-card border border-border rounded-2xl overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1 h-full flex flex-col">
-                  <div className="h-48 overflow-hidden">
-                    <img
-                      src={post.image}
-                      alt={post.title}
-                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-                    />
+                  <div className="h-48 overflow-hidden bg-gradient-to-br from-orange-500/25 via-background to-orange-600/10">
+                    {post.image ? (
+                      <img
+                        src={post.image}
+                        alt={post.title}
+                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : null}
                   </div>
                   <div className="p-5 flex flex-col flex-1">
                     <div className="flex items-center gap-2 mb-3">

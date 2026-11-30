@@ -3,14 +3,13 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
-import { Dumbbell, Search, Plus, MoreVertical, Calendar, Users, Trash2 } from 'lucide-react';
+import { Dumbbell, Search, Plus, MoreVertical, Calendar, Trash2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,12 +29,11 @@ import {
 type ProgramRow = {
   id: string | number;
   title: string;
+  traineeId: string;
   traineeName: string;
-  clients: number;
   exercises: number;
   daysCount: number;
   daysPerWeek: number;
-  difficulty: string;
   createdAt: string;
   active: boolean;
 };
@@ -43,76 +41,24 @@ type ProgramRow = {
 type TraineeOption = { id: string; name: string };
 type DayDraft = { name: string; focus: string; exercisesText: string };
 
-const fallbackPrograms: ProgramRow[] = [
-  {
-    id: 1,
-    title: 'برنامج بناء العضلات - 12 أسبوع',
-    traineeName: '',
-    clients: 5,
-    exercises: 48,
-    daysCount: 5,
-    daysPerWeek: 5,
-    difficulty: 'متقدم',
-    createdAt: '2026-05-01',
-    active: true,
-  },
-  {
-    id: 2,
-    title: 'برنامج فقدان الوزن - 8 أسابيع',
-    traineeName: '',
-    clients: 8,
-    exercises: 32,
-    daysCount: 4,
-    daysPerWeek: 4,
-    difficulty: 'متوسط',
-    createdAt: '2026-04-15',
-    active: true,
-  },
-  {
-    id: 3,
-    title: 'برنامج التمثيل الغذائي - 6 أسابيع',
-    traineeName: '',
-    clients: 3,
-    exercises: 24,
-    daysCount: 3,
-    daysPerWeek: 3,
-    difficulty: 'مبتدئ',
-    createdAt: '2026-04-01',
-    active: false,
-  },
-  {
-    id: 4,
-    title: 'برنامج اللياقة البدنية - 10 أسابيع',
-    traineeName: '',
-    clients: 6,
-    exercises: 40,
-    daysCount: 4,
-    daysPerWeek: 4,
-    difficulty: 'متقدم',
-    createdAt: '2026-03-20',
-    active: true,
-  },
-];
-
 function mapPlan(p: any): ProgramRow {
   const days = p.days || [];
   return {
     id: p.id,
     title: p.title,
+    traineeId: p.traineeId || p.trainee?.id || '',
     traineeName: p.trainee?.fullName || '',
-    clients: p.trainee ? 1 : 0,
     exercises: days.reduce((sum: number, d: any) => sum + (d.exercises?.length || 0), 0),
     daysCount: days.length,
     daysPerWeek: p.daysPerWeek ?? days.length,
-    difficulty: 'متوسط',
     createdAt: (p.createdAt || '').slice(0, 10),
     active: p.status ? p.status === 'ACTIVE' : true,
   };
 }
 
 export default function CoachTrainingProgramsPage() {
-  const [programs, setPrograms] = useState<ProgramRow[]>(fallbackPrograms);
-  const [fromApi, setFromApi] = useState(false);
+  const [programs, setPrograms] = useState<ProgramRow[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<ProgramRow | null>(null);
   const [trainees, setTrainees] = useState<TraineeOption[]>([]);
@@ -134,18 +80,15 @@ export default function CoachTrainingProgramsPage() {
       try {
         const data = await api.get<any>('/workout-plans');
         const items = Array.isArray(data) ? data : data?.items || [];
-        if (!cancelled && items.length > 0) {
-          setPrograms(items.map(mapPlan));
-          setFromApi(true);
-        }
-      } catch { /* fallback demo data stays */ }
+        if (!cancelled) setPrograms(items.map(mapPlan));
+      } catch {
+        if (!cancelled) setLoadError('تعذر تحميل البرامج التدريبية من الخادم.');
+      }
       try {
         const list = await api.get<any>('/coaches/me/trainees');
         const items = Array.isArray(list) ? list : list?.items || [];
-        if (!cancelled && items.length > 0) {
-          setTrainees(items.map((u: any) => ({ id: u.id, name: u.fullName })));
-        }
-      } catch { /* trainee select stays empty in demo mode */ } finally {
+        if (!cancelled) setTrainees(items.map((u: any) => ({ id: u.id, name: u.fullName })));
+      } catch { /* trainee select stays empty; the load error above covers it */ } finally {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -161,7 +104,7 @@ export default function CoachTrainingProgramsPage() {
 
   const handleAddProgram = async () => {
     if (!formData.title.trim()) { toast.error('أدخل اسم البرنامج'); return; }
-    if (fromApi && !formData.traineeId) { toast.error('اختر المتدرب'); return; }
+    if (!formData.traineeId) { toast.error('اختر المتدرب'); return; }
     // Parse each day's exercises text (comma / semicolon / newline separated)
     // into exercise objects matching workoutPlanSchema defaults.
     const days = dayDrafts.map((d, i) => ({
@@ -184,28 +127,11 @@ export default function CoachTrainingProgramsPage() {
     try {
       const created = await api.post<any>('/workout-plans', payload);
       setPrograms((prev) => [mapPlan(created), ...prev]);
-      setFromApi(true);
       toast.success('تم إنشاء البرنامج التدريبي');
     } catch (e) {
-      if (fromApi) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء البرنامج');
-        setSaving(false);
-        return;
-      }
-      // Demo mode: append locally so the UI still works offline.
-      setPrograms((prev) => [{
-        id: Date.now(),
-        title: payload.title,
-        traineeName: trainees.find((t) => t.id === payload.traineeId)?.name || '',
-        clients: 0,
-        exercises: days.reduce((s, d) => s + d.exercises.length, 0),
-        daysCount: days.length,
-        daysPerWeek: payload.daysPerWeek,
-        difficulty: 'متوسط',
-        createdAt: new Date().toISOString().slice(0, 10),
-        active: true,
-      }, ...prev]);
-      toast.success('تم إنشاء البرنامج (وضع تجريبي)');
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء البرنامج');
+      setSaving(false);
+      return;
     }
     setSaving(false);
     setFormData({ title: '', traineeId: '', daysPerWeek: '4' });
@@ -215,15 +141,13 @@ export default function CoachTrainingProgramsPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    if (fromApi) {
-      try {
-        await api.delete(`/workout-plans/${deleteTarget.id}`);
-        toast.success('تم حذف البرنامج');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر حذف البرنامج');
-        setDeleteTarget(null);
-        return;
-      }
+    try {
+      await api.delete(`/workout-plans/${deleteTarget.id}`);
+      toast.success('تم حذف البرنامج');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حذف البرنامج');
+      setDeleteTarget(null);
+      return;
     }
     setPrograms((prev) => prev.filter((p) => p.id !== deleteTarget.id));
     setDeleteTarget(null);
@@ -240,7 +164,11 @@ export default function CoachTrainingProgramsPage() {
               البرامج التدريبية
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد البرامج: {programs.length}</p>
-            <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+            <div className="mt-2">
+              {loading ? <LoadingNote /> : loadError ? (
+                <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>
+              ) : null}
+            </div>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -281,7 +209,7 @@ export default function CoachTrainingProgramsPage() {
                     ))}
                   </select>
                   {trainees.length === 0 && (
-                    <p className="text-xs text-muted-foreground">لا يوجد متدربون مرتبطون بك بعد (أو الخادم غير متصل).</p>
+                    <p className="text-xs text-muted-foreground">لا يوجد متدربون مرتبطون بك بعد.</p>
                   )}
                 </div>
                 <div className="space-y-2">
@@ -382,8 +310,8 @@ export default function CoachTrainingProgramsPage() {
             <p className="text-2xl font-black text-green-600 dark:text-green-400">{programs.filter(p => p.active).length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
-            <p className="text-muted-foreground text-xs mb-1">إجمالي العملاء</p>
-            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{programs.reduce((sum, p) => sum + p.clients, 0)}</p>
+            <p className="text-muted-foreground text-xs mb-1">عملاء لديهم برامج</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{new Set(programs.map((p) => p.traineeId).filter(Boolean)).size}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي التمارين</p>
@@ -409,10 +337,8 @@ export default function CoachTrainingProgramsPage() {
               <thead className="bg-secondary/50 border-b border-border">
                 <tr>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">اسم البرنامج</th>
-                  <th className="px-6 py-3 text-right font-semibold text-foreground">المستوى</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">أيام الأسبوع</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">التمارين</th>
-                  <th className="px-6 py-3 text-right font-semibold text-foreground">العملاء</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">التاريخ</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">الحالة</th>
                   <th className="px-6 py-3 text-center font-semibold text-foreground">الإجراء</th>
@@ -427,26 +353,8 @@ export default function CoachTrainingProgramsPage() {
                         <span className="block text-xs text-muted-foreground mt-0.5">{program.traineeName} · {program.daysCount} أيام</span>
                       )}
                     </td>
-                    <td className="px-6 py-4">
-                      <Badge
-                        className={cn(
-                          'text-xs',
-                          program.difficulty === 'مبتدئ' && 'bg-green-500/20 text-green-700 dark:text-green-400',
-                          program.difficulty === 'متوسط' && 'bg-orange-500/20 text-orange-700 dark:text-orange-400',
-                          program.difficulty === 'متقدم' && 'bg-red-500/20 text-red-700 dark:text-red-400',
-                        )}
-                      >
-                        {program.difficulty}
-                      </Badge>
-                    </td>
                     <td className="px-6 py-4 text-muted-foreground">{program.daysPerWeek}</td>
                     <td className="px-6 py-4 font-medium text-foreground">{program.exercises}</td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-1 text-muted-foreground">
-                        <Users className="w-3.5 h-3.5" />
-                        {program.clients}
-                      </div>
-                    </td>
                     <td className="px-6 py-4 text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5" />
@@ -477,6 +385,13 @@ export default function CoachTrainingProgramsPage() {
                     </td>
                   </tr>
                 ))}
+                {!loading && filteredPrograms.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-10 text-center text-sm text-muted-foreground">
+                      {programs.length === 0 ? 'لا توجد برامج تدريبية بعد — أنشئ أول برنامج من زر «برنامج جديد»' : 'لا توجد نتائج مطابقة للبحث'}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

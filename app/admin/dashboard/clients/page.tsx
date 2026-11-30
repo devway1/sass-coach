@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,85 +32,39 @@ import {
 } from '@/components/ui/dialog';
 
 type ClientRow = {
-  id: string | number;
+  id: string;
   name: string;
   email: string;
   phone: string;
+  avatarUrl: string | null;
   joinDate: string;
   status: string;
   role?: string;
-  coach: string;
-  progress: number;
-  currentWeight: number;
-  targetWeight: number;
+  // The list response carries the assigned coach's ID only — no coach name.
+  coachId: string | null;
+  currentWeight: number | null;
+  targetWeight: number | null;
 };
 
-const fallbackClients: ClientRow[] = [
-  {
-    id: 1,
-    name: 'أحمد محمد',
-    email: 'ahmed@example.com',
-    phone: '+966501234567',
-    joinDate: '2026-05-01',
-    status: 'active',
-    coach: 'فاطمة علي',
-    progress: 65,
-    currentWeight: 86,
-    targetWeight: 75,
-  },
-  {
-    id: 2,
-    name: 'سارة خالد',
-    email: 'sara@example.com',
-    phone: '+966502345678',
-    joinDate: '2026-04-15',
-    status: 'active',
-    coach: 'محمود سالم',
-    progress: 45,
-    currentWeight: 72,
-    targetWeight: 65,
-  },
-  {
-    id: 3,
-    name: 'محمود سالم',
-    email: 'mahmoud@example.com',
-    phone: '+966503456789',
-    joinDate: '2026-03-20',
-    status: 'inactive',
-    coach: 'أحمد محمد',
-    progress: 80,
-    currentWeight: 68,
-    targetWeight: 80,
-  },
-  {
-    id: 4,
-    name: 'ليلى عمر',
-    email: 'layla@example.com',
-    phone: '+966504567890',
-    joinDate: '2026-05-10',
-    status: 'active',
-    coach: 'فاطمة علي',
-    progress: 25,
-    currentWeight: 92,
-    targetWeight: 70,
-  },
-  {
-    id: 5,
-    name: 'عمر حسن',
-    email: 'omar@example.com',
-    phone: '+966505678901',
-    joinDate: '2026-04-05',
-    status: 'active',
-    coach: 'محمود سالم',
-    progress: 55,
-    currentWeight: 95,
-    targetWeight: 85,
-  },
-];
+function mapClient(u: any): ClientRow {
+  return {
+    id: u.id,
+    name: u.fullName,
+    email: u.email,
+    phone: u.phone || '',
+    avatarUrl: u.avatarUrl || null,
+    joinDate: (u.createdAt || '').slice(0, 10),
+    status: u.isActive ? 'active' : 'inactive',
+    role: u.role || 'TRAINEE',
+    coachId: u.traineeProfile?.coachId ?? null,
+    currentWeight: u.traineeProfile?.currentWeight ?? null,
+    targetWeight: u.traineeProfile?.targetWeight ?? null,
+  };
+}
 
 export default function AdminClientsPage() {
-  const [clients, setClients] = useState<ClientRow[]>(fallbackClients);
-  const [fromApi, setFromApi] = useState(false);
+  const [clients, setClients] = useState<ClientRow[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<ClientRow | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -120,7 +74,7 @@ export default function AdminClientsPage() {
     name: '',
     email: '',
     phone: '',
-    coach: '',
+    password: '',
   });
 
   useEffect(() => {
@@ -129,23 +83,10 @@ export default function AdminClientsPage() {
       try {
         const data = await api.get<any>('/users?role=TRAINEE&limit=100');
         const items = data?.items || [];
-        if (!cancelled && items.length > 0) {
-          setClients(items.map((u: any) => ({
-            id: u.id,
-            name: u.fullName,
-            email: u.email,
-            phone: u.phone || '',
-            joinDate: (u.createdAt || '').slice(0, 10),
-            status: u.isActive ? 'active' : 'inactive',
-            role: u.role || 'TRAINEE',
-            coach: '',
-            progress: 0,
-            currentWeight: u.traineeProfile?.currentWeight ?? 0,
-            targetWeight: u.traineeProfile?.targetWeight ?? 0,
-          })));
-          setFromApi(true);
-        }
-      } catch { /* fallback demo data stays */ } finally {
+        if (!cancelled) setClients(items.map(mapClient));
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -154,14 +95,12 @@ export default function AdminClientsPage() {
 
   const handleToggleStatus = async (client: ClientRow) => {
     const next = client.status === 'active' ? 'inactive' : 'active';
-    if (fromApi) {
-      try {
-        await api.patch(`/users/${client.id}`, { isActive: next === 'active' });
-        toast.success(next === 'active' ? 'تم تفعيل الحساب' : 'تم تعطيل الحساب');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الحالة');
-        return;
-      }
+    try {
+      await api.patch(`/users/${client.id}`, { isActive: next === 'active' });
+      toast.success(next === 'active' ? 'تم تفعيل الحساب' : 'تم تعطيل الحساب');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الحالة');
+      return;
     }
     setClients((prev) => prev.map((c) => (c.id === client.id ? { ...c, status: next } : c)));
   };
@@ -175,33 +114,29 @@ export default function AdminClientsPage() {
 
   const handleChangeRole = async (client: ClientRow, role: string) => {
     if ((client.role || 'TRAINEE') === role) return;
-    if (fromApi) {
-      try {
-        await api.patch(`/users/${client.id}`, { role });
-        toast.success('تم تغيير الدور بنجاح');
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 403) {
-          toast.error('تغيير الدور يتطلب صلاحية Super Admin');
-        } else {
-          toast.error(e instanceof ApiError ? e.message : 'تعذر تغيير الدور');
-        }
-        return;
+    try {
+      await api.patch(`/users/${client.id}`, { role });
+      toast.success('تم تغيير الدور بنجاح');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) {
+        toast.error('تغيير الدور يتطلب صلاحية Super Admin');
+      } else {
+        toast.error(e instanceof ApiError ? e.message : 'تعذر تغيير الدور');
       }
+      return;
     }
     setClients((prev) => prev.map((c) => (c.id === client.id ? { ...c, role } : c)));
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    if (fromApi) {
-      try {
-        await api.delete(`/users/${deleteTarget.id}`);
-        toast.success('تم حذف العميل');
-      } catch (e) {
-        toast.error(e instanceof ApiError ? e.message : 'تعذر حذف العميل');
-        setDeleteTarget(null);
-        return;
-      }
+    try {
+      await api.delete(`/users/${deleteTarget.id}`);
+      toast.success('تم حذف العميل');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حذف العميل');
+      setDeleteTarget(null);
+      return;
     }
     setClients((prev) => prev.filter((c) => c.id !== deleteTarget.id));
     setDeleteTarget(null);
@@ -213,11 +148,31 @@ export default function AdminClientsPage() {
     return matchesSearch && matchesStatus;
   });
 
-  const handleAddClient = () => {
-    console.log('Adding new client:', formData);
-    setFormData({ name: '', email: '', phone: '', coach: '' });
+  const handleAddClient = async () => {
+    if (!formData.name.trim() || !formData.email.trim() || formData.password.length < 8) {
+      toast.error('يرجى إدخال الاسم والبريد الإلكتروني وكلمة مرور من 8 أحرف على الأقل');
+      return;
+    }
+    try {
+      const created = await api.post<any>('/users', {
+        fullName: formData.name,
+        email: formData.email,
+        phone: formData.phone || undefined,
+        password: formData.password,
+        role: 'TRAINEE',
+      });
+      setClients((prev) => [mapClient(created), ...prev]);
+      toast.success('تم إنشاء حساب العميل');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء العميل');
+      return;
+    }
+    setFormData({ name: '', email: '', phone: '', password: '' });
     setIsDialogOpen(false);
   };
+
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const joinedThisMonth = clients.filter((c) => c.joinDate.startsWith(currentMonth)).length;
 
   return (
     <AdminLayout>
@@ -230,7 +185,7 @@ export default function AdminClientsPage() {
               إدارة العملاء
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد العملاء: {clients.length}</p>
-            <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -279,18 +234,16 @@ export default function AdminClientsPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="coach" className="text-sm font-medium">اختر المدرب</Label>
-                  <select
-                    id="coach"
-                    value={formData.coach}
-                    onChange={(e) => setFormData({ ...formData, coach: e.target.value })}
-                    className="w-full px-4 py-2 border border-border rounded-lg bg-card text-foreground"
-                  >
-                    <option value="">-- اختر مدرب --</option>
-                    <option value="أحمد محمد">أحمد محمد</option>
-                    <option value="فاطمة علي">فاطمة علي</option>
-                    <option value="محمود سالم">محمود سالم</option>
-                  </select>
+                  <Label htmlFor="password" className="text-sm font-medium">كلمة المرور</Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    placeholder="8 أحرف على الأقل"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    className="rounded-lg"
+                  />
+                  <p className="text-xs text-muted-foreground">يتم إسناد المدرب للعميل لاحقاً من إدارة المدربين.</p>
                 </div>
                 <div className="flex gap-3 pt-4">
                   <Button
@@ -312,6 +265,12 @@ export default function AdminClientsPage() {
           </Dialog>
         </div>
 
+        {loadError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+            تعذر تحميل العملاء من الخادم — تحقق من الاتصال وحاول مجدداً.
+          </div>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
@@ -327,10 +286,8 @@ export default function AdminClientsPage() {
             <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{clients.filter(c => c.status === 'inactive').length}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
-            <p className="text-muted-foreground text-xs mb-1">متوسط التقدم</p>
-            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">
-              {Math.round(clients.reduce((sum, c) => sum + c.progress, 0) / clients.length)}%
-            </p>
+            <p className="text-muted-foreground text-xs mb-1">انضموا هذا الشهر</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{joinedThisMonth}</p>
           </div>
         </div>
 
@@ -367,18 +324,24 @@ export default function AdminClientsPage() {
                   <th className="px-6 py-3 text-right font-semibold text-foreground">تاريخ الانضمام</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">المدرب</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">الوزن</th>
-                  <th className="px-6 py-3 text-right font-semibold text-foreground">التقدم</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">الحالة</th>
                   <th className="px-6 py-3 text-center font-semibold text-foreground">الإجراء</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
+                {filteredClients.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-10 text-center text-muted-foreground">
+                      {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا يوجد عملاء لعرضهم'}
+                    </td>
+                  </tr>
+                )}
                 {filteredClients.map((client) => (
                   <tr key={client.id} className="hover:bg-secondary/20 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-8 w-8">
-                          <AvatarImage src="https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?w=80" />
+                          <AvatarImage src={client.avatarUrl || undefined} />
                           <AvatarFallback>{client.name.charAt(0)}</AvatarFallback>
                         </Avatar>
                         <span className="font-medium text-foreground">{client.name}</span>
@@ -389,18 +352,11 @@ export default function AdminClientsPage() {
                       <Calendar className="w-3.5 h-3.5" />
                       {client.joinDate}
                     </td>
-                    <td className="px-6 py-4 text-muted-foreground">{client.coach}</td>
-                    <td className="px-6 py-4 text-muted-foreground">{client.currentWeight} → {client.targetWeight} كجم</td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-2">
-                        <div className="w-16 h-2 bg-secondary rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-orange-500"
-                            style={{ width: `${client.progress}%` }}
-                          />
-                        </div>
-                        <span className="text-xs font-bold text-foreground">{client.progress}%</span>
-                      </div>
+                    <td className="px-6 py-4 text-muted-foreground">{client.coachId ? 'مُسند' : 'غير مُسند'}</td>
+                    <td className="px-6 py-4 text-muted-foreground">
+                      {client.currentWeight != null || client.targetWeight != null
+                        ? `${client.currentWeight ?? '—'} → ${client.targetWeight ?? '—'} كجم`
+                        : '—'}
                     </td>
                     <td className="px-6 py-4">
                       <Badge className={client.status === 'active' ? 'bg-green-500/20 text-green-700 dark:text-green-400 border-green-200' : 'bg-orange-500/20 text-orange-700 dark:text-orange-400 border-orange-200'}>

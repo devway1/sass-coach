@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useAuthStore } from '@/store';
+import { logoutFromApi } from '@/components/shared/auth-provider';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard,
@@ -37,7 +40,7 @@ const navItems = [
   { href: '/dashboard/nutrition', label: 'النظام الغذائي', icon: Utensils },
   { href: '/dashboard/training', label: 'التدريب', icon: Dumbbell },
   { href: '/dashboard/progress', label: 'التقدم والقياسات', icon: BarChart3 },
-  { href: '/dashboard/messages', label: 'الرسائل', icon: MessageCircle, badge: 3 },
+  { href: '/dashboard/messages', label: 'الرسائل', icon: MessageCircle },
   { href: '/dashboard/ai-coach', label: 'المساعد الذكي', icon: Bot },
   { href: '/dashboard/achievements', label: 'الإنجازات', icon: Trophy },
 ];
@@ -46,7 +49,26 @@ interface DashboardLayoutProps {
   children: React.ReactNode;
 }
 
+const ROLE_LABELS: Record<string, string> = { client: 'عميل', coach: 'مدرب', admin: 'مدير النظام' };
 export function DashboardLayout({ children }: DashboardLayoutProps) {
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<any>('/conversations');
+        const items = Array.isArray(data) ? data : data?.items || [];
+        const total = items.reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0);
+        if (!cancelled) setUnread(total);
+      } catch { /* badge stays hidden offline */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  const displayItems: Array<{ href: string; label: string; icon: any; badge?: number }> = navItems.map((it) =>
+    it.href === '/dashboard/messages' ? { ...it, badge: unread > 0 ? unread : undefined } : it
+  );
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const pathname = usePathname();
@@ -89,7 +111,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
         {/* Nav */}
         <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
+          {displayItems.map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link
@@ -178,7 +200,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         </div>
 
         <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
+          {displayItems.map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link
@@ -230,30 +252,30 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all">
-                    <img
-                      src="https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?w=100"
-                      alt="المستخدم"
-                      className="w-full h-full object-cover"
-                    />
+                  <button className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all bg-orange-500/15 text-orange-500 font-bold text-sm flex items-center justify-center">
+                    {user?.avatar_url ? (
+                      <img src={user.avatar_url} alt={user.full_name || 'المستخدم'} className="w-full h-full object-cover" />
+                    ) : (
+                      (user?.full_name || '؟').trim().charAt(0)
+                    )}
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-48">
                   <div className="px-3 py-2">
-                    <p className="font-semibold text-foreground text-sm">محمد أحمد</p>
-                    <p className="text-xs text-muted-foreground">عميل</p>
+                    <p className="font-semibold text-foreground text-sm">{user?.full_name || 'المستخدم'}</p>
+                    <p className="text-xs text-muted-foreground">{ROLE_LABELS[user?.role || 'client']}</p>
                   </div>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/dashboard/settings')}>
                     <User className="w-4 h-4 ml-2" />
                     الملف الشخصي
                   </DropdownMenuItem>
-                  <DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/dashboard/settings')}>
                     <Settings className="w-4 h-4 ml-2" />
                     الإعدادات
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-destructive">
+                  <DropdownMenuItem className="text-destructive" onClick={() => logoutFromApi(router)}>
                     <LogOut className="w-4 h-4 ml-2" />
                     تسجيل الخروج
                   </DropdownMenuItem>

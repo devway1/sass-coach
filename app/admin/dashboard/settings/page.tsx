@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { DemoBadge, LoadingNote } from '@/components/dashboard/api-feedback';
+import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { AvatarUpload } from '@/components/dashboard/avatar-upload';
 import { Button } from '@/components/ui/button';
@@ -15,15 +15,17 @@ import { Settings, Lock, Database, Bell, Users, CreditCard } from 'lucide-react'
 
 export default function AdminSettingsPage() {
   const [activeTab, setActiveTab] = useState('general');
-  const [fromApi, setFromApi] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // Starts empty — values appear only when GET /settings resolves.
   const [general, setGeneral] = useState({
-    siteName: 'SASS-Coach',
-    supportEmail: 'support@fitcoach.com',
-    phone: '+966501234567',
-    city: 'الرياض',
-    description: 'منصة متكاملة لتدريب اللياقة البدنية عبر الإنترنت',
+    siteName: '',
+    supportEmail: '',
+    phone: '',
+    city: '',
+    description: '',
     maintenanceMode: false,
   });
 
@@ -41,21 +43,21 @@ export default function AdminSettingsPage() {
         } else if (data && typeof data === 'object') {
           Object.assign(obj, data);
         }
-        if (!cancelled && Object.keys(obj).length > 0) {
-          const str = (v: any) => (v === undefined || v === null ? undefined : String(v));
-          setGeneral((prev) => ({
-            siteName: str(obj.siteName ?? obj.platformName ?? obj.name) ?? prev.siteName,
-            supportEmail: str(obj.supportEmail ?? obj.email ?? obj.contactEmail) ?? prev.supportEmail,
-            phone: str(obj.phone ?? obj.contactPhone) ?? prev.phone,
-            city: str(obj.city) ?? prev.city,
-            description: str(obj.description ?? obj.platformDescription) ?? prev.description,
+        if (!cancelled) {
+          const str = (v: any) => (v === undefined || v === null ? '' : String(v));
+          setGeneral({
+            siteName: str(obj.siteName ?? obj.platformName ?? obj.name),
+            supportEmail: str(obj.supportEmail ?? obj.email ?? obj.contactEmail),
+            phone: str(obj.phone ?? obj.contactPhone),
+            city: str(obj.city),
+            description: str(obj.description ?? obj.platformDescription),
             maintenanceMode: obj.maintenanceMode === true || obj.maintenanceMode === 'true',
-          }));
-          setFromApi(true);
-        } else if (!cancelled) {
-          setFromApi(true);
+          });
+          setLoaded(true);
         }
-      } catch { /* keep defaults + DemoBadge */ } finally {
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -63,8 +65,8 @@ export default function AdminSettingsPage() {
   }, []);
 
   const handleSaveGeneral = async () => {
-    if (!fromApi) {
-      toast.error('الخادم غير متصل — لا يمكن حفظ الإعدادات في الوضع التجريبي');
+    if (!loaded) {
+      toast.error('تعذر تحميل الإعدادات من الخادم — لا يمكن الحفظ الآن');
       return;
     }
     setSaving(true);
@@ -96,7 +98,12 @@ export default function AdminSettingsPage() {
             إعدادات النظام
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">إدارة إعدادات المنصة الشاملة</p>
-          <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && <DemoBadge />}</div>
+          {loading && <div className="mt-2"><LoadingNote /></div>}
+          {loadError && (
+            <div className="mt-3 rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+              تعذر تحميل الإعدادات من الخادم — تحقق من الاتصال وحاول مجدداً.
+            </div>
+          )}
         </div>
 
         {/* Tabs */}
@@ -168,7 +175,7 @@ export default function AdminSettingsPage() {
                 <Switch checked={general.maintenanceMode} onCheckedChange={(v) => setGeneral({ ...general, maintenanceMode: v })} />
               </div>
 
-              <Button onClick={handleSaveGeneral} disabled={saving} className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              <Button onClick={handleSaveGeneral} disabled={saving || loading || !loaded} className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
                 {saving ? 'جاري الحفظ...' : 'حفظ التغييرات'}
               </Button>
             </div>

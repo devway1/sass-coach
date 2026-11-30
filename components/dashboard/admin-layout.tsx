@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useAuthStore } from '@/store';
+import { logoutFromApi } from '@/components/shared/auth-provider';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard,
@@ -32,6 +34,8 @@ const navItems = [
 ];
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const pathname = usePathname();
 
@@ -92,7 +96,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             <Settings className="w-5 h-5 shrink-0" />
             {sidebarOpen && <span>الإعدادات</span>}
           </Link>
-          <button className={cn('sidebar-link w-full text-destructive hover:bg-destructive/10', !sidebarOpen && 'justify-center px-2')}>
+          <button onClick={() => logoutFromApi(router)} className={cn('sidebar-link w-full text-destructive hover:bg-destructive/10', !sidebarOpen && 'justify-center px-2')}>
             <LogOut className="w-5 h-5 shrink-0" />
             {sidebarOpen && <span>تسجيل الخروج</span>}
           </button>
@@ -108,8 +112,18 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             </div>
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <div className="w-8 h-8 bg-orange-500/20 rounded-xl flex items-center justify-center">
-                <ShieldCheck className="w-4 h-4 text-orange-500" />
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 bg-orange-500/20 rounded-xl flex items-center justify-center overflow-hidden text-orange-500 font-bold text-sm">
+                  {user?.avatar_url ? (
+                    <img src={user.avatar_url} alt={user.full_name || 'الأدمن'} className="w-full h-full object-cover" />
+                  ) : (
+                    (user?.full_name || '؟').trim().charAt(0)
+                  )}
+                </div>
+                <div className="hidden sm:flex flex-col leading-none">
+                  <span className="text-sm font-semibold">{user?.full_name || 'مدير النظام'}</span>
+                  <span className="text-[11px] text-muted-foreground">مدير النظام</span>
+                </div>
               </div>
             </div>
           </div>
