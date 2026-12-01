@@ -179,7 +179,7 @@ export function AdminDashboardHome() {
                     fontSize: '12px',
                   }}
                 />
-                <Line type="monotone" dataKey="revenue" stroke="#f97316" strokeWidth={2.5} dot={{ fill: '#f97316', r: 4 }} name="الإيرادات (ر.س)" />
+                <Line type="monotone" dataKey="revenue" stroke="#f97316" strokeWidth={2.5} dot={{ fill: '#f97316', r: 4 }} name="الإيرادات (ر.س)" isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           ) : (
@@ -199,7 +199,7 @@ export function AdminDashboardHome() {
             <>
               <ResponsiveContainer width="100%" height={160}>
                 <PieChart>
-                  <Pie data={pieData} dataKey="value" cx="50%" cy="50%" innerRadius={40} outerRadius={70}>
+                  <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={40} outerRadius={70} stroke="hsl(var(--card))" strokeWidth={2} isAnimationActive={false}>
                     {pieData.map((entry: any, index: number) => (
                       <Cell key={index} fill={entry.color} />
                     ))}

@@ -81,11 +81,12 @@ export default function AdminPackagesPage() {
     description: '',
     featuresText: '',
     isPopular: false,
+    weeklyFollowUp: false,
   });
 
   // Edit package dialog
   const [editPkg, setEditPkg] = useState<PackageRow | null>(null);
-  const [editForm, setEditForm] = useState({ name: '', price: '', duration: '1', description: '', featuresText: '', isPopular: false, sortOrder: '0' });
+  const [editForm, setEditForm] = useState({ name: '', price: '', duration: '1', description: '', featuresText: '', isPopular: false, sortOrder: '0', weeklyFollowUp: false });
   const [editSaving, setEditSaving] = useState(false);
 
   // Subscriptions dialog
@@ -171,15 +172,21 @@ export default function AdminPackagesPage() {
 
   const linesToFeatures = (text: string) => text.split('\n').map((s) => s.trim()).filter(Boolean);
 
+  /** Display bullets only — the reserved weeklyFollowUp marker is a flag, so
+   *  it is stripped from the text lines and re-added (once) from its switch. */
+  const bulletsFromText = (text: string) => linesToFeatures(text).filter((f) => f !== 'weeklyFollowUp');
+
   const handleAddPackage = async () => {
     if (!formData.name.trim()) { toast.error('اسم الباقة مطلوب'); return; }
     try {
+      const features = bulletsFromText(formData.featuresText);
+      if (formData.weeklyFollowUp) features.push('weeklyFollowUp');
       const createdPkg = await api.post<any>('/packages', {
         name: formData.name.trim(),
         price: Number(formData.price) || 0,
         durationMonths: Number(formData.duration) || 1,
         description: formData.description.trim() || undefined,
-        features: linesToFeatures(formData.featuresText),
+        features,
         isPopular: formData.isPopular,
       });
       setPackages((prev) => [...prev, mapPackage(createdPkg)]);
@@ -188,7 +195,7 @@ export default function AdminPackagesPage() {
       toast.error(e instanceof ApiError ? e.message : 'تعذر إنشاء الباقة');
       return;
     }
-    setFormData({ name: '', price: '', duration: '1', description: '', featuresText: '', isPopular: false });
+    setFormData({ name: '', price: '', duration: '1', description: '', featuresText: '', isPopular: false, weeklyFollowUp: false });
     setIsDialogOpen(false);
   };
 
@@ -202,6 +209,9 @@ export default function AdminPackagesPage() {
       featuresText: pkg.features.filter((f) => f !== 'weeklyFollowUp').join('\n'),
       isPopular: pkg.isPopular,
       sortOrder: String(pkg.sortOrder),
+      // The dialog's own switch is the source of truth on save — initialize
+      // it from the marker currently stored on the package.
+      weeklyFollowUp: pkg.features.includes('weeklyFollowUp'),
     });
   };
 
@@ -210,9 +220,10 @@ export default function AdminPackagesPage() {
     if (!editForm.name.trim()) { toast.error('اسم الباقة مطلوب'); return; }
     setEditSaving(true);
     try {
-      // Preserve the weeklyFollowUp marker — it is managed by its own switch.
-      const features = linesToFeatures(editForm.featuresText);
-      if (editPkg.features.includes('weeklyFollowUp')) features.push('weeklyFollowUp');
+      // The weeklyFollowUp marker follows the dialog's switch exactly —
+      // never silently preserved or dropped behind the admin's back.
+      const features = bulletsFromText(editForm.featuresText);
+      if (editForm.weeklyFollowUp) features.push('weeklyFollowUp');
       const updated = await api.patch<any>(`/packages/${editPkg.id}`, {
         name: editForm.name.trim(),
         price: Number(editForm.price) || 0,
@@ -398,6 +409,13 @@ export default function AdminPackagesPage() {
                 <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
                   <Label>باقة مميزة (الأكثر شهرة)</Label>
                   <Switch checked={formData.isPopular} onCheckedChange={(v) => setFormData({ ...formData, isPopular: v })} />
+                </div>
+                <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                  <div>
+                    <Label>المتابعة الأسبوعية</Label>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">تسمح للمشتركين بتسجيل متابعة كل أسبوع</p>
+                  </div>
+                  <Switch checked={formData.weeklyFollowUp} onCheckedChange={(v) => setFormData({ ...formData, weeklyFollowUp: v })} />
                 </div>
                 <div className="flex gap-3 pt-4">
                   <Button
@@ -633,6 +651,13 @@ export default function AdminPackagesPage() {
             <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
               <Label>باقة مميزة (الأكثر شهرة)</Label>
               <Switch checked={editForm.isPopular} onCheckedChange={(v) => setEditForm({ ...editForm, isPopular: v })} />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+              <div>
+                <Label>المتابعة الأسبوعية</Label>
+                <p className="text-[11px] text-muted-foreground mt-0.5">تسمح للمشتركين بتسجيل متابعة كل أسبوع — تُحفظ مع باقي التعديلات</p>
+              </div>
+              <Switch checked={editForm.weeklyFollowUp} onCheckedChange={(v) => setEditForm({ ...editForm, weeklyFollowUp: v })} />
             </div>
             <div className="flex gap-3 pt-2">
               <Button onClick={saveEdit} disabled={editSaving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">{editSaving ? 'جاري الحفظ...' : 'حفظ التعديلات'}</Button>

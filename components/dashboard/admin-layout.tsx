@@ -29,6 +29,14 @@ import { useEffect, useState } from 'react';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { NotificationsBell } from '@/components/dashboard/notifications-bell';
 import { api } from '@/lib/api';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { User } from 'lucide-react';
 
 const navItems = [
   { href: '/admin/dashboard', label: 'الرئيسية', icon: LayoutDashboard },
@@ -237,19 +245,43 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-2">
               <ThemeToggle />
               <NotificationsBell />
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 bg-orange-500/20 rounded-xl flex items-center justify-center overflow-hidden text-orange-500 font-bold text-sm">
-                  {user?.avatar_url ? (
-                    <img src={user.avatar_url} alt={user.full_name || 'الأدمن'} className="w-full h-full object-cover" />
-                  ) : (
-                    (user?.full_name || '؟').trim().charAt(0)
-                  )}
-                </div>
-                <div className="hidden sm:flex flex-col leading-none">
-                  <span className="text-sm font-semibold">{user?.full_name || 'مدير النظام'}</span>
-                  <span className="text-[11px] text-muted-foreground">مدير النظام</span>
-                </div>
-              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button aria-label="قائمة الحساب" className="flex items-center gap-2 rounded-xl px-1.5 py-1 hover:bg-secondary/60 transition-colors text-right">
+                    <span className="w-8 h-8 bg-orange-500/20 rounded-xl flex items-center justify-center overflow-hidden text-orange-500 font-bold text-sm shrink-0">
+                      {user?.avatar_url ? (
+                        <img src={user.avatar_url} alt={user.full_name || 'الأدمن'} className="w-full h-full object-cover" />
+                      ) : (
+                        (user?.full_name || '؟').trim().charAt(0)
+                      )}
+                    </span>
+                    <span className="hidden sm:flex flex-col leading-none">
+                      <span className="text-sm font-semibold">{user?.full_name || 'مدير النظام'}</span>
+                      <span className="text-[11px] text-muted-foreground mt-1">مدير النظام</span>
+                    </span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-48">
+                  <div className="px-3 py-2">
+                    <p className="font-semibold text-foreground text-sm">{user?.full_name || 'مدير النظام'}</p>
+                    <p className="text-xs text-muted-foreground">مدير النظام</p>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => router.push('/admin/dashboard/settings?tab=general')}>
+                    <User className="w-4 h-4 ml-2" />
+                    الملف الشخصي
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/admin/dashboard/settings')}>
+                    <Settings className="w-4 h-4 ml-2" />
+                    الإعدادات
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-destructive" onClick={() => logoutFromApi(router)}>
+                    <LogOut className="w-4 h-4 ml-2" />
+                    تسجيل الخروج
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </header>

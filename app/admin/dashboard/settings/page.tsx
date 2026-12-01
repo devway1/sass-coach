@@ -15,6 +15,15 @@ import { Settings, Lock, Database, Bell, Users, CreditCard } from 'lucide-react'
 
 export default function AdminSettingsPage() {
   const [activeTab, setActiveTab] = useState('general');
+
+  // Deep-link support: the top-bar account menu links here with ?tab=<name>
+  // (e.g. «الملف الشخصي» lands on the general tab where the avatar lives).
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab && ['general', 'users', 'payment', 'email', 'security'].includes(tab)) {
+      setActiveTab(tab);
+    }
+  }, []);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);

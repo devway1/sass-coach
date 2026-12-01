@@ -31,6 +31,8 @@ const EMPTY_FORM = { nameAr: '', nameEn: '', muscleGroup: 'chest', imageStartUrl
 export default function AdminExerciseLibraryPage() {
   const [items, setItems] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -42,15 +44,19 @@ export default function AdminExerciseLibraryPage() {
   const [saving, setSaving] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const load = useCallback(async (q: string, g: string) => {
+  const PAGE_SIZE = 100;
+
+  const load = useCallback(async (q: string, g: string, p: number) => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ all: '1' });
+      const params = new URLSearchParams({ all: '1', page: String(p), limit: String(PAGE_SIZE) });
       if (q.trim()) params.set('search', q.trim());
       if (g) params.set('muscleGroup', g);
       const res = await api.get<any>(`/exercises-library?${params.toString()}`);
       setItems(Array.isArray(res?.items) ? res.items : []);
       setTotal(res?.total ?? 0);
+      setPages(res?.pages ?? 1);
+      setPage(res?.page ?? p);
       setCanManage(!!res?.canManage);
       setLoadError(false);
     } catch {
@@ -58,15 +64,24 @@ export default function AdminExerciseLibraryPage() {
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => { load('', ''); }, [load]);
+  useEffect(() => { load('', '', 1); }, [load]);
 
+  // A new search/filter always restarts from the first page.
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => load(search, group), 350);
+    timer.current = setTimeout(() => { setPage(1); load(search, group, 1); }, 350);
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [search, group, load]);
+
+  const goToPage = (p: number) => {
+    const next = Math.min(Math.max(1, p), pages);
+    if (next === page) return;
+    setPage(next);
+    load(search, group, next);
+  };
 
   const openCreate = () => { setEditingId(null); setForm(EMPTY_FORM); setEditorOpen(true); };
   const openEdit = (ex: Row) => {
@@ -215,6 +230,24 @@ export default function AdminExerciseLibraryPage() {
             </div>
           ))}
         </div>
+
+        {/* Pagination — the endpoint reports the true total; every exercise
+            in the library is reachable page by page. */}
+        {pages > 1 && (
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <p className="text-sm text-muted-foreground">
+              صفحة {page} من {pages} — إجمالي {total} تمرين
+            </p>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" className="rounded-lg" disabled={page <= 1 || loading} onClick={() => goToPage(page - 1)}>
+                السابق
+              </Button>
+              <Button variant="outline" size="sm" className="rounded-lg" disabled={page >= pages || loading} onClick={() => goToPage(page + 1)}>
+                التالي
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>

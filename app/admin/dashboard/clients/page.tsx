@@ -388,7 +388,7 @@ export default function AdminClientsPage() {
         )}
 
         {/* Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي العملاء</p>
             <p className="text-2xl font-black text-foreground">{clients.length}</p>
@@ -404,6 +404,11 @@ export default function AdminClientsPage() {
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">انضموا هذا الشهر</p>
             <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{joinedThisMonth}</p>
+          </div>
+          <div className="bg-card border border-border rounded-2xl p-4">
+            <p className="text-muted-foreground text-xs mb-1">غير مُسند</p>
+            {/* Same predicate as the coach column: «غير مُسند» ⇔ no coachId. */}
+            <p className="text-2xl font-black text-purple-600 dark:text-purple-400">{clients.filter(c => !c.coachId).length}</p>
           </div>
         </div>
 
