@@ -13,9 +13,7 @@ import {
   TrendingUp,
   Bell,
   CheckCircle2,
-  ArrowLeft,
   BarChart3,
-  UserPlus,
   Flame,
   Eye,
   AlertCircle,
@@ -191,19 +189,15 @@ export function CoachDashboardHome() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {/* Header — no «إضافة عميل» button: coaches cannot create accounts
+          (admin-only); the old button linked to /coach/clients/new, a route
+          that never existed (404). */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-foreground">لوحة المدرب</h1>
           <p className="text-muted-foreground text-sm mt-0.5">{todayLabel}</p>
           <div className="mt-2">{loading && <LoadingNote />}</div>
         </div>
-        <Link href="/coach/clients/new">
-          <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl shadow-lg shadow-orange-500/25">
-            <UserPlus className="w-4 h-4 ml-2" />
-            إضافة عميل
-          </Button>
-        </Link>
       </div>
 
       {error && (
@@ -297,19 +291,15 @@ export function CoachDashboardHome() {
         </div>
       </div>
 
-      {/* Clients Table */}
+      {/* Clients Table — the table below already lists all of the coach's
+          clients; the old «عرض الكل» link pointed at /coach/clients, a route
+          that never existed (404), so it was removed. */}
       <div className="dashboard-section">
         <div className="flex items-center justify-between mb-5">
           <h3 className="font-bold text-foreground flex items-center gap-2">
             <Users className="w-5 h-5 text-orange-500" />
             قائمة العملاء
           </h3>
-          <Link href="/coach/clients">
-            <Button variant="ghost" size="sm" className="text-xs text-orange-500 hover:text-orange-600 dark:text-orange-400 h-7">
-              عرض الكل
-              <ArrowLeft className="w-3 h-3 mr-1" />
-            </Button>
-          </Link>
         </div>
 
         <div className="overflow-x-auto">

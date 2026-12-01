@@ -531,7 +531,7 @@ export default function ProgressPage() {
                       <img src={photo.url} alt={PHOTO_TYPE_LABELS[photo.type] || photo.type} className="w-full aspect-square object-cover" />
                       <figcaption className="p-2 flex items-center justify-between text-xs">
                         <span className="font-bold text-foreground">{PHOTO_TYPE_LABELS[photo.type] || photo.type}</span>
-                        <span className="text-muted-foreground">{new Date(photo.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}</span>
+                        <span className="text-muted-foreground">{formatShortDate(photo.createdAt)}</span>
                       </figcaption>
                     </figure>
                   ))}

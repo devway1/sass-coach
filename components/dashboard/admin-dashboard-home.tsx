@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, formatShortDate } from '@/lib/utils';
 import {
   Users,
   DollarSign,
@@ -238,7 +238,7 @@ export function AdminDashboardHome() {
                 <ShieldCheck className="w-5 h-5 text-orange-500" />
                 أداء المدربين
               </h3>
-              <Link href="/admin/coaches">
+              <Link href="/admin/dashboard/coaches">
                 <Button variant="ghost" size="sm" className="text-xs text-orange-500 h-7">عرض الكل</Button>
               </Link>
             </div>
@@ -279,7 +279,7 @@ export function AdminDashboardHome() {
               <Users className="w-5 h-5 text-orange-500" />
               أحدث التسجيلات
             </h3>
-            <Link href="/admin/clients">
+            <Link href="/admin/dashboard/clients">
               <Button variant="ghost" size="sm" className="text-xs text-orange-500 h-7">عرض الكل</Button>
             </Link>
           </div>
@@ -302,7 +302,7 @@ export function AdminDashboardHome() {
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold text-foreground text-sm">{u.fullName}</div>
                   <div className="text-xs text-muted-foreground">
-                    {u.createdAt ? new Date(u.createdAt).toLocaleDateString('ar-EG-u-nu-latn') : ''}
+                    {formatShortDate(u.createdAt)}
                   </div>
                 </div>
                 <div className="text-right shrink-0">
@@ -328,10 +328,10 @@ export function AdminDashboardHome() {
       {/* Quick Admin Actions */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { href: '/admin/clients', icon: Users, label: 'إدارة العملاء', color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' },
-          { href: '/admin/coaches', icon: UserCheck, label: 'إدارة المدربين', color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-500/10' },
-          { href: '/admin/packages', icon: Package, label: 'إدارة الباقات', color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-500/10' },
-          { href: '/admin/payments', icon: DollarSign, label: 'المدفوعات', color: 'text-purple-500', bg: 'bg-purple-50 dark:bg-purple-500/10' },
+          { href: '/admin/dashboard/clients', icon: Users, label: 'إدارة العملاء', color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' },
+          { href: '/admin/dashboard/coaches', icon: UserCheck, label: 'إدارة المدربين', color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-500/10' },
+          { href: '/admin/dashboard/packages', icon: Package, label: 'إدارة الباقات', color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-500/10' },
+          { href: '/admin/dashboard/payments', icon: DollarSign, label: 'المدفوعات', color: 'text-purple-500', bg: 'bg-purple-50 dark:bg-purple-500/10' },
         ].map((action, i) => (
           <Link key={i} href={action.href}>
             <div className={cn(
