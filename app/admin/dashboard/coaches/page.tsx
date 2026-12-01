@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { Users, Search, Plus, MoreVertical, Star, Users2, TrendingUp } from 'lucide-react';
@@ -41,6 +42,7 @@ type CoachRow = {
   rating: number;
   experienceYears: number;
   isAcceptingClients: boolean;
+  canDevelopLibrary: boolean;
   status: string;
   role?: string;
   joinDate: string;
@@ -56,6 +58,7 @@ function mapCoach(u: any): CoachRow {
     rating: u.coachProfile?.rating ?? 0,
     experienceYears: u.coachProfile?.experienceYears ?? 0,
     isAcceptingClients: u.coachProfile?.isAcceptingClients ?? true,
+    canDevelopLibrary: u.coachProfile?.canDevelopLibrary ?? false,
     status: u.isActive ? 'active' : 'inactive',
     role: u.role || 'COACH',
     joinDate: (u.createdAt || '').slice(0, 10),
@@ -102,6 +105,19 @@ export default function AdminCoachesPage() {
       return;
     }
     setCoaches((prev) => prev.map((c) => (c.id === coach.id ? { ...c, status: next } : c)));
+  };
+
+  /** Owner-granted «تطوير المكتبة» permission (spec item 18): only the admin
+   *  route may set it — the coach self-service route strips the field. */
+  const handleToggleLibrary = async (coach: CoachRow, value: boolean) => {
+    try {
+      await api.patch(`/coaches/${coach.id}/profile`, { canDevelopLibrary: value });
+      toast.success(value ? 'تم منح صلاحية تطوير المكتبة' : 'تم سحب صلاحية تطوير المكتبة');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الصلاحية');
+      return;
+    }
+    setCoaches((prev) => prev.map((c) => (c.id === coach.id ? { ...c, canDevelopLibrary: value } : c)));
   };
 
   const ROLE_OPTIONS = [
@@ -385,6 +401,14 @@ export default function AdminCoachesPage() {
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">قبول عملاء جدد</span>
                   <span className="font-bold text-foreground">{coach.isAcceptingClients ? 'نعم' : 'لا'}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm gap-2">
+                  <span className="text-muted-foreground">صلاحية تطوير مكتبة التمارين</span>
+                  <Switch
+                    checked={coach.canDevelopLibrary}
+                    onCheckedChange={(v) => handleToggleLibrary(coach, v)}
+                    aria-label="صلاحية تطوير المكتبة"
+                  />
                 </div>
               </div>
 

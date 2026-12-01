@@ -17,6 +17,7 @@ type AchievementRow = {
   earned: boolean;
   earnedDate?: string;
   points: number;
+  progress?: { current: number; target: number; met: boolean } | null;
 };
 
 const iconMap: Record<string, string> = {
@@ -80,6 +81,17 @@ function AchievementCard({ achievement }: { achievement: AchievementRow }) {
       <h3 className="font-bold text-foreground mb-2">{achievement.title}</h3>
       <p className="text-sm text-muted-foreground mb-4">{achievement.description}</p>
 
+      {/* Real progress toward the target for auto-earned achievements */}
+      {!achievement.earned && achievement.progress && achievement.progress.target > 0 && (
+        <div className="mb-4 space-y-1.5">
+          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>تقدمك</span>
+            <span className="font-bold text-foreground">{achievement.progress.current} / {achievement.progress.target}</span>
+          </div>
+          <CustomProgress value={(achievement.progress.current / achievement.progress.target) * 100} />
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">
           +{achievement.points} نقطة
@@ -98,6 +110,7 @@ function AchievementCard({ achievement }: { achievement: AchievementRow }) {
 
 export default function AchievementsPage() {
   const [list, setList] = useState<AchievementRow[]>([]);
+  const [apiPoints, setApiPoints] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -106,27 +119,38 @@ export default function AchievementsPage() {
     setLoading(true);
     setLoadError(false);
     try {
-      const all = await api.get<any[]>('/achievements', { auth: false });
-      if (!Array.isArray(all)) throw new Error('bad shape');
-      const earnedMap = new Map<string, string>();
+      // Primary source: /achievements/mine returns definitions WITH earned
+      // state, per-achievement progress and total points in one call.
       if (tokenStore.access) {
-        const mine = await api.get<any[]>('/achievements/mine');
-        if (Array.isArray(mine)) {
-          mine.forEach((m: any) => {
-            const aid = m.achievement?.id || m.achievementId;
-            if (aid) earnedMap.set(aid, m.earnedAt ? String(m.earnedAt).slice(0, 10) : '');
-          });
+        const mine = await api.get<any>('/achievements/mine');
+        if (mine && Array.isArray(mine.definitions)) {
+          setApiPoints(typeof mine.totalPoints === 'number' ? mine.totalPoints : null);
+          setList(mine.definitions.map((d: any) => ({
+            id: d.id,
+            title: d.title || '',
+            description: d.description || '',
+            icon: mapIcon(d.icon),
+            type: d.type || 'milestone',
+            earned: !!d.earned,
+            earnedDate: d.earnedAt ? String(d.earnedAt).slice(0, 10) : undefined,
+            points: d.points ?? 0,
+            progress: d.progress ?? null,
+          })));
+          return;
         }
       }
+      // Fallback (logged out / older API): plain definitions, nothing earned.
+      const all = await api.get<any[]>('/achievements', { auth: false });
+      if (!Array.isArray(all)) throw new Error('bad shape');
       setList(all.map((a: any) => ({
         id: a.id,
         title: a.title || '',
         description: a.description || '',
         icon: mapIcon(a.icon),
         type: a.type || 'milestone',
-        earned: earnedMap.has(a.id),
-        earnedDate: earnedMap.get(a.id) || undefined,
+        earned: false,
         points: a.points ?? 0,
+        progress: null,
       })));
     } catch {
       setLoadError(true);
@@ -142,7 +166,7 @@ export default function AchievementsPage() {
   }, [load, reloadKey]);
 
   const earnedCount = list.filter((a) => a.earned).length;
-  const totalPoints = list
+  const totalPoints = apiPoints ?? list
     .filter((a) => a.earned)
     .reduce((sum, a) => sum + a.points, 0);
   const completionPct = list.length > 0 ? Math.round((earnedCount / list.length) * 100) : 0;

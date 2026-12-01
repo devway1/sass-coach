@@ -28,6 +28,9 @@ export default function AdminSettingsPage() {
     description: '',
     maintenanceMode: false,
   });
+  // Owner payment numbers (spec item 14) — shown to trainees at checkout.
+  const [payNumbers, setPayNumbers] = useState({ vodafone: '', instapay: '' });
+  const [savingPay, setSavingPay] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +56,10 @@ export default function AdminSettingsPage() {
             description: str(obj.description ?? obj.platformDescription),
             maintenanceMode: obj.maintenanceMode === true || obj.maintenanceMode === 'true',
           });
+          setPayNumbers({
+            vodafone: str(obj.payment_vodafone_number),
+            instapay: str(obj.payment_instapay_number),
+          });
           setLoaded(true);
         }
       } catch {
@@ -63,6 +70,25 @@ export default function AdminSettingsPage() {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  const handleSavePayNumbers = async () => {
+    if (!loaded) {
+      toast.error('تعذر تحميل الإعدادات من الخادم — لا يمكن الحفظ الآن');
+      return;
+    }
+    setSavingPay(true);
+    try {
+      await api.put('/settings', {
+        payment_vodafone_number: payNumbers.vodafone.trim(),
+        payment_instapay_number: payNumbers.instapay.trim(),
+      });
+      toast.success('تم حفظ أرقام الدفع — ستظهر للمتدربين عند الاشتراك');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ أرقام الدفع');
+    } finally {
+      setSavingPay(false);
+    }
+  };
 
   const handleSaveGeneral = async () => {
     if (!loaded) {
@@ -222,40 +248,43 @@ export default function AdminSettingsPage() {
             <div className="bg-card border border-border rounded-2xl p-6 space-y-6">
               <h2 className="font-bold text-foreground text-lg flex items-center gap-2">
                 <CreditCard className="w-5 h-5 text-orange-500" />
-                إعدادات الدفع
+                أرقام استقبال المدفوعات
               </h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                هذه أرقامك أنت (مالك المنصة) — تظهر للمتدرب عند الاشتراك ليحوّل عليها قيمة خطته ثم يرفع صورة الإثبات،
+                وأنت تؤكد أو ترفض من صفحة المدفوعات. اترك أي رقم فارغاً لإخفاء وسيلته عن المتدربين.
+              </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">مفتاح Stripe العام</Label>
-                  <Input placeholder="pk_live_..." type="password" className="rounded-lg" />
+                  <Label className="text-sm font-medium">رقم فودافون كاش</Label>
+                  <Input
+                    dir="ltr"
+                    inputMode="tel"
+                    placeholder="01xxxxxxxxx"
+                    value={payNumbers.vodafone}
+                    onChange={(e) => setPayNumbers({ ...payNumbers, vodafone: e.target.value })}
+                    className="rounded-lg"
+                  />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">مفتاح Stripe الخاص</Label>
-                  <Input placeholder="sk_live_..." type="password" className="rounded-lg" />
+                  <Label className="text-sm font-medium">رقم / عنوان إنستا باي</Label>
+                  <Input
+                    dir="ltr"
+                    placeholder="01xxxxxxxxx أو العنوان"
+                    value={payNumbers.instapay}
+                    onChange={(e) => setPayNumbers({ ...payNumbers, instapay: e.target.value })}
+                    className="rounded-lg"
+                  />
                 </div>
               </div>
 
-              <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
-                    <p className="font-medium text-foreground">تفعيل الدفع</p>
-                    <p className="text-xs text-muted-foreground mt-1">السماح بالمدفوعات على المنصة</p>
-                  </div>
-                  <Switch defaultChecked />
-                </div>
-
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
-                    <p className="font-medium text-foreground">طلب الفاتورة</p>
-                    <p className="text-xs text-muted-foreground mt-1">إرسال فاتورة عند كل عملية دفع</p>
-                  </div>
-                  <Switch defaultChecked />
-                </div>
-              </div>
-
-              <Button className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
-                حفظ إعدادات الدفع
+              <Button
+                onClick={handleSavePayNumbers}
+                disabled={savingPay || !loaded}
+                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+              >
+                {savingPay ? 'جاري الحفظ...' : 'حفظ أرقام الدفع'}
               </Button>
             </div>
           </TabsContent>

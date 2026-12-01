@@ -8,7 +8,9 @@ import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { CreditCard, Search, Download, CheckCircle2 } from 'lucide-react';
+import { CreditCard, Search, Download, CheckCircle2, XCircle, ImageIcon } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 import { getPaymentMethodLabel, formatShortDate } from '@/lib/utils';
 import {
   AlertDialog,
@@ -28,6 +30,9 @@ type PaymentRow = {
   client: string;
   email: string;
   package: string;
+  coach: string;
+  proofImageUrl: string;
+  rejectionReason: string;
   amount: number;
   currency: string;
   status: PaymentStatus;
@@ -59,6 +64,9 @@ export default function AdminPaymentsPage() {
   const [filterStatus, setFilterStatus] = useState('all');
   const [confirmTarget, setConfirmTarget] = useState<PaymentRow | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [rejectTarget, setRejectTarget] = useState<PaymentRow | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,6 +80,9 @@ export default function AdminPaymentsPage() {
             client: p.trainee?.fullName || '—',
             email: p.trainee?.email || '',
             package: p.subscription?.package?.name || '—',
+            coach: p.subscription?.coach?.fullName || '—',
+            proofImageUrl: p.proofImageUrl || '',
+            rejectionReason: p.rejectionReason || '',
             amount: Number(p.amount) || 0,
             currency: p.currency === 'SAR' || !p.currency ? 'ر.س' : p.currency,
             status: normalizeStatus(p.status),
@@ -104,6 +115,26 @@ export default function AdminPaymentsPage() {
     setPayments((prev) => prev.map((p) => (p.id === confirmTarget.id ? { ...p, status: 'CONFIRMED' as PaymentStatus } : p)));
     setConfirming(false);
     setConfirmTarget(null);
+  };
+
+  /** Reject with a mandatory reason — the trainee sees it and can re-upload
+   *  a corrected proof or switch plans (subscription stays PENDING). */
+  const handleRejectPayment = async () => {
+    if (!rejectTarget) return;
+    const reason = rejectReason.trim();
+    if (reason.length < 2) { toast.error('اكتب سبب الرفض أولاً — سيصل للمتدرب كما هو'); return; }
+    setRejecting(true);
+    try {
+      await api.post(`/payments/${rejectTarget.id}/reject`, { reason });
+      toast.success('تم رفض الدفع وإبلاغ المتدرب بالسبب');
+      setPayments((prev) => prev.map((p) => (p.id === rejectTarget.id ? { ...p, status: 'FAILED' as PaymentStatus, rejectionReason: reason } : p)));
+      setRejectTarget(null);
+      setRejectReason('');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر رفض الدفع');
+    } finally {
+      setRejecting(false);
+    }
   };
 
   const filteredPayments = payments.filter(payment => {
@@ -206,8 +237,10 @@ export default function AdminPaymentsPage() {
                   <th className="px-6 py-3 text-right font-semibold text-foreground">رقم المعاملة</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">العميل</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">الباقة</th>
+                  <th className="px-6 py-3 text-right font-semibold text-foreground">المدرب المختار</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">المبلغ</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">الطريقة</th>
+                  <th className="px-6 py-3 text-right font-semibold text-foreground">الإثبات</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">التاريخ</th>
                   <th className="px-6 py-3 text-right font-semibold text-foreground">الحالة</th>
                   <th className="px-6 py-3 text-center font-semibold text-foreground">الإجراء</th>
@@ -216,7 +249,7 @@ export default function AdminPaymentsPage() {
               <tbody className="divide-y divide-border">
                 {filteredPayments.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-6 py-10 text-center text-muted-foreground">
+                    <td colSpan={10} className="px-6 py-10 text-center text-muted-foreground">
                       {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا توجد معاملات لعرضها'}
                     </td>
                   </tr>
@@ -226,24 +259,49 @@ export default function AdminPaymentsPage() {
                     <td className="px-6 py-4 font-mono text-xs text-muted-foreground">{payment.transactionId}</td>
                     <td className="px-6 py-4 font-medium text-foreground">{payment.client}</td>
                     <td className="px-6 py-4 text-muted-foreground">{payment.package}</td>
+                    <td className="px-6 py-4 text-muted-foreground">{payment.coach}</td>
                     <td className="px-6 py-4 font-bold text-foreground">{payment.amount} {payment.currency}</td>
                     <td className="px-6 py-4 text-muted-foreground text-sm">{payment.method}</td>
+                    <td className="px-6 py-4">
+                      {payment.proofImageUrl ? (
+                        <a href={payment.proofImageUrl} target="_blank" rel="noreferrer" title="فتح إثبات التحويل بحجم كامل">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={payment.proofImageUrl} alt="إثبات التحويل" className="w-11 h-11 rounded-lg object-cover border border-border hover:ring-2 hover:ring-orange-500/50" />
+                        </a>
+                      ) : (
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground"><ImageIcon className="w-3.5 h-3.5" /> لا يوجد</span>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-muted-foreground">{payment.date}</td>
                     <td className="px-6 py-4">
                       <Badge className={STATUS_META[payment.status].className}>
                         {STATUS_META[payment.status].label}
                       </Badge>
+                      {payment.status === 'FAILED' && payment.rejectionReason && (
+                        <p className="text-[11px] text-red-600 dark:text-red-400 mt-1 max-w-[160px]">سبب الرفض: {payment.rejectionReason}</p>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-center">
                       {payment.status === 'PENDING' ? (
-                        <Button
-                          size="sm"
-                          onClick={() => setConfirmTarget(payment)}
-                          className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
-                        >
-                          <CheckCircle2 className="w-4 h-4 ml-1" />
-                          تأكيد الدفع
-                        </Button>
+                        <div className="flex items-center justify-center gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => setConfirmTarget(payment)}
+                            className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                          >
+                            <CheckCircle2 className="w-4 h-4 ml-1" />
+                            تأكيد
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => { setRejectTarget(payment); setRejectReason(''); }}
+                            className="rounded-lg text-red-600 border-red-300 hover:bg-red-50 dark:text-red-400 dark:border-red-500/40 dark:hover:bg-red-500/10"
+                          >
+                            <XCircle className="w-4 h-4 ml-1" />
+                            رفض
+                          </Button>
+                        </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
@@ -274,6 +332,44 @@ export default function AdminPaymentsPage() {
               className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
             >
               {confirming ? 'جاري التأكيد...' : 'تأكيد الدفع'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Reject payment dialog — reason is mandatory and reaches the trainee */}
+      <AlertDialog open={!!rejectTarget} onOpenChange={(o) => { if (!o) setRejectTarget(null); }}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>رفض الدفع</AlertDialogTitle>
+            <AlertDialogDescription>
+              سيتم رفض دفع {rejectTarget?.client || ''} ({rejectTarget?.amount} {rejectTarget?.currency}) وإبلاغ المتدرب بالسبب.
+              يبقى اشتراكه «قيد الانتظار» ليتمكن من إعادة رفع إثبات صحيح أو تغيير الخطة.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {rejectTarget?.proofImageUrl && (
+            <a href={rejectTarget.proofImageUrl} target="_blank" rel="noreferrer" className="block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={rejectTarget.proofImageUrl} alt="إثبات التحويل" className="w-full max-h-56 object-contain rounded-xl border border-border bg-secondary/30" />
+            </a>
+          )}
+          <div className="space-y-2">
+            <Label className="font-semibold">سبب الرفض *</Label>
+            <Textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="مثال: الإيصال غير واضح، أو المبلغ المحوّل أقل من قيمة الخطة…"
+              rows={3}
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-lg" disabled={rejecting}>إلغاء</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleRejectPayment(); }}
+              disabled={rejecting}
+              className="bg-red-500 hover:bg-red-600 text-white rounded-lg"
+            >
+              {rejecting ? 'جاري الرفض...' : 'رفض الدفع'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

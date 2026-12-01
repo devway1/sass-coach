@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
+import { ExportPdfButton, PlanPdfViewer, PlanPrintStyles } from '@/components/dashboard/plan-pdf';
 import {
   Utensils,
   Plus,
@@ -47,6 +48,7 @@ type PlanRow = {
   fats: number;
   startDate: string;
   endDate: string;
+  pdfUrl: string;
   meals: MealRow[];
 };
 
@@ -136,6 +138,7 @@ export default function NutritionPage() {
           fats: active.fatsG ?? 0,
           startDate: active.startDate ? String(active.startDate).slice(0, 10) : '',
           endDate: active.endDate ? String(active.endDate).slice(0, 10) : '',
+          pdfUrl: active.pdfUrl || '',
           meals: Array.isArray(active.meals)
             ? active.meals.map((m: any) => ({
                 id: m.id,
@@ -191,14 +194,18 @@ export default function NutritionPage() {
             <p className="text-muted-foreground text-sm mt-0.5">خطتك الغذائية الحالية والوجبات</p>
             {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
-          <Button
-            onClick={() => toast.info('لطلب تعديل على خطتك الغذائية، راسل مدربك من صفحة الرسائل')}
-            className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25"
-          >
-            <Plus className="w-4 h-4 ml-2" />
-            طلب تعديل
-          </Button>
+          <div className="flex items-center gap-2">
+            {plan && <ExportPdfButton className="rounded-xl h-11 print:hidden" />}
+            <Button
+              onClick={() => toast.info('لطلب تعديل على خطتك الغذائية، راسل مدربك من صفحة الرسائل')}
+              className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25"
+            >
+              <Plus className="w-4 h-4 ml-2" />
+              طلب تعديل
+            </Button>
+          </div>
         </div>
+        <PlanPrintStyles />
 
         {loadError ? (
           <div className="bg-card border border-border rounded-2xl p-8 text-center space-y-3">
@@ -226,7 +233,8 @@ export default function NutritionPage() {
             </TabsList>
 
             {/* Current Plan Tab */}
-            <TabsContent value="current-plan" className="space-y-6 mt-6">
+            <TabsContent value="current-plan" className="space-y-6 mt-6" data-print-area>
+              {plan.pdfUrl && <PlanPdfViewer pdfUrl={plan.pdfUrl} title="نسخة PDF من خطتك الغذائية" />}
               <div className="bg-card border border-border rounded-2xl p-6">
                 <div className="flex items-start justify-between mb-6">
                   <div>

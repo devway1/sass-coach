@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { Check } from 'lucide-react';
 import { MoreVertical, Plus, Box } from 'lucide-react';
 import {
@@ -81,6 +82,23 @@ export default function AdminPackagesPage() {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  /** Weekly follow-up rides as a reserved marker inside features[] — toggling
+   *  it here decides whether subscribers may record weekly check-ins. */
+  const handleToggleWeeklyFollowUp = async (pkg: PackageRow) => {
+    const has = pkg.features.includes('weeklyFollowUp');
+    const features = has
+      ? pkg.features.filter((f) => f !== 'weeklyFollowUp')
+      : [...pkg.features, 'weeklyFollowUp'];
+    try {
+      await api.patch(`/packages/${pkg.id}`, { features });
+      toast.success(has ? 'تم إيقاف المتابعة الأسبوعية لهذه الباقة' : 'تم تفعيل المتابعة الأسبوعية لهذه الباقة');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الباقة');
+      return;
+    }
+    setPackages((prev) => prev.map((x) => (x.id === pkg.id ? { ...x, features } : x)));
+  };
 
   const handleToggleActive = async (pkg: PackageRow) => {
     try {
@@ -282,14 +300,27 @@ export default function AdminPackagesPage() {
                 <p className="text-xs text-muted-foreground mt-1">لمدة {pkg.duration} {pkg.duration === 1 ? 'شهر' : 'أشهر'}</p>
               </div>
 
-              {/* Features */}
+              {/* Features (the weeklyFollowUp marker is a flag, not a bullet) */}
               <div className="mb-4 space-y-2">
-                {pkg.features.map((feature, i) => (
+                {pkg.features.filter((f) => f !== 'weeklyFollowUp').map((feature, i) => (
                   <div key={i} className="flex items-start gap-2 text-sm">
                     <Check className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
                     <span className="text-foreground">{feature}</span>
                   </div>
                 ))}
+              </div>
+
+              {/* Weekly follow-up toggle */}
+              <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30 mb-4">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">المتابعة الأسبوعية</p>
+                  <p className="text-[11px] text-muted-foreground">تسمح للمشتركين بتسجيل متابعة كل أسبوع</p>
+                </div>
+                <Switch
+                  checked={pkg.features.includes('weeklyFollowUp')}
+                  onCheckedChange={() => handleToggleWeeklyFollowUp(pkg)}
+                  aria-label="تفعيل المتابعة الأسبوعية"
+                />
               </div>
 
               {/* Stats */}
@@ -300,7 +331,7 @@ export default function AdminPackagesPage() {
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">عدد المزايا</span>
-                  <span className="font-bold text-foreground">{pkg.features.length}</span>
+                  <span className="font-bold text-foreground">{pkg.features.filter((f) => f !== 'weeklyFollowUp').length}</span>
                 </div>
               </div>
 

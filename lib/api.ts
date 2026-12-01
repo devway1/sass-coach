@@ -228,6 +228,14 @@ export interface CoachTrainee {
   avatarUrl?: string | null;
   role: string;
   traineeProfile?: Record<string, any> | null;
+  /** Profile completeness for the «بيانات ناقصة» coach flag (spec item 7). */
+  dataCompleteness?: {
+    percent: number;
+    isComplete: boolean;
+    missingEssential: string[];
+    missingOther: string[];
+    pledged: boolean;
+  } | null;
 }
 
 /** A weekly check-in as returned by GET /check-ins (photos included by the API). */

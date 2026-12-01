@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { PdfPlanField } from '@/components/dashboard/library-picker';
 import { Utensils, Search, Plus, MoreVertical, Calendar, Apple, Trash2, Pencil, Clock } from 'lucide-react';
 import {
   DropdownMenu,
@@ -68,6 +69,7 @@ type PlanForm = {
   status: PlanStatus;
   startDate: string;
   endDate: string;
+  pdfUrl: string;
 };
 
 const STATUS_LABELS: Record<PlanStatus, string> = {
@@ -134,6 +136,7 @@ function planToDrafts(p: any): { form: PlanForm; meals: MealDraft[] } {
       status: (p.status as PlanStatus) || 'ACTIVE',
       startDate: (p.startDate || '').slice(0, 10),
       endDate: (p.endDate || '').slice(0, 10),
+      pdfUrl: p.pdfUrl || '',
     },
     meals: (p.meals || []).map((m: any) => ({
       name: m.name || '',
@@ -171,7 +174,7 @@ export default function CoachNutritionPlansPage() {
   const [editorLoading, setEditorLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<PlanForm>({
-    title: '', description: '', traineeId: '', status: 'ACTIVE', startDate: '', endDate: '',
+    title: '', description: '', traineeId: '', status: 'ACTIVE', startDate: '', endDate: '', pdfUrl: '',
   });
   const [meals, setMeals] = useState<MealDraft[]>([emptyMeal('الإفطار')]);
 
@@ -227,7 +230,7 @@ export default function CoachNutritionPlansPage() {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm({ title: '', description: '', traineeId: '', status: 'ACTIVE', startDate: '', endDate: '' });
+    setForm({ title: '', description: '', traineeId: '', status: 'ACTIVE', startDate: '', endDate: '', pdfUrl: '' });
     setMeals([emptyMeal('الإفطار')]);
     setEditorOpen(true);
   };
@@ -300,6 +303,7 @@ export default function CoachNutritionPlansPage() {
       fatsG: Math.round(totals.fatsG * 10) / 10,
       meals: mealsPayload,
     };
+    payload.pdfUrl = form.pdfUrl || null;
     if (form.startDate) payload.startDate = new Date(form.startDate).toISOString();
     if (form.endDate) payload.endDate = new Date(form.endDate).toISOString();
     if (!editingId) payload.traineeId = form.traineeId;
@@ -535,6 +539,9 @@ export default function CoachNutritionPlansPage() {
                   className="rounded-lg"
                   rows={2}
                 />
+              </div>
+              <div className="md:col-span-2">
+                <PdfPlanField pdfUrl={form.pdfUrl} onChange={(url) => setForm({ ...form, pdfUrl: url })} label="نسخة PDF من الخطة الغذائية (اختياري)" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="np-status" className="text-sm font-medium">الحالة</Label>

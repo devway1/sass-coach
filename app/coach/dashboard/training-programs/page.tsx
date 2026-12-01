@@ -10,7 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Dumbbell, Search, Plus, MoreVertical, Calendar, Trash2, Pencil } from 'lucide-react';
+import { Dumbbell, Search, Plus, MoreVertical, Calendar, Trash2, Pencil, BookOpen } from 'lucide-react';
+import { LibraryExercisePicker, PdfPlanField, muscleLabel, type LibraryExercise } from '@/components/dashboard/library-picker';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,6 +53,8 @@ type ExerciseDraft = {
   muscleGroupsText: string;
   notes: string;
   videoUrl: string;
+  imageUrl: string;
+  libraryExerciseId: string;
 };
 
 type DayDraft = {
@@ -68,6 +71,7 @@ type PlanForm = {
   daysPerWeek: string;
   startDate: string;
   endDate: string;
+  pdfUrl: string;
 };
 
 const STATUS_LABELS: Record<PlanStatus, string> = {
@@ -85,7 +89,7 @@ const STATUS_BADGE: Record<PlanStatus, string> = {
 /* --------------------------------- helpers -------------------------------- */
 
 const emptyExercise = (): ExerciseDraft => ({
-  name: '', sets: '3', reps: '12', restSeconds: '60', muscleGroupsText: '', notes: '', videoUrl: '',
+  name: '', sets: '3', reps: '12', restSeconds: '60', muscleGroupsText: '', notes: '', videoUrl: '', imageUrl: '', libraryExerciseId: '',
 });
 
 const emptyDay = (name = ''): DayDraft => ({ name, focus: '', exercises: [emptyExercise()] });
@@ -116,6 +120,7 @@ function planToDrafts(p: any): { form: PlanForm; days: DayDraft[] } {
       daysPerWeek: String(p.daysPerWeek ?? (p.days?.length || 4)),
       startDate: (p.startDate || '').slice(0, 10),
       endDate: (p.endDate || '').slice(0, 10),
+      pdfUrl: p.pdfUrl || '',
     },
     days: (p.days || []).map((d: any) => ({
       name: d.name || '',
@@ -128,6 +133,8 @@ function planToDrafts(p: any): { form: PlanForm; days: DayDraft[] } {
         muscleGroupsText: Array.isArray(e.muscleGroups) ? e.muscleGroups.join('، ') : '',
         notes: e.notes || '',
         videoUrl: e.videoUrl || '',
+        imageUrl: e.imageUrl || '',
+        libraryExerciseId: e.libraryExerciseId || '',
       })),
     })),
   };
@@ -153,8 +160,9 @@ export default function CoachTrainingProgramsPage() {
   const [editorLoading, setEditorLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<PlanForm>({
-    title: '', description: '', traineeId: '', status: 'ACTIVE', daysPerWeek: '4', startDate: '', endDate: '',
+    title: '', description: '', traineeId: '', status: 'ACTIVE', daysPerWeek: '4', startDate: '', endDate: '', pdfUrl: '',
   });
+  const [pickerTarget, setPickerTarget] = useState<{ day: number; ex: number } | null>(null);
   const [days, setDays] = useState<DayDraft[]>([emptyDay('اليوم الأول')]);
 
   useEffect(() => {
@@ -186,7 +194,7 @@ export default function CoachTrainingProgramsPage() {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm({ title: '', description: '', traineeId: '', status: 'ACTIVE', daysPerWeek: '4', startDate: '', endDate: '' });
+    setForm({ title: '', description: '', traineeId: '', status: 'ACTIVE', daysPerWeek: '4', startDate: '', endDate: '', pdfUrl: '' });
     setDays([emptyDay('اليوم الأول')]);
     setEditorOpen(true);
   };
@@ -243,6 +251,8 @@ export default function CoachTrainingProgramsPage() {
               .filter(Boolean),
             notes: e.notes.trim() || undefined,
             videoUrl: e.videoUrl.trim() || undefined,
+            imageUrl: e.imageUrl.trim() || undefined,
+            libraryExerciseId: e.libraryExerciseId || undefined,
             sortOrder: j,
           })),
       }));
@@ -253,6 +263,7 @@ export default function CoachTrainingProgramsPage() {
       status: form.status,
       daysPerWeek: Math.min(7, Math.max(1, Math.round(Number(form.daysPerWeek) || daysPayload.length || 1))),
       days: daysPayload,
+      pdfUrl: form.pdfUrl || null,
     };
     if (form.startDate) payload.startDate = new Date(form.startDate).toISOString();
     if (form.endDate) payload.endDate = new Date(form.endDate).toISOString();
@@ -506,6 +517,9 @@ export default function CoachTrainingProgramsPage() {
                   />
                 </div>
               </div>
+              <div className="md:col-span-2">
+                <PdfPlanField pdfUrl={form.pdfUrl} onChange={(url) => setForm({ ...form, pdfUrl: url })} label="نسخة PDF من البرنامج (اختياري)" />
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <Label htmlFor="wp-start" className="text-sm font-medium">تاريخ البدء</Label>
@@ -590,6 +604,17 @@ export default function CoachTrainingProgramsPage() {
                           />
                           <Button
                             type="button"
+                            variant="outline"
+                            size="sm"
+                            className="rounded-lg h-9 shrink-0 text-xs"
+                            onClick={() => setPickerTarget({ day: di, ex: ei })}
+                            title="اختيار من مكتبة التمارين المرجعية"
+                          >
+                            <BookOpen className="w-3.5 h-3.5 ml-1" />
+                            المكتبة
+                          </Button>
+                          <Button
+                            type="button"
                             variant="ghost"
                             size="sm"
                             className="rounded-lg h-9 w-9 p-0 shrink-0"
@@ -605,6 +630,9 @@ export default function CoachTrainingProgramsPage() {
                             <Trash2 className="w-4 h-4 text-destructive" />
                           </Button>
                         </div>
+                        {ex.libraryExerciseId && (
+                          <p className="text-[11px] text-green-600 dark:text-green-400 font-semibold">✓ من مكتبة التمارين — الصورة والاسم جاهزان، ويمكنك تعديل الصورة لهذه الخطة فقط بالأسفل</p>
+                        )}
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                           <div className="space-y-1">
                             <Label className="text-[11px] text-muted-foreground">المجموعات</Label>
@@ -658,6 +686,19 @@ export default function CoachTrainingProgramsPage() {
                             dir="ltr"
                           />
                         </div>
+                        <div className="flex items-center gap-2">
+                          {ex.imageUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={ex.imageUrl} alt={ex.name} className="w-11 h-11 rounded-lg object-cover border border-border shrink-0" />
+                          )}
+                          <Input
+                            placeholder="رابط صورة التمرين (اختياري — تُجلب تلقائياً من المكتبة ويمكن تغييرها لهذه الخطة)"
+                            value={ex.imageUrl}
+                            onChange={(e) => updateExercise(di, ei, { imageUrl: e.target.value })}
+                            className={numInputCls + ' w-full flex-1'}
+                            dir="ltr"
+                          />
+                        </div>
                       </div>
                     ))}
                     <Button
@@ -708,6 +749,23 @@ export default function CoachTrainingProgramsPage() {
         description={`هل أنت متأكد من حذف «${deleteTarget?.title || ''}»؟ لا يمكن التراجع عن هذا الإجراء.`}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
+      />
+
+      {/* Shared reference-library picker (spec item 18) */}
+      <LibraryExercisePicker
+        open={pickerTarget !== null}
+        onOpenChange={(v) => { if (!v) setPickerTarget(null); }}
+        onPick={(lib: LibraryExercise) => {
+          if (!pickerTarget) return;
+          updateExercise(pickerTarget.day, pickerTarget.ex, {
+            name: lib.nameAr,
+            muscleGroupsText: muscleLabel(lib.muscleGroup),
+            imageUrl: lib.imageStartUrl || '',
+            videoUrl: lib.videoUrl || '',
+            libraryExerciseId: lib.id,
+          });
+          toast.success(`تم اختيار «${lib.nameAr}» من المكتبة`);
+        }}
       />
     </CoachLayout>
   );

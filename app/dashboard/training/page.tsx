@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn, formatShortDate } from '@/lib/utils';
+import { ExportPdfButton, PlanPdfViewer, PlanPrintStyles } from '@/components/dashboard/plan-pdf';
 import {
   Dumbbell,
   Clock,
@@ -24,6 +25,7 @@ type ExRow = {
   restSeconds: number;
   notes: string;
   video?: string;
+  imageUrl?: string;
   muscleGroups: string[];
 };
 
@@ -49,6 +51,7 @@ function mapApiExercise(e: any, idx: number): ExRow {
     restSeconds: e.restSeconds ?? 0,
     notes: e.notes || '',
     video: e.videoUrl || undefined,
+    imageUrl: e.imageUrl || undefined,
     muscleGroups: groups,
   };
 }
@@ -87,6 +90,10 @@ function pickTodayIndex(plan: any, days: DayRow[]): { index: number; label: stri
 function ExerciseCard({ exercise }: { exercise: ExRow }) {
   return (
     <div className="rounded-2xl p-5 border bg-card border-border transition-all duration-200">
+      {exercise.imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={exercise.imageUrl} alt={exercise.name} className="w-full h-40 object-cover rounded-xl mb-4 border border-border" loading="lazy" />
+      )}
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-start gap-3 flex-1">
           <Dumbbell className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
@@ -191,14 +198,18 @@ export default function TrainingPage() {
     <DashboardLayout>
       <div className="space-y-6">
         {/* Header */}
-        <div>
-          <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
-            <Dumbbell className="w-6 h-6 text-orange-500" />
-            البرنامج التدريبي
-          </h1>
-          <p className="text-muted-foreground text-sm mt-0.5">برنامجك التدريبي الحالي والتمارين</p>
-          {loading && <div className="mt-2"><LoadingNote /></div>}
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+              <Dumbbell className="w-6 h-6 text-orange-500" />
+              البرنامج التدريبي
+            </h1>
+            <p className="text-muted-foreground text-sm mt-0.5">برنامجك التدريبي الحالي والتمارين</p>
+            {loading && <div className="mt-2"><LoadingNote /></div>}
+          </div>
+          {plan && <ExportPdfButton className="rounded-xl h-10 print:hidden shrink-0" />}
         </div>
+        <PlanPrintStyles />
 
         {loadError ? (
           <div className="bg-card border border-border rounded-2xl p-8 text-center space-y-3">
@@ -215,7 +226,8 @@ export default function TrainingPage() {
             <p className="text-sm text-muted-foreground">لم يضف مدربك خطة تدريبية لحسابك حتى الآن — ستظهر هنا فور إضافتها.</p>
           </div>
         ) : plan ? (
-          <>
+          <div data-print-area className="space-y-6">
+            {plan.pdfUrl && <PlanPdfViewer pdfUrl={plan.pdfUrl} title="نسخة PDF من برنامجك التدريبي" />}
             {/* Program Info */}
             <div className="bg-card border border-border rounded-2xl p-6">
               <h2 className="font-bold text-foreground mb-1">{plan.title}</h2>
@@ -329,7 +341,7 @@ export default function TrainingPage() {
                 )}
               </TabsContent>
             </Tabs>
-          </>
+          </div>
         ) : null}
       </div>
     </DashboardLayout>

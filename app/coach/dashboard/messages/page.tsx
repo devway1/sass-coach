@@ -18,7 +18,21 @@ type ConvRow = {
   lastMessage: string;
   timestamp: string;
   unreadCount: number;
+  lastSeenAt?: string;
 };
+
+/** «آخر ظهور» label from the trainee's lastSeenAt. */
+function fmtLastSeen(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const mins = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (mins < 3) return 'متصل الآن';
+  if (mins < 60) return `آخر ظهور منذ ${mins} دقيقة`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `آخر ظهور منذ ${hours} ساعة`;
+  return `آخر ظهور ${d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short' })}`;
+}
 
 type MsgRow = {
   id: string;
@@ -140,6 +154,7 @@ export default function CoachMessagesPage() {
           lastMessage: c.messages?.[0]?.content || '',
           timestamp: fmtTime(c.lastMessageAt || c.messages?.[0]?.createdAt),
           unreadCount: c.unreadCount || 0,
+          lastSeenAt: c.trainee?.lastSeenAt || undefined,
         }));
         setConversations(mapped);
         if (mapped.length > 0) {
@@ -155,6 +170,45 @@ export default function CoachMessagesPage() {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Poll every 5s: conversation list (incl. trainee «آخر ظهور») + open thread.
+  useEffect(() => {
+    if (!myId) return;
+    const tick = async () => {
+      try {
+        const data = await api.get<any>('/conversations');
+        const items = Array.isArray(data) ? data : data?.items || [];
+        setConversations((prev) => items.map((c: any) => {
+          const old = prev.find((p) => p.id === c.id);
+          return {
+            id: c.id,
+            clientName: c.trainee?.fullName || 'متدرب',
+            clientAvatar: c.trainee?.avatarUrl || '',
+            lastMessage: c.messages?.[0]?.content || old?.lastMessage || '',
+            timestamp: fmtTime(c.lastMessageAt || c.messages?.[0]?.createdAt),
+            unreadCount: selectedConversation?.id === c.id ? 0 : (c.unreadCount || 0),
+            lastSeenAt: c.trainee?.lastSeenAt || undefined,
+          } as ConvRow;
+        }));
+        setSelectedConversation((prev) => {
+          if (!prev) return prev;
+          const fresh = items.find((c: any) => c.id === prev.id);
+          return fresh ? { ...prev, lastSeenAt: fresh.trainee?.lastSeenAt || undefined } : prev;
+        });
+        if (selectedConversation) {
+          const data2 = await api.get<any>(`/conversations/${selectedConversation.id}/messages`);
+          const list = Array.isArray(data2) ? data2 : data2?.messages || [];
+          setChatMessages((prev) => {
+            const mapped = list.map((m: any) => mapMessage(m, myId));
+            return JSON.stringify(mapped.map((m: MsgRow) => m.id)) === JSON.stringify(prev.map((m) => m.id)) ? prev : mapped;
+          });
+        }
+      } catch { /* silent — next tick retries */ }
+    };
+    const iv = setInterval(tick, 5000);
+    return () => clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myId, selectedConversation?.id]);
 
   const handleSelect = (conv: ConvRow) => {
     setSelectedConversation(conv);
@@ -245,6 +299,12 @@ export default function CoachMessagesPage() {
                     </Avatar>
                     <div>
                       <h3 className="font-bold text-foreground">{selectedConversation.clientName}</h3>
+                      {fmtLastSeen(selectedConversation.lastSeenAt) && (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                          <span className={`w-2 h-2 rounded-full ${fmtLastSeen(selectedConversation.lastSeenAt) === 'متصل الآن' ? 'bg-green-500' : 'bg-muted-foreground/40'}`} />
+                          {fmtLastSeen(selectedConversation.lastSeenAt)}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

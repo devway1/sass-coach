@@ -17,6 +17,8 @@ import {
   tokenStore,
 } from '@/lib/api';
 import { toast } from 'sonner';
+import { api, PHOTO_TYPE_LABELS as PHOTO_LABELS, type ProgressPhoto } from '@/lib/api';
+import { FIELD_LABELS } from '@/components/dashboard/trainee-data-form';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -73,6 +75,7 @@ export default function CoachCheckInsPage() {
   const [earnedMap, setEarnedMap] = useState<Record<string, string>>({});
   const [achLoading, setAchLoading] = useState(false);
   const [awardingId, setAwardingId] = useState<string | null>(null);
+  const [standalonePhotos, setStandalonePhotos] = useState<ProgressPhoto[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -146,6 +149,22 @@ export default function CoachCheckInsPage() {
       } finally {
         if (!cancelled) setAchLoading(false);
       }
+    })();
+    return () => { cancelled = true; };
+  }, [filter, fromApi]);
+
+  // Standalone photos of the selected trainee (starting/current set — photos
+  // not attached to any check-in), so the review covers ALL his photos.
+  useEffect(() => {
+    if (!fromApi || filter === 'all') { setStandalonePhotos([]); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const list = await api.get<ProgressPhoto[]>(`/progress-photos?traineeId=${filter}`);
+        if (!cancelled && Array.isArray(list)) {
+          setStandalonePhotos(list.filter((p) => !p.checkInId));
+        }
+      } catch { if (!cancelled) setStandalonePhotos([]); }
     })();
     return () => { cancelled = true; };
   }, [filter, fromApi]);
@@ -241,7 +260,9 @@ export default function CoachCheckInsPage() {
             >
               <option value="all">كل المتدربين</option>
               {trainees.map((t) => (
-                <option key={t.id} value={t.id}>{t.fullName}</option>
+                <option key={t.id} value={t.id}>
+                  {t.fullName}{t.dataCompleteness && !t.dataCompleteness.isComplete ? ' — بيانات ناقصة' : ''}
+                </option>
               ))}
             </select>
           </div>
@@ -296,6 +317,43 @@ export default function CoachCheckInsPage() {
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Incomplete-data flag for the selected trainee (spec item 7) */}
+        {fromApi && filter !== 'all' && selectedTrainee?.dataCompleteness && !selectedTrainee.dataCompleteness.isComplete && (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4">
+            <p className="text-sm font-bold text-foreground">
+              بيانات ناقصة — {selectedTrainee.fullName} أكمل {selectedTrainee.dataCompleteness.percent}% فقط من بياناته
+              {selectedTrainee.dataCompleteness.pledged && <span className="text-muted-foreground font-medium"> (تعهد بإكمال الباقي لاحقاً)</span>}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              الناقص: {[...selectedTrainee.dataCompleteness.missingEssential, ...selectedTrainee.dataCompleteness.missingOther]
+                .map((f) => FIELD_LABELS[f] || f).join('، ') || '—'}
+            </p>
+          </div>
+        )}
+
+        {/* Standalone photos (starting/current set) of the selected trainee */}
+        {fromApi && filter !== 'all' && standalonePhotos.length > 0 && (
+          <div className="bg-card border border-border rounded-2xl p-5">
+            <div className="flex items-center gap-2 mb-1">
+              <Camera className="w-5 h-5 text-orange-500" />
+              <h2 className="font-black text-foreground">صور البداية / الحالية — {selectedTrainee?.fullName}</h2>
+            </div>
+            <p className="text-sm text-muted-foreground mb-4">صور رفعها المتدرب خارج المتابعات الأسبوعية (أحدث صورة لكل زاوية تظهر في ملفه).</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {standalonePhotos.filter((p) => isRealUrl(p.url)).map((p) => (
+                <figure key={p.id} className="border border-border rounded-xl overflow-hidden bg-secondary/20">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.url} alt={PHOTO_LABELS[p.type] || p.type} className="w-full aspect-square object-cover" />
+                  <figcaption className="p-2 flex items-center justify-between text-xs">
+                    <span className="font-bold text-foreground">{PHOTO_LABELS[p.type] || p.type}</span>
+                    <span className="text-muted-foreground">{formatDate(p.createdAt)}</span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
         )}
 
