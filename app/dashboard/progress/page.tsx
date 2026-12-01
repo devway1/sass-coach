@@ -153,13 +153,19 @@ export default function ProgressPage() {
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({ weight: '', bodyFat: '', notes: '' });
+  const [form, setForm] = useState({ weight: '', bodyFat: '', notes: '', chest: '', waist: '', hips: '', arm: '', thigh: '' });
+  const [eligibility, setEligibility] = useState<any | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       if (!tokenStore.access) { setLoading(false); setLoadError(true); return; }
       setLoadError(false);
+      // Check-in eligibility (subscription + package feature + this week).
+      try {
+        const elig = await api.get<any>('/check-ins/eligibility');
+        if (!cancelled && elig) setEligibility(elig);
+      } catch { /* gate state unknown — add button stays hidden, backend still enforces */ }
       // Progress payload (profile + summary + weight series) — goals come from here.
       try {
         const prog = await api.get<any>('/trainees/me/progress');
@@ -219,10 +225,16 @@ export default function ProgressPage() {
     setSubmitting(true);
     try {
       const nextWeek = checkIns.length > 0 ? Math.max(...checkIns.map((c) => c.week)) + 1 : 1;
+      const measurements: Record<string, number> = {};
+      (['chest', 'waist', 'hips', 'arm', 'thigh'] as const).forEach((k) => {
+        const v = Number(form[k]);
+        if (Number.isFinite(v) && v > 0) measurements[k] = v;
+      });
       const createdCi = await api.post<any>('/check-ins', {
         weekNumber: nextWeek,
         weight,
         bodyFat: form.bodyFat ? Number(form.bodyFat) : undefined,
+        measurements: Object.keys(measurements).length ? measurements : undefined,
         notes: form.notes || undefined,
       });
       setCheckIns((prev) => [{
@@ -234,8 +246,9 @@ export default function ProgressPage() {
         notes: createdCi.notes || '', status: 'pending', coachFeedback: '',
       }, ...prev]);
       setFromApi(true);
-      setForm({ weight: '', bodyFat: '', notes: '' });
+      setForm({ weight: '', bodyFat: '', notes: '', chest: '', waist: '', hips: '', arm: '', thigh: '' });
       setDialogOpen(false);
+      setReloadKey((k) => k + 1);
       toast.success('تم حفظ المتابعة الأسبوعية');
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ المتابعة');
@@ -302,11 +315,43 @@ export default function ProgressPage() {
               </div>
             )}
           </div>
-          <Button onClick={() => setDialogOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25">
-            <Plus className="w-4 h-4 ml-2" />
-            إضافة متابعة
-          </Button>
+          {eligibility?.allowed ? (
+            <Button onClick={() => setDialogOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25">
+              <Plus className="w-4 h-4 ml-2" />
+              إضافة متابعة
+            </Button>
+          ) : eligibility?.alreadyCheckedInThisWeek ? (
+            <Badge className="bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/30 font-semibold px-4 py-2">
+              <CheckCircle2 className="w-4 h-4 ml-1" />
+              سجلت متابعة هذا الأسبوع
+            </Badge>
+          ) : null}
         </div>
+
+        {/* Locked state: adding check-ins needs an active subscription whose
+            package includes weekly follow-up (backend enforces it too). */}
+        {eligibility && !eligibility.hasActiveSubscription && (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
+            <p className="text-sm text-foreground flex-1">
+              <b>تسجيل المتابعات مقفول</b>
+              <span className="text-muted-foreground"> — {eligibility.reason || 'تحتاج اشتراكاً نشطاً في خطة تشمل المتابعة الأسبوعية.'}</span>
+            </p>
+            <a href="/dashboard/subscription">
+              <Button size="sm" className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold shrink-0">اشترك الآن</Button>
+            </a>
+          </div>
+        )}
+        {eligibility && eligibility.hasActiveSubscription && !eligibility.packageAllowsWeeklyFollowUp && (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
+            <p className="text-sm text-foreground flex-1">
+              <b>خطتك لا تشمل المتابعة الأسبوعية</b>
+              <span className="text-muted-foreground"> — رقِّ خطتك من صفحة الاشتراك لتفعيل تسجيل المتابعات.</span>
+            </p>
+            <a href="/dashboard/subscription">
+              <Button size="sm" className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold shrink-0">ترقية الخطة</Button>
+            </a>
+          </div>
+        )}
 
         {/* Progress Overview */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -436,6 +481,7 @@ export default function ProgressPage() {
               ) : displayWeightData.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-10">لا توجد بيانات وزن بعد — أضف متابعتك الأولى ليظهر المنحنى هنا.</p>
               ) : (
+              <>
               <ResponsiveContainer width="100%" height={300}>
                 <RechartsLineChart data={displayWeightData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -454,11 +500,17 @@ export default function ProgressPage() {
                     dataKey="weight"
                     stroke="#f97316"
                     strokeWidth={3}
-                    dot={{ fill: '#f97316', r: 5 }}
+                    dot={{ fill: '#f97316', r: displayWeightData.length === 1 ? 7 : 5 }}
                     activeDot={{ r: 7 }}
                   />
                 </RechartsLineChart>
               </ResponsiveContainer>
+              {displayWeightData.length === 1 && (
+                <p className="text-xs text-muted-foreground text-center mt-3">
+                  هذه أول نقطة مسجلة ({displayWeightData[0].weight} كجم) — المنحنى سيتضح أكثر مع تسجيل متابعات أسبوعية إضافية.
+                </p>
+              )}
+              </>
               )}
             </div>
           </TabsContent>
@@ -512,7 +564,7 @@ export default function ProgressPage() {
                 key={type}
                 type={type}
                 latestUrl={photos.find((p) => p.type === type)?.url}
-                onUploaded={(photo) => { setPhotos((prev) => [photo, ...prev]); setPhotosFromApi(true); }}
+                onUploaded={(photo) => { setPhotos((prev) => [photo, ...prev]); setPhotosFromApi(true); setReloadKey((k) => k + 1); }}
               />
             ))}
           </div>
@@ -661,6 +713,20 @@ export default function ProgressPage() {
               <Label className="font-semibold">نسبة الدهون % (اختياري)</Label>
               <Input type="number" step="0.1" dir="ltr" value={form.bodyFat}
                 onChange={(e) => setForm({ ...form, bodyFat: e.target.value })} placeholder="20" className="h-11" />
+            </div>
+            <div className="space-y-2">
+              <Label className="font-semibold">قياسات الجسم (سم — اختياري)</Label>
+              <div className="grid grid-cols-5 gap-2">
+                {([
+                  ['chest', 'الصدر'], ['waist', 'الخصر'], ['hips', 'الورك'], ['arm', 'الذراع'], ['thigh', 'الفخذ'],
+                ] as const).map(([k, label]) => (
+                  <div key={k} className="space-y-1">
+                    <span className="text-[11px] text-muted-foreground font-semibold">{label}</span>
+                    <Input type="number" step="0.1" dir="ltr" value={form[k]}
+                      onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="h-10 px-2 text-center" />
+                  </div>
+                ))}
+              </div>
             </div>
             <div className="space-y-2">
               <Label className="font-semibold">ملاحظات</Label>

@@ -127,25 +127,32 @@ export function ClientDashboardHome() {
   const [hasPendingSub, setHasPendingSub] = useState(false);
 
   const [earned, setEarned] = useState<any[]>([]);
+  const [pointsFromApi, setPointsFromApi] = useState<number | null>(null);
   const [nutritionPlan, setNutritionPlan] = useState<any | null>(null);
   const [workoutPlan, setWorkoutPlan] = useState<any | null>(null);
   const [unreadTotal, setUnreadTotal] = useState(0);
+  const [eligibility, setEligibility] = useState<any | null>(null);
+  const [completeness, setCompleteness] = useState<any | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setAllFailed(false);
     if (!tokenStore.access) { setLoading(false); setAllFailed(true); return; }
-    const [prog, checkIns, subs, mine, nutrition, workout, convs] = await Promise.allSettled([
+    const [prog, checkIns, subs, mine, nutrition, workout, convs, elig, comp] = await Promise.allSettled([
       api.get<any>('/trainees/me/progress'),
       api.get<any[]>('/check-ins'),
       api.get<any>('/subscriptions'),
-      api.get<any[]>('/achievements/mine'),
+      api.get<any>('/achievements/mine'),
       api.get<any[]>('/nutrition-plans'),
       api.get<any[]>('/workout-plans'),
       api.get<any[]>('/conversations'),
+      api.get<any>('/check-ins/eligibility'),
+      api.get<any>('/trainees/me/completeness'),
     ]);
 
     const results = [prog, checkIns, subs, mine, nutrition, workout, convs];
+    if (elig.status === 'fulfilled') setEligibility(elig.value);
+    if (comp.status === 'fulfilled') setCompleteness(comp.value);
     if (results.every((r) => r.status === 'rejected')) {
       setAllFailed(true);
       setLoading(false);
@@ -178,8 +185,15 @@ export function ClientDashboardHome() {
       setSubsFailed(true);
     }
 
-    if (mine.status === 'fulfilled' && Array.isArray(mine.value)) {
-      setEarned(mine.value);
+    if (mine.status === 'fulfilled') {
+      // /achievements/mine returns { earned, totalPoints, definitions } —
+      // older shape was a bare array; support both.
+      if (Array.isArray(mine.value)) {
+        setEarned(mine.value);
+      } else if (mine.value && Array.isArray(mine.value.earned)) {
+        setEarned(mine.value.earned);
+        if (typeof mine.value.totalPoints === 'number') setPointsFromApi(mine.value.totalPoints);
+      }
     }
     if (nutrition.status === 'fulfilled' && Array.isArray(nutrition.value)) {
       setNutritionPlan(
@@ -224,7 +238,7 @@ export function ClientDashboardHome() {
       ? Math.min(100, Math.max(0, Math.round(((startWeight - currentWeight) / (startWeight - targetWeight)) * 100)))
       : null;
 
-  const totalPoints = earned.reduce((sum, m: any) => sum + (m.achievement?.points ?? 0), 0);
+  const totalPoints = pointsFromApi ?? earned.reduce((sum, m: any) => sum + (m.achievement?.points ?? 0), 0);
 
   const programWeek = (() => {
     if (!profile?.startDate) return null;
@@ -281,19 +295,40 @@ export function ClientDashboardHome() {
             </Badge>
           ) : null}
           {subsLoaded && !activeSub && !hasPendingSub && (
-            <Link href="/pricing">
+            <Link href="/dashboard/subscription">
               <Button size="sm" className="rounded-xl h-8 text-xs bg-orange-500 hover:bg-orange-600 text-white font-bold">
                 اشترك الآن
               </Button>
             </Link>
           )}
-          <Link href="/dashboard/progress">
-            <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs">
-              تسجيل المتابعة الأسبوعية
-            </Button>
-          </Link>
+          {/* Weekly check-in button exists ONLY when the backend says the
+              trainee may record one now: active subscription + package with
+              weekly follow-up + no check-in yet this week (spec item 21). */}
+          {eligibility?.allowed && (
+            <Link href="/dashboard/progress">
+              <Button size="sm" variant="outline" className="rounded-xl h-8 text-xs">
+                تسجيل المتابعة الأسبوعية
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
+
+      {/* Incomplete-data banner (spec item 7) — stays until 100% */}
+      {completeness && !completeness.isComplete && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-3 flex-1">
+            <AlertCircle className="w-5 h-5 text-amber-500 shrink-0" />
+            <p className="text-sm text-foreground">
+              <b>بياناتك ناقصة ({completeness.percent}%)</b>
+              <span className="text-muted-foreground"> — أكمل بياناتك عشان مدربك يقدر يبني لك أفضل خطة: {[...(completeness.missingEssential || []), ...(completeness.missingOther || [])].length} بند ناقص.</span>
+            </p>
+          </div>
+          <Link href="/dashboard/profile">
+            <Button size="sm" className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold shrink-0">إكمال البيانات</Button>
+          </Link>
+        </div>
+      )}
 
       {/* Key Stats — all values come from the API */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

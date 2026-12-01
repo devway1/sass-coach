@@ -44,7 +44,10 @@ const COLORS = [
 ];
 
 function toFeatures(raw: unknown): string[] {
-  if (Array.isArray(raw)) return raw.filter((f): f is string => typeof f === 'string');
+  if (Array.isArray(raw)) {
+    // 'weeklyFollowUp' is a machine-readable feature flag, not a bullet.
+    return raw.filter((f): f is string => typeof f === 'string' && f !== 'weeklyFollowUp');
+  }
   return [];
 }
 
@@ -73,19 +76,11 @@ export function PricingSection() {
     return () => { cancelled = true; };
   }, [isTrainee]);
 
-  const subscribe = async (plan: PlanCard) => {
-    if (subscribingId) return;
-    setSubscribingId(plan.apiId);
-    try {
-      await api.post('/subscriptions', { packageId: plan.apiId });
-      toast.success('تم إنشاء اشتراكك — بانتظار تأكيد الدفع من الإدارة');
-      setMySubs((prev) => [...prev, { packageId: plan.apiId, package: { id: plan.apiId }, status: 'PENDING' }]);
-      router.push('/dashboard');
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'تعذر إنشاء الاشتراك، حاول مجدداً');
-    } finally {
-      setSubscribingId(null);
-    }
+  // Subscribing from the public site lands the trainee in the dashboard
+  // subscription page (spec item 14): there he confirms «هل أنت متأكد من
+  // الاشتراك في خطة كذا؟», chooses his coach, and completes payment.
+  const subscribe = (plan: PlanCard) => {
+    router.push(`/dashboard/subscription?package=${encodeURIComponent(plan.id)}`);
   };
 
   const subForPlan = (plan: PlanCard) =>
@@ -251,7 +246,6 @@ export function PricingSection() {
                   ) : isTrainee ? (
                     <Button
                       onClick={() => subscribe(plan)}
-                      disabled={subscribingId === plan.apiId}
                       className={cn(
                         'mt-auto w-full rounded-2xl font-bold py-6',
                         plan.isPopular
@@ -259,7 +253,7 @@ export function PricingSection() {
                           : 'bg-secondary hover:bg-secondary/80 text-secondary-foreground'
                       )}
                     >
-                      {subscribingId === plan.apiId ? 'جارٍ إنشاء الاشتراك...' : 'اشترك الآن'}
+                      اشترك الآن
                     </Button>
                   ) : isAuthenticated ? (
                     <Link href={staffHome} className="mt-auto">

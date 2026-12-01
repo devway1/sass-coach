@@ -204,6 +204,21 @@ export async function uploadImage(file: File): Promise<{ url: string }> {
   return apiUpload<{ url: string }>('/uploads/image', fd);
 }
 
+/** Generic authenticated document upload (image or PDF) — plan PDFs, library images. */
+export async function uploadDocument(file: File): Promise<{ url: string }> {
+  const fd = new FormData();
+  fd.append('file', file);
+  return apiUpload<{ url: string }>('/uploads/document', fd);
+}
+
+/** Upload a payment proof image for a PENDING payment (trainee subscription flow). */
+export async function uploadPaymentProof(paymentId: string, file: File, method?: string): Promise<any> {
+  const fd = new FormData();
+  fd.append('proof', file);
+  if (method) fd.append('method', method);
+  return apiUpload<any>(`/payments/${paymentId}/proof`, fd);
+}
+
 /** A trainee as returned by GET /coaches/me/trainees (public user + profile). */
 export interface CoachTrainee {
   id: string;
