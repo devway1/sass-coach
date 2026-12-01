@@ -79,6 +79,18 @@ export default function AdminCoachesPage() {
     specialization: '',
   });
 
+  // Details / edit / clients dialogs
+  const [detailsCoach, setDetailsCoach] = useState<any>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [editCoach, setEditCoach] = useState<any>(null);
+  const [editForm, setEditForm] = useState<Record<string, any>>({});
+  const [editSpecs, setEditSpecs] = useState('');
+  const [editCerts, setEditCerts] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
+  const [clientsCoach, setClientsCoach] = useState<CoachRow | null>(null);
+  const [coachTrainees, setCoachTrainees] = useState<any[]>([]);
+  const [traineesLoading, setTraineesLoading] = useState(false);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -118,6 +130,91 @@ export default function AdminCoachesPage() {
       return;
     }
     setCoaches((prev) => prev.map((c) => (c.id === coach.id ? { ...c, canDevelopLibrary: value } : c)));
+  };
+
+  /** Accepting-new-clients toggle — consumed by the trainee coach picker
+   *  (non-accepting coaches are not offered for new subscriptions). */
+  const handleToggleAccepting = async (coach: CoachRow, value: boolean) => {
+    try {
+      await api.patch(`/coaches/${coach.id}/profile`, { isAcceptingClients: value });
+      toast.success(value ? 'المدرب يقبل عملاء جدد الآن' : 'تم إيقاف قبول عملاء جدد لهذا المدرب');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث الحالة');
+      return;
+    }
+    setCoaches((prev) => prev.map((c) => (c.id === coach.id ? { ...c, isAcceptingClients: value } : c)));
+  };
+
+  const openDetails = async (coach: CoachRow) => {
+    setDetailsCoach({ id: coach.id, fullName: coach.name, email: coach.email });
+    setDetailsLoading(true);
+    try {
+      setDetailsCoach(await api.get<any>(`/users/${coach.id}`));
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل التفاصيل');
+      setDetailsCoach(null);
+    } finally {
+      setDetailsLoading(false);
+    }
+  };
+
+  const openEdit = async (coach: CoachRow) => {
+    try {
+      const full = await api.get<any>(`/users/${coach.id}`);
+      const cp = full?.coachProfile || {};
+      setEditCoach(full);
+      setEditForm({
+        fullName: full.fullName || '',
+        phone: full.phone || '',
+        bio: cp.bio || '',
+        experienceYears: cp.experienceYears ?? 0,
+        isAcceptingClients: cp.isAcceptingClients ?? true,
+      });
+      setEditSpecs(Array.isArray(cp.specializations) ? cp.specializations.join('، ') : '');
+      setEditCerts(Array.isArray(cp.certifications) ? cp.certifications.join('، ') : '');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل بيانات المدرب');
+    }
+  };
+
+  const saveEdit = async () => {
+    if (!editCoach) return;
+    if (!String(editForm.fullName || '').trim()) { toast.error('الاسم الكامل مطلوب'); return; }
+    setEditSaving(true);
+    try {
+      await api.patch(`/users/${editCoach.id}`, {
+        fullName: String(editForm.fullName).trim(),
+        phone: String(editForm.phone || '').trim() || undefined,
+      });
+      const updatedProfile = await api.patch<any>(`/coaches/${editCoach.id}/profile`, {
+        bio: String(editForm.bio || '').trim() || undefined,
+        specializations: editSpecs.split(/[،,]/).map((s) => s.trim()).filter(Boolean),
+        certifications: editCerts.split(/[،,]/).map((s) => s.trim()).filter(Boolean),
+        experienceYears: Math.max(0, Math.trunc(Number(editForm.experienceYears) || 0)),
+        isAcceptingClients: !!editForm.isAcceptingClients,
+      });
+      setCoaches((prev) => prev.map((c) => (c.id === editCoach.id ? mapCoach({ ...editCoach, fullName: editForm.fullName, phone: editForm.phone, coachProfile: updatedProfile }) : c)));
+      toast.success('تم حفظ بيانات المدرب');
+      setEditCoach(null);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ البيانات');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const openClients = async (coach: CoachRow) => {
+    setClientsCoach(coach);
+    setCoachTrainees([]);
+    setTraineesLoading(true);
+    try {
+      const data = await api.get<any>(`/coaches/${coach.id}/trainees`);
+      setCoachTrainees(Array.isArray(data) ? data : data?.items || []);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل العملاء');
+    } finally {
+      setTraineesLoading(false);
+    }
   };
 
   const ROLE_OPTIONS = [
@@ -338,10 +435,10 @@ export default function AdminCoachesPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start">
-                    <DropdownMenuItem>عرض التفاصيل</DropdownMenuItem>
-                    <DropdownMenuItem>تعديل</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openDetails(coach)}>عرض التفاصيل</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openEdit(coach)}>تعديل</DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem>عرض العملاء</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openClients(coach)}>عرض العملاء</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={() => handleToggleStatus(coach)}>
                       {coach.status === 'active' ? 'تعطيل الحساب' : 'تفعيل الحساب'}
@@ -398,9 +495,13 @@ export default function AdminCoachesPage() {
                     {coach.rating > 0 ? `${coach.rating} ⭐` : '—'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center justify-between text-sm gap-2">
                   <span className="text-muted-foreground">قبول عملاء جدد</span>
-                  <span className="font-bold text-foreground">{coach.isAcceptingClients ? 'نعم' : 'لا'}</span>
+                  <Switch
+                    checked={coach.isAcceptingClients}
+                    onCheckedChange={(v) => handleToggleAccepting(coach, v)}
+                    aria-label="قبول عملاء جدد"
+                  />
                 </div>
                 <div className="flex items-center justify-between text-sm gap-2">
                   <span className="text-muted-foreground">صلاحية تطوير مكتبة التمارين</span>
@@ -420,6 +521,132 @@ export default function AdminCoachesPage() {
           ))}
         </div>
       </div>
+      {/* Details dialog */}
+      <Dialog open={!!detailsCoach} onOpenChange={(o) => !o && setDetailsCoach(null)}>
+        <DialogContent className="rounded-2xl max-w-xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>تفاصيل المدرب</DialogTitle>
+            <DialogDescription>{detailsCoach?.email}</DialogDescription>
+          </DialogHeader>
+          {detailsLoading ? <LoadingNote /> : detailsCoach ? (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <Avatar className="h-12 w-12">
+                  <AvatarImage src={detailsCoach.avatarUrl || undefined} />
+                  <AvatarFallback>{(detailsCoach.fullName || '?').charAt(0)}</AvatarFallback>
+                </Avatar>
+                <div>
+                  <p className="font-bold text-foreground">{detailsCoach.fullName}</p>
+                  <p className="text-sm text-muted-foreground">{detailsCoach.phone || 'بدون هاتف'}</p>
+                </div>
+                <Badge className={cn('mr-auto', detailsCoach.isActive ? 'bg-green-500/20 text-green-700 dark:text-green-400' : 'bg-orange-500/20 text-orange-700 dark:text-orange-400')}>
+                  {detailsCoach.isActive ? 'نشط' : 'غير نشط'}
+                </Badge>
+              </div>
+              {detailsCoach.coachProfile?.bio && (
+                <div className="rounded-xl bg-secondary/40 p-3 text-sm">
+                  <p className="text-muted-foreground text-xs mb-1">نبذة تعريفية</p>
+                  <p className="whitespace-pre-wrap">{detailsCoach.coachProfile.bio}</p>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="rounded-xl bg-secondary/40 p-3"><p className="text-muted-foreground text-xs mb-1">سنوات الخبرة</p><p className="font-semibold">{detailsCoach.coachProfile?.experienceYears ?? 0}</p></div>
+                <div className="rounded-xl bg-secondary/40 p-3"><p className="text-muted-foreground text-xs mb-1">التقييم</p><p className="font-semibold">{(detailsCoach.coachProfile?.rating ?? 0) > 0 ? detailsCoach.coachProfile.rating : '—'}</p></div>
+                <div className="rounded-xl bg-secondary/40 p-3"><p className="text-muted-foreground text-xs mb-1">قبول عملاء جدد</p><p className="font-semibold">{detailsCoach.coachProfile?.isAcceptingClients ? 'نعم' : 'لا'}</p></div>
+                <div className="rounded-xl bg-secondary/40 p-3"><p className="text-muted-foreground text-xs mb-1">صلاحية تطوير المكتبة</p><p className="font-semibold">{detailsCoach.coachProfile?.canDevelopLibrary ? 'ممنوحة' : 'غير ممنوحة'}</p></div>
+              </div>
+              {(detailsCoach.coachProfile?.specializations || []).length > 0 && (
+                <div>
+                  <p className="text-sm font-semibold mb-1.5">التخصصات</p>
+                  <div className="flex flex-wrap gap-1.5">{detailsCoach.coachProfile.specializations.map((s: string, i: number) => <Badge key={i} variant="secondary">{s}</Badge>)}</div>
+                </div>
+              )}
+              {(detailsCoach.coachProfile?.certifications || []).length > 0 && (
+                <div>
+                  <p className="text-sm font-semibold mb-1.5">الشهادات</p>
+                  <div className="flex flex-wrap gap-1.5">{detailsCoach.coachProfile.certifications.map((s: string, i: number) => <Badge key={i} variant="secondary">{s}</Badge>)}</div>
+                </div>
+              )}
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit dialog */}
+      <Dialog open={!!editCoach} onOpenChange={(o) => !o && setEditCoach(null)}>
+        <DialogContent className="rounded-2xl max-w-xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>تعديل بيانات المدرب</DialogTitle>
+            <DialogDescription>{editCoach?.email}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>الاسم الكامل</Label>
+              <Input value={editForm.fullName || ''} onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })} className="rounded-lg" />
+            </div>
+            <div className="space-y-2">
+              <Label>رقم الهاتف</Label>
+              <Input value={editForm.phone || ''} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} className="rounded-lg" />
+            </div>
+            <div className="space-y-2">
+              <Label>نبذة تعريفية (تظهر للعملاء عند اختيار المدرب)</Label>
+              <textarea value={editForm.bio || ''} onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })} rows={3} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+            </div>
+            <div className="space-y-2">
+              <Label>التخصصات (افصل بفاصلة)</Label>
+              <Input value={editSpecs} onChange={(e) => setEditSpecs(e.target.value)} className="rounded-lg" />
+            </div>
+            <div className="space-y-2">
+              <Label>الشهادات (افصل بفاصلة)</Label>
+              <Input value={editCerts} onChange={(e) => setEditCerts(e.target.value)} className="rounded-lg" />
+            </div>
+            <div className="space-y-2">
+              <Label>سنوات الخبرة</Label>
+              <Input type="number" value={editForm.experienceYears ?? 0} onChange={(e) => setEditForm({ ...editForm, experienceYears: e.target.value })} className="rounded-lg" />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+              <Label>يقبل عملاء جدد</Label>
+              <Switch checked={!!editForm.isAcceptingClients} onCheckedChange={(v) => setEditForm({ ...editForm, isAcceptingClients: v })} />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button onClick={saveEdit} disabled={editSaving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">{editSaving ? 'جاري الحفظ...' : 'حفظ التعديلات'}</Button>
+              <Button onClick={() => setEditCoach(null)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Clients dialog */}
+      <Dialog open={!!clientsCoach} onOpenChange={(o) => !o && setClientsCoach(null)}>
+        <DialogContent className="rounded-2xl max-w-xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>عملاء {clientsCoach?.name}</DialogTitle>
+            <DialogDescription>المتدربون المسندون لهذا المدرب حالياً.</DialogDescription>
+          </DialogHeader>
+          {traineesLoading ? <LoadingNote /> : coachTrainees.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-6">لا يوجد عملاء مسندون لهذا المدرب بعد</p>
+          ) : (
+            <div className="space-y-2">
+              {coachTrainees.map((t: any) => (
+                <div key={t.id} className="flex items-center gap-3 rounded-xl border border-border px-4 py-3">
+                  <Avatar className="h-9 w-9">
+                    <AvatarImage src={t.avatarUrl || undefined} />
+                    <AvatarFallback>{(t.fullName || '?').charAt(0)}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm truncate">{t.fullName}</p>
+                    <p className="text-xs text-muted-foreground truncate">{t.email}</p>
+                  </div>
+                  <span className="mr-auto text-xs text-muted-foreground">
+                    {t.traineeProfile?.currentWeight != null ? `${t.traineeProfile.currentWeight} كجم` : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <ConfirmDeleteDialog
         open={!!deleteTarget}
         title="حذف المدرب"

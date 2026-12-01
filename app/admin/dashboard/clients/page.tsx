@@ -5,13 +5,15 @@ import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
 import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
+import { GOAL_OPTIONS, ACTIVITY_OPTIONS, FIELD_LABELS } from '@/components/dashboard/trainee-data-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn, formatShortDate } from '@/lib/utils';
-import { Users, Search, Filter, Plus, MoreVertical, Mail, Phone, Calendar, TrendingUp, X } from 'lucide-react';
+import { Users, Search, Plus, MoreVertical, Calendar, MessageSquare, TrendingUp, Eye, Pencil } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,11 +42,12 @@ type ClientRow = {
   joinDate: string;
   status: string;
   role?: string;
-  // The list response carries the assigned coach's ID only — no coach name.
   coachId: string | null;
   currentWeight: number | null;
   targetWeight: number | null;
 };
+
+type CoachOption = { id: string; name: string };
 
 function mapClient(u: any): ClientRow {
   return {
@@ -62,36 +65,66 @@ function mapClient(u: any): ClientRow {
   };
 }
 
+const GENDER_OPTIONS = [
+  { value: 'MALE', label: 'ذكر' },
+  { value: 'FEMALE', label: 'أنثى' },
+];
+const STRESS_OPTIONS = ['منخفض', 'متوسط', 'مرتفع'];
+const NUMERIC_FIELDS = ['age', 'currentWeight', 'targetWeight', 'height', 'bodyFatPercentage', 'sleepHours', 'mealsPerDay', 'waterLiters', 'trainingYears'];
+const STRING_FIELDS = ['country', 'city', 'chronicDiseases', 'injuries', 'surgeries', 'medications', 'foodAllergies', 'workplace', 'stressLevel', 'trainingLocation'];
+
 export default function AdminClientsPage() {
   const [clients, setClients] = useState<ClientRow[]>([]);
+  const [coaches, setCoaches] = useState<CoachOption[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<ClientRow | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    password: '',
-  });
+  const [formData, setFormData] = useState({ name: '', email: '', phone: '', password: '' });
+
+  // Details / edit / messages / progress dialogs
+  const [detailsUser, setDetailsUser] = useState<any>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [editUser, setEditUser] = useState<any>(null);
+  const [editForm, setEditForm] = useState<Record<string, any>>({});
+  const [editEquipment, setEditEquipment] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
+  const [messagesClient, setMessagesClient] = useState<ClientRow | null>(null);
+  const [conversations, setConversations] = useState<any[]>([]);
+  const [conversationsLoading, setConversationsLoading] = useState(false);
+  const [openConversation, setOpenConversation] = useState<any>(null);
+  const [conversationMessages, setConversationMessages] = useState<any[]>([]);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [progressClient, setProgressClient] = useState<ClientRow | null>(null);
+  const [progress, setProgress] = useState<any>(null);
+  const [progressLoading, setProgressLoading] = useState(false);
+
+  const loadClients = async () => {
+    try {
+      const data = await api.get<any>('/users?role=TRAINEE&limit=100');
+      setClients((data?.items || []).map(mapClient));
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    let cancelled = false;
+    loadClients();
     (async () => {
       try {
-        const data = await api.get<any>('/users?role=TRAINEE&limit=100');
-        const items = data?.items || [];
-        if (!cancelled) setClients(items.map(mapClient));
-      } catch {
-        if (!cancelled) setLoadError(true);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+        const data = await api.get<any>('/users?role=COACH&limit=100');
+        setCoaches((data?.items || []).map((c: any) => ({ id: c.id, name: c.fullName })));
+      } catch { /* coach names are an enhancement; the list still works */ }
     })();
-    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const coachName = (id: string | null) => (id ? coaches.find((c) => c.id === id)?.name || 'مُسند' : 'غير مُسند');
 
   const handleToggleStatus = async (client: ClientRow) => {
     const next = client.status === 'active' ? 'inactive' : 'active';
@@ -171,8 +204,128 @@ export default function AdminClientsPage() {
     setIsDialogOpen(false);
   };
 
+  // ---- Details ----
+  const openDetails = async (client: ClientRow) => {
+    setDetailsUser({ id: client.id, fullName: client.name, email: client.email });
+    setDetailsLoading(true);
+    try {
+      const full = await api.get<any>(`/users/${client.id}`);
+      setDetailsUser(full);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل التفاصيل');
+      setDetailsUser(null);
+    } finally {
+      setDetailsLoading(false);
+    }
+  };
+
+  // ---- Edit (account + every trainee-profile field + coach assignment) ----
+  const openEdit = async (client: ClientRow) => {
+    try {
+      const full = await api.get<any>(`/users/${client.id}`);
+      const tp = full?.traineeProfile || {};
+      setEditUser(full);
+      setEditForm({
+        fullName: full.fullName || '',
+        phone: full.phone || '',
+        coachId: tp.coachId || '',
+        gender: tp.gender || '',
+        goal: tp.goal || '',
+        activityLevel: tp.activityLevel || '',
+        currentlyTraining: !!tp.currentlyTraining,
+        ...Object.fromEntries([...NUMERIC_FIELDS, ...STRING_FIELDS].map((f) => [f, tp[f] ?? ''])),
+      });
+      setEditEquipment(Array.isArray(tp.availableEquipment) ? tp.availableEquipment.join('، ') : '');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل بيانات العميل');
+    }
+  };
+
+  const saveEdit = async () => {
+    if (!editUser) return;
+    if (!String(editForm.fullName || '').trim()) { toast.error('الاسم الكامل مطلوب'); return; }
+    setEditSaving(true);
+    try {
+      const payload: Record<string, any> = {
+        fullName: String(editForm.fullName).trim(),
+        phone: String(editForm.phone || '').trim() || undefined,
+        coachId: editForm.coachId ? editForm.coachId : null,
+        currentlyTraining: !!editForm.currentlyTraining,
+        availableEquipment: editEquipment.split(/[،,]/).map((s) => s.trim()).filter(Boolean),
+      };
+      for (const f of NUMERIC_FIELDS) {
+        const raw = editForm[f];
+        if (raw === '' || raw === null || raw === undefined) continue;
+        const n = Number(raw);
+        if (Number.isFinite(n)) payload[f] = f === 'age' || f === 'mealsPerDay' ? Math.trunc(n) : n;
+      }
+      for (const f of STRING_FIELDS) {
+        const raw = editForm[f];
+        if (typeof raw === 'string' && raw.trim()) payload[f] = raw.trim();
+      }
+      if (editForm.gender) payload.gender = editForm.gender;
+      if (editForm.goal) payload.goal = editForm.goal;
+      if (editForm.activityLevel) payload.activityLevel = editForm.activityLevel;
+      const updated = await api.patch<any>(`/users/${editUser.id}`, payload);
+      setClients((prev) => prev.map((c) => (c.id === editUser.id ? mapClient(updated) : c)));
+      toast.success('تم حفظ بيانات العميل');
+      setEditUser(null);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ البيانات');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  // ---- Messages (admin view of the trainee's conversations) ----
+  const openMessages = async (client: ClientRow) => {
+    setMessagesClient(client);
+    setOpenConversation(null);
+    setConversationMessages([]);
+    setConversations([]);
+    setConversationsLoading(true);
+    try {
+      const data = await api.get<any>('/conversations?limit=100');
+      const items = Array.isArray(data) ? data : data?.items || [];
+      setConversations(items.filter((c: any) => c.traineeId === client.id));
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل المحادثات');
+    } finally {
+      setConversationsLoading(false);
+    }
+  };
+
+  const openConversationMessages = async (conv: any) => {
+    setOpenConversation(conv);
+    setMessagesLoading(true);
+    try {
+      const data = await api.get<any>(`/conversations/${conv.id}/messages?limit=100`);
+      setConversationMessages(Array.isArray(data) ? data : data?.items || []);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل الرسائل');
+    } finally {
+      setMessagesLoading(false);
+    }
+  };
+
+  // ---- Progress ----
+  const openProgress = async (client: ClientRow) => {
+    setProgressClient(client);
+    setProgress(null);
+    setProgressLoading(true);
+    try {
+      const data = await api.get<any>(`/trainees/${client.id}/progress`);
+      setProgress(data);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل التقدم');
+    } finally {
+      setProgressLoading(false);
+    }
+  };
+
   const currentMonth = new Date().toISOString().slice(0, 7);
   const joinedThisMonth = clients.filter((c) => c.joinDate.startsWith(currentMonth)).length;
+  const setF = (field: string, value: any) => setEditForm((prev) => ({ ...prev, [field]: value }));
 
   return (
     <AdminLayout>
@@ -204,61 +357,24 @@ export default function AdminClientsPage() {
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="name" className="text-sm font-medium">الاسم الكامل</Label>
-                  <Input
-                    id="name"
-                    placeholder="أدخل اسم العميل"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="rounded-lg"
-                  />
+                  <Input id="name" placeholder="أدخل اسم العميل" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="rounded-lg" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email" className="text-sm font-medium">البريد الإلكتروني</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="أدخل البريد الإلكتروني"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="rounded-lg"
-                  />
+                  <Input id="email" type="email" placeholder="أدخل البريد الإلكتروني" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="rounded-lg" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="phone" className="text-sm font-medium">رقم الهاتف</Label>
-                  <Input
-                    id="phone"
-                    placeholder="+966..."
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="rounded-lg"
-                  />
+                  <Input id="phone" placeholder="+966..." value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="rounded-lg" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password" className="text-sm font-medium">كلمة المرور</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="8 أحرف على الأقل"
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="rounded-lg"
-                  />
-                  <p className="text-xs text-muted-foreground">يتم إسناد المدرب للعميل لاحقاً من إدارة المدربين.</p>
+                  <Input id="password" type="password" placeholder="8 أحرف على الأقل" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="rounded-lg" />
+                  <p className="text-xs text-muted-foreground">يمكنك إسناد مدرب للعميل وتعديل كل بياناته من «تعديل» في قائمة إجراءات العميل.</p>
                 </div>
                 <div className="flex gap-3 pt-4">
-                  <Button
-                    onClick={handleAddClient}
-                    className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
-                  >
-                    إضافة العميل
-                  </Button>
-                  <Button
-                    onClick={() => setIsDialogOpen(false)}
-                    variant="outline"
-                    className="flex-1 rounded-lg"
-                  >
-                    إلغاء
-                  </Button>
+                  <Button onClick={handleAddClient} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">إضافة العميل</Button>
+                  <Button onClick={() => setIsDialogOpen(false)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
                 </div>
               </div>
             </DialogContent>
@@ -295,18 +411,9 @@ export default function AdminClientsPage() {
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="absolute right-3 top-3 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="ابحث عن عميل..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-4 pr-10 rounded-xl"
-            />
+            <Input placeholder="ابحث عن عميل..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-4 pr-10 rounded-xl" />
           </div>
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-4 py-2 rounded-xl border border-border bg-card text-foreground cursor-pointer"
-          >
+          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="px-4 py-2 rounded-xl border border-border bg-card text-foreground cursor-pointer">
             <option value="all">جميع الحالات</option>
             <option value="active">نشط</option>
             <option value="inactive">غير نشط</option>
@@ -348,11 +455,13 @@ export default function AdminClientsPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 text-muted-foreground">{client.email}</td>
-                    <td className="px-6 py-4 text-muted-foreground flex items-center gap-2">
-                      <Calendar className="w-3.5 h-3.5" />
-                      {formatShortDate(client.joinDate)}
+                    <td className="px-6 py-4 text-muted-foreground">
+                      <span className="flex items-center gap-2">
+                        <Calendar className="w-3.5 h-3.5" />
+                        {formatShortDate(client.joinDate)}
+                      </span>
                     </td>
-                    <td className="px-6 py-4 text-muted-foreground">{client.coachId ? 'مُسند' : 'غير مُسند'}</td>
+                    <td className="px-6 py-4 text-muted-foreground">{coachName(client.coachId)}</td>
                     <td className="px-6 py-4 text-muted-foreground">
                       {client.currentWeight != null || client.targetWeight != null
                         ? `${client.currentWeight ?? '—'} → ${client.targetWeight ?? '—'} كجم`
@@ -371,11 +480,11 @@ export default function AdminClientsPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
-                          <DropdownMenuItem>عرض التفاصيل</DropdownMenuItem>
-                          <DropdownMenuItem>تعديل</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => openDetails(client)}><Eye className="w-4 h-4 ml-2" />عرض التفاصيل</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => openEdit(client)}><Pencil className="w-4 h-4 ml-2" />تعديل</DropdownMenuItem>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem>عرض الرسائل</DropdownMenuItem>
-                          <DropdownMenuItem>عرض التقدم</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => openMessages(client)}><MessageSquare className="w-4 h-4 ml-2" />عرض الرسائل</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => openProgress(client)}><TrendingUp className="w-4 h-4 ml-2" />عرض التقدم</DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem onClick={() => handleToggleStatus(client)}>
                             {client.status === 'active' ? 'تعطيل الحساب' : 'تفعيل الحساب'}
@@ -403,6 +512,227 @@ export default function AdminClientsPage() {
           </div>
         </div>
       </div>
+
+      {/* Details dialog */}
+      <Dialog open={!!detailsUser} onOpenChange={(o) => !o && setDetailsUser(null)}>
+        <DialogContent className="rounded-2xl max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>تفاصيل العميل</DialogTitle>
+            <DialogDescription>{detailsUser?.email}</DialogDescription>
+          </DialogHeader>
+          {detailsLoading ? (
+            <LoadingNote />
+          ) : detailsUser ? (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <Avatar className="h-12 w-12">
+                  <AvatarImage src={detailsUser.avatarUrl || undefined} />
+                  <AvatarFallback>{(detailsUser.fullName || '?').charAt(0)}</AvatarFallback>
+                </Avatar>
+                <div>
+                  <p className="font-bold text-foreground">{detailsUser.fullName}</p>
+                  <p className="text-sm text-muted-foreground">{detailsUser.phone || 'بدون هاتف'} · انضم {formatShortDate((detailsUser.createdAt || '').slice(0, 10))}</p>
+                </div>
+                <Badge className={cn('mr-auto', detailsUser.isActive ? 'bg-green-500/20 text-green-700 dark:text-green-400' : 'bg-orange-500/20 text-orange-700 dark:text-orange-400')}>
+                  {detailsUser.isActive ? 'نشط' : 'غير نشط'}
+                </Badge>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                <div className="rounded-xl bg-secondary/40 p-3"><p className="text-muted-foreground text-xs mb-1">المدرب المسند</p><p className="font-semibold">{coachName(detailsUser.traineeProfile?.coachId ?? null)}</p></div>
+                {Object.entries(FIELD_LABELS).map(([key, label]) => {
+                  const v = detailsUser.traineeProfile?.[key];
+                  let display: string = '—';
+                  if (key === 'gender') display = GENDER_OPTIONS.find((g) => g.value === v)?.label || '—';
+                  else if (key === 'goal') display = GOAL_OPTIONS.find((g) => g.value === v)?.label || '—';
+                  else if (key === 'activityLevel') display = ACTIVITY_OPTIONS.find((g) => g.value === v)?.label || '—';
+                  else if (key === 'currentlyTraining') display = v ? 'نعم' : 'لا';
+                  else if (Array.isArray(v)) display = v.length ? v.join('، ') : '—';
+                  else if (v !== null && v !== undefined && v !== '') display = String(v);
+                  return (
+                    <div key={key} className="rounded-xl bg-secondary/40 p-3">
+                      <p className="text-muted-foreground text-xs mb-1">{label}</p>
+                      <p className="font-semibold break-words">{display}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit dialog */}
+      <Dialog open={!!editUser} onOpenChange={(o) => !o && setEditUser(null)}>
+        <DialogContent className="rounded-2xl max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>تعديل بيانات العميل</DialogTitle>
+            <DialogDescription>{editUser?.email} — كل الحقول تُحفظ فعلياً في ملف العميل.</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>الاسم الكامل</Label>
+              <Input value={editForm.fullName || ''} onChange={(e) => setF('fullName', e.target.value)} className="rounded-lg" />
+            </div>
+            <div className="space-y-2">
+              <Label>رقم الهاتف</Label>
+              <Input value={editForm.phone || ''} onChange={(e) => setF('phone', e.target.value)} className="rounded-lg" />
+            </div>
+            <div className="space-y-2">
+              <Label>المدرب المسند</Label>
+              <select value={editForm.coachId || ''} onChange={(e) => setF('coachId', e.target.value)} className="w-full px-3 py-2 rounded-lg border border-border bg-card text-foreground">
+                <option value="">بدون مدرب</option>
+                {coaches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label>الجنس</Label>
+              <select value={editForm.gender || ''} onChange={(e) => setF('gender', e.target.value)} className="w-full px-3 py-2 rounded-lg border border-border bg-card text-foreground">
+                <option value="">غير محدد</option>
+                {GENDER_OPTIONS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label>الهدف</Label>
+              <select value={editForm.goal || ''} onChange={(e) => setF('goal', e.target.value)} className="w-full px-3 py-2 rounded-lg border border-border bg-card text-foreground">
+                <option value="">غير محدد</option>
+                {GOAL_OPTIONS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label>مستوى النشاط</Label>
+              <select value={editForm.activityLevel || ''} onChange={(e) => setF('activityLevel', e.target.value)} className="w-full px-3 py-2 rounded-lg border border-border bg-card text-foreground">
+                <option value="">غير محدد</option>
+                {ACTIVITY_OPTIONS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+              </select>
+            </div>
+            {NUMERIC_FIELDS.map((f) => (
+              <div key={f} className="space-y-2">
+                <Label>{FIELD_LABELS[f]}</Label>
+                <Input type="number" value={editForm[f] ?? ''} onChange={(e) => setF(f, e.target.value)} className="rounded-lg" />
+              </div>
+            ))}
+            {STRING_FIELDS.map((f) => (
+              <div key={f} className="space-y-2">
+                <Label>{FIELD_LABELS[f]}</Label>
+                {f === 'stressLevel' ? (
+                  <select value={editForm[f] || ''} onChange={(e) => setF(f, e.target.value)} className="w-full px-3 py-2 rounded-lg border border-border bg-card text-foreground">
+                    <option value="">غير محدد</option>
+                    {STRESS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+                    {editForm[f] && !STRESS_OPTIONS.includes(editForm[f]) && <option value={editForm[f]}>{editForm[f]}</option>}
+                  </select>
+                ) : (
+                  <Input value={editForm[f] || ''} onChange={(e) => setF(f, e.target.value)} className="rounded-lg" />
+                )}
+              </div>
+            ))}
+            <div className="space-y-2">
+              <Label>المعدات المتاحة (افصل بفاصلة)</Label>
+              <Input value={editEquipment} onChange={(e) => setEditEquipment(e.target.value)} className="rounded-lg" />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+              <Label>هل تتدرب حالياً</Label>
+              <Switch checked={!!editForm.currentlyTraining} onCheckedChange={(v) => setF('currentlyTraining', v)} />
+            </div>
+          </div>
+          <div className="flex gap-3 pt-2">
+            <Button onClick={saveEdit} disabled={editSaving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              {editSaving ? 'جاري الحفظ...' : 'حفظ التعديلات'}
+            </Button>
+            <Button onClick={() => setEditUser(null)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Messages dialog */}
+      <Dialog open={!!messagesClient} onOpenChange={(o) => !o && setMessagesClient(null)}>
+        <DialogContent className="rounded-2xl max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>محادثات {messagesClient?.name}</DialogTitle>
+            <DialogDescription>عرض للقراءة فقط — محادثات العميل مع مدربيه.</DialogDescription>
+          </DialogHeader>
+          {conversationsLoading ? <LoadingNote /> : openConversation ? (
+            <div className="space-y-3">
+              <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setOpenConversation(null)}>→ كل المحادثات</Button>
+              {messagesLoading ? <LoadingNote /> : conversationMessages.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-6">لا توجد رسائل في هذه المحادثة</p>
+              ) : (
+                <div className="space-y-2">
+                  {conversationMessages.map((m: any) => (
+                    <div key={m.id} className={cn('rounded-xl px-3 py-2 text-sm max-w-[85%]', m.senderId === messagesClient?.id ? 'bg-secondary/60' : 'bg-orange-500/10 mr-auto')}>
+                      <p className="text-[11px] text-muted-foreground mb-0.5">{m.senderId === messagesClient?.id ? messagesClient?.name : (openConversation.coach?.fullName || 'المدرب')} · {new Date(m.createdAt).toLocaleString('ar-EG')}</p>
+                      <p className="break-words">{m.content || (m.type === 'IMAGE' ? '📷 صورة' : '')}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : conversations.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-6">لا توجد محادثات لهذا العميل بعد</p>
+          ) : (
+            <div className="space-y-2">
+              {conversations.map((c: any) => (
+                <button key={c.id} onClick={() => openConversationMessages(c)} className="w-full text-right rounded-xl border border-border px-4 py-3 hover:bg-secondary/30 transition-colors">
+                  <p className="font-semibold text-sm">مع المدرب: {c.coach?.fullName || '—'}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">آخر نشاط: {c.lastMessageAt ? new Date(c.lastMessageAt).toLocaleString('ar-EG') : '—'}</p>
+                </button>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Progress dialog */}
+      <Dialog open={!!progressClient} onOpenChange={(o) => !o && setProgressClient(null)}>
+        <DialogContent className="rounded-2xl max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>تقدم {progressClient?.name}</DialogTitle>
+            <DialogDescription>ملخص المتابعات الأسبوعية وتطور الوزن والاشتراكات.</DialogDescription>
+          </DialogHeader>
+          {progressLoading ? <LoadingNote /> : progress ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                <div className="rounded-xl bg-secondary/40 p-3"><p className="text-muted-foreground text-xs mb-1">عدد المتابعات</p><p className="font-black text-lg">{progress.summary?.checkInsCount ?? 0}</p></div>
+                <div className="rounded-xl bg-secondary/40 p-3"><p className="text-muted-foreground text-xs mb-1">وزن البداية</p><p className="font-black text-lg">{progress.summary?.startWeight ?? '—'}</p></div>
+                <div className="rounded-xl bg-secondary/40 p-3"><p className="text-muted-foreground text-xs mb-1">الوزن الحالي</p><p className="font-black text-lg">{progress.summary?.currentWeight ?? '—'}</p></div>
+                <div className="rounded-xl bg-secondary/40 p-3"><p className="text-muted-foreground text-xs mb-1">التغير</p><p className="font-black text-lg">{progress.summary?.weightChange ?? 0} كجم</p></div>
+              </div>
+              {(progress.weightSeries || []).length > 0 && (
+                <div>
+                  <p className="font-semibold text-sm mb-2">سجل الوزن</p>
+                  <div className="space-y-1 text-sm">
+                    {progress.weightSeries.map((w: any, i: number) => (
+                      <div key={i} className="flex justify-between rounded-lg bg-secondary/30 px-3 py-1.5">
+                        <span>الأسبوع {w.week}</span>
+                        <span className="text-muted-foreground">{formatShortDate(String(w.date).slice(0, 10))}</span>
+                        <span className="font-semibold">{w.weight} كجم{w.bodyFat != null ? ` · دهون ${w.bodyFat}%` : ''}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {(progress.subscriptions || []).length > 0 && (
+                <div>
+                  <p className="font-semibold text-sm mb-2">الاشتراكات</p>
+                  <div className="space-y-1 text-sm">
+                    {progress.subscriptions.map((s: any) => (
+                      <div key={s.id} className="flex justify-between rounded-lg bg-secondary/30 px-3 py-1.5">
+                        <span>{s.package?.name || 'باقة'}</span>
+                        <span className="text-muted-foreground">{s.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {(progress.photos || []).length > 0 && (
+                <p className="text-sm text-muted-foreground">صور التقدم المرفوعة: {progress.photos.length} صورة</p>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground text-center py-6">لا توجد بيانات تقدم بعد</p>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <ConfirmDeleteDialog
         open={!!deleteTarget}
         title="حذف العميل"
