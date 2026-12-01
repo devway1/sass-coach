@@ -255,6 +255,42 @@ export async function sendCheckInFeedback(checkInId: string, coachFeedback: stri
   });
 }
 
+export interface AchievementDef {
+  id: string;
+  title: string;
+  description?: string | null;
+  icon: string;
+  points: number;
+  type: string;
+  conditionValue: number;
+}
+
+export interface EarnedAchievement {
+  id: string;
+  traineeId: string;
+  achievementId: string;
+  earnedAt: string;
+  achievement: AchievementDef;
+}
+
+/** All achievement definitions (public list). */
+export async function getAchievements(): Promise<AchievementDef[]> {
+  return apiRequest<AchievementDef[]>('/achievements', { auth: false });
+}
+
+/** Earned achievements of one trainee (staff only). */
+export async function getTraineeAchievements(traineeId: string): Promise<EarnedAchievement[]> {
+  return apiRequest<EarnedAchievement[]>(`/achievements/trainee/${encodeURIComponent(traineeId)}`);
+}
+
+/** Award an achievement to a trainee (coach/admin). Idempotent — re-awarding is a no-op. */
+export async function awardAchievement(achievementId: string, traineeId: string): Promise<EarnedAchievement> {
+  return apiRequest<EarnedAchievement>(`/achievements/${achievementId}/award`, {
+    method: 'POST',
+    body: { traineeId },
+  });
+}
+
 export const api = {
   get: <T = any>(path: string, options?: RequestOptions) => apiRequest<T>(path, { ...options, method: 'GET' }),
   post: <T = any>(path: string, body?: unknown, options?: RequestOptions) => apiRequest<T>(path, { ...options, method: 'POST', body }),

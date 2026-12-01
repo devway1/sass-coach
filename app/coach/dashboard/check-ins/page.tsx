@@ -3,11 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ApiError,
+  AchievementDef,
   CheckIn,
   CoachTrainee,
   PHOTO_TYPE_LABELS,
   ProgressPhotoType,
+  awardAchievement,
+  getAchievements,
   getMyTrainees,
+  getTraineeAchievements,
   getTraineeCheckIns,
   sendCheckInFeedback,
   tokenStore,
@@ -29,6 +33,7 @@ import {
   Ruler,
   Scale,
   Send,
+  Trophy,
   Users,
 } from 'lucide-react';
 
@@ -64,6 +69,10 @@ export default function CoachCheckInsPage() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [achDefs, setAchDefs] = useState<AchievementDef[]>([]);
+  const [earnedMap, setEarnedMap] = useState<Record<string, string>>({});
+  const [achLoading, setAchLoading] = useState(false);
+  const [awardingId, setAwardingId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,6 +121,48 @@ export default function CoachCheckInsPage() {
     [checkIns, filter]
   );
   const pendingCount = checkIns.filter((c) => !c.coachFeedback).length;
+
+  const selectedTrainee = useMemo(
+    () => trainees.find((t) => t.id === filter),
+    [trainees, filter]
+  );
+
+  // Achievements of the selected trainee — loaded only when a single trainee
+  // is picked (before this fix there was no UI anywhere to award one).
+  useEffect(() => {
+    if (!fromApi || filter === 'all') { setAchDefs([]); setEarnedMap({}); return; }
+    let cancelled = false;
+    setAchLoading(true);
+    (async () => {
+      try {
+        const [defs, earned] = await Promise.all([getAchievements(), getTraineeAchievements(filter)]);
+        if (cancelled) return;
+        setAchDefs(Array.isArray(defs) ? defs : []);
+        setEarnedMap(Object.fromEntries(
+          (Array.isArray(earned) ? earned : []).map((e) => [e.achievementId, e.earnedAt])
+        ));
+      } catch {
+        if (!cancelled) { setAchDefs([]); setEarnedMap({}); }
+      } finally {
+        if (!cancelled) setAchLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [filter, fromApi]);
+
+  const handleAward = async (achievementId: string) => {
+    if (filter === 'all') return;
+    setAwardingId(achievementId);
+    try {
+      const row = await awardAchievement(achievementId, filter);
+      setEarnedMap((prev) => ({ ...prev, [achievementId]: row?.earnedAt || new Date().toISOString() }));
+      toast.success('تم منح الإنجاز للمتدرب بنجاح');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر منح الإنجاز، حاول مرة أخرى');
+    } finally {
+      setAwardingId(null);
+    }
+  };
 
   const handleSendFeedback = async (checkIn: ReviewCheckIn) => {
     const text = (drafts[checkIn.id] || '').trim();
@@ -193,6 +244,58 @@ export default function CoachCheckInsPage() {
                 <option key={t.id} value={t.id}>{t.fullName}</option>
               ))}
             </select>
+          </div>
+        )}
+
+        {/* Achievements of the selected trainee — award from here */}
+        {fromApi && filter !== 'all' && selectedTrainee && (
+          <div className="bg-card border border-border rounded-2xl p-5">
+            <div className="flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-amber-500" />
+              <h2 className="font-black text-foreground">إنجازات {selectedTrainee.fullName}</h2>
+            </div>
+            <p className="text-sm text-muted-foreground mt-0.5 mb-4">
+              امنح إنجازاً تقديراً لتقدم المتدرب — يظهر له فوراً في صفحة إنجازاته.
+            </p>
+            {achLoading ? (
+              <LoadingNote />
+            ) : achDefs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">لا توجد إنجازات معرّفة بعد.</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {achDefs.map((a) => {
+                  const earnedAt = earnedMap[a.id];
+                  return (
+                    <div key={a.id} className="border border-border rounded-xl p-4 flex flex-col gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className="w-9 h-9 rounded-lg bg-amber-500/10 flex items-center justify-center shrink-0">
+                          <Trophy className="w-4 h-4 text-amber-500" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-foreground text-sm">{a.title}</p>
+                          <p className="text-xs text-muted-foreground">+{a.points} نقطة</p>
+                        </div>
+                      </div>
+                      {a.description && <p className="text-xs text-muted-foreground">{a.description}</p>}
+                      {earnedAt ? (
+                        <Badge className="bg-green-500/15 text-green-600 dark:text-green-400 border border-green-500/30 font-semibold self-start">
+                          <CheckCircle2 className="w-3.5 h-3.5 ml-1" /> مُمنوح · {formatDate(earnedAt)}
+                        </Badge>
+                      ) : (
+                        <Button
+                          size="sm"
+                          onClick={() => handleAward(a.id)}
+                          disabled={awardingId === a.id}
+                          className="bg-amber-500 hover:bg-amber-600 text-white rounded-lg self-start"
+                        >
+                          {awardingId === a.id ? 'جاري المنح...' : 'منح الإنجاز'}
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
