@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -119,6 +119,21 @@ export default function RegisterPage() {
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  // Owner settings (from /settings/public): registration may be closed, and
+  // registration may answer with «requiresVerification» instead of a session.
+  const [registrationClosed, setRegistrationClosed] = useState(false);
+  const [verificationSentTo, setVerificationSentTo] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<any>('/settings/public', { auth: false });
+        if (!cancelled && data?.registrationEnabled === false) setRegistrationClosed(true);
+      } catch { /* if settings are unreachable, the API itself enforces the gate */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
   const [formData, setFormData] = useState<Partial<FormData>>({
     gender: 'male',
     goal: 'fat_loss',
@@ -197,6 +212,12 @@ export default function RegisterPage() {
         goal: formData.goal ? GOAL_MAP[formData.goal] : undefined,
         packageId,
       }, { auth: false });
+      // Email-verification mode (owner setting): no session is issued — the
+      // account activates only after the emailed link is clicked.
+      if (result?.requiresVerification) {
+        setVerificationSentTo(result.email || formData.email || '');
+        return;
+      }
       if (result?.accessToken) {
         tokenStore.set(result.accessToken, result.refreshToken);
         useAuthStore.getState().setTokens(result.accessToken, result.refreshToken);
@@ -250,6 +271,20 @@ export default function RegisterPage() {
 
       <div className="container-custom py-10">
         <div className="max-w-2xl mx-auto">
+          {registrationClosed ? (
+            <div className="rounded-2xl border border-orange-200 bg-orange-50 dark:bg-orange-500/10 dark:border-orange-500/30 p-8 text-center space-y-3">
+              <h2 className="text-xl font-black text-foreground">التسجيل مغلق حالياً</h2>
+              <p className="text-muted-foreground">أوقفت إدارة المنصة استقبال حسابات جديدة مؤقتاً. إذا كان لديك حساب بالفعل يمكنك تسجيل الدخول.</p>
+              <Link href="/auth/login" className="inline-block px-6 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold">تسجيل الدخول</Link>
+            </div>
+          ) : verificationSentTo ? (
+            <div className="rounded-2xl border border-green-200 bg-green-50 dark:bg-green-500/10 dark:border-green-500/30 p-8 text-center space-y-3">
+              <h2 className="text-xl font-black text-foreground">تم إنشاء حسابك — خطوة أخيرة!</h2>
+              <p className="text-muted-foreground">أرسلنا رابط تأكيد إلى <span className="font-bold text-foreground" dir="ltr">{verificationSentTo}</span>. افتح بريدك واضغط الرابط خلال 24 ساعة لتفعيل الحساب، ثم سجّل دخولك.</p>
+              <Link href="/auth/login" className="inline-block px-6 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold">الذهاب لتسجيل الدخول</Link>
+            </div>
+          ) : (
+          <>
           {/* Step Indicators */}
           <div className="flex items-center justify-center gap-2 mb-8 overflow-x-auto pb-2">
             {steps.map((step) => (
@@ -797,6 +832,8 @@ export default function RegisterPage() {
               تسجيل الدخول
             </Link>
           </p>
+          </>
+          )}
         </div>
       </div>
     </div>

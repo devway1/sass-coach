@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { formatShortDate } from '@/lib/utils';
-import { Bell, Search, Plus, CheckCheck, Info } from 'lucide-react';
+import { Bell, Search, Plus, CheckCheck, Info, Trash2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -59,8 +59,18 @@ export default function AdminNotificationsPage() {
     title: '',
     message: '',
     type: 'INFO' as NotifType,
-    recipient: 'all',
+    audience: 'all' as 'all' | 'trainees' | 'coaches' | 'user',
+    userId: '',
+    category: 'campaigns',
   });
+
+  const CATEGORY_OPTIONS = [
+    { value: 'campaigns', label: 'حملات وعروض' },
+    { value: 'system', label: 'النظام' },
+    { value: 'plans', label: 'الخطط' },
+    { value: 'messages', label: 'الرسائل' },
+    { value: 'payment', label: 'الدفع' },
+  ];
 
   useEffect(() => {
     let cancelled = false;
@@ -109,45 +119,45 @@ export default function AdminNotificationsPage() {
     setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n)));
   };
 
+  /** Server-side broadcast: ONE request fans out to the audience, and each
+   *  recipient's notification preferences gate delivery (skipped count is
+   *  reported back honestly). Campaigns also email users who opted in. */
   const handleAddNotification = async () => {
     if (!formData.title.trim() || !formData.message.trim()) {
       toast.error('يرجى إدخال عنوان الإشعار والرسالة');
       return;
     }
-    const recipients = formData.recipient === 'all'
-      ? users
-      : users.filter((u) => u.id === formData.recipient);
-    if (recipients.length === 0) {
-      toast.error('لا يوجد مستخدمون متاحون للإرسال — تعذر تحميل قائمة المستخدمين');
+    if (formData.audience === 'user' && !formData.userId) {
+      toast.error('اختر المستخدم المستلم');
       return;
     }
     setSending(true);
-    let sent = 0;
-    let failed = 0;
-    for (const user of recipients) {
-      try {
-        await api.post('/notifications', {
-          userId: user.id,
-          title: formData.title,
-          message: formData.message,
-          type: formData.type,
-        });
-        sent++;
-      } catch {
-        failed++;
-      }
-    }
-    setSending(false);
-    if (sent > 0) {
-      toast.success(`تم إرسال الإشعار إلى ${sent} مستخدم`);
-      setFormData({ title: '', message: '', type: 'INFO', recipient: 'all' });
+    try {
+      const result = await api.post<any>('/notifications/broadcast', {
+        audience: formData.audience,
+        userId: formData.audience === 'user' ? formData.userId : undefined,
+        title: formData.title.trim(),
+        message: formData.message.trim(),
+        type: formData.type,
+        category: formData.category,
+      });
+      toast.success(`تم الإرسال إلى ${result.sent} من ${result.total} مستخدم${result.skipped > 0 ? ` — تم تخطي ${result.skipped} بسبب إعدادات إشعاراتهم` : ''}`);
+      setFormData({ title: '', message: '', type: 'INFO', audience: 'all', userId: '', category: 'campaigns' });
       setIsDialogOpen(false);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إرسال الإشعار');
+    } finally {
+      setSending(false);
     }
-    if (failed > 0) {
-      toast.error(`تعذر إرسال الإشعار إلى ${failed} مستخدم`);
-    }
-    if (sent === 0 && failed === 0) {
-      toast.error('لم يتم إرسال أي إشعار');
+  };
+
+  const handleDelete = async (notif: NotifRow) => {
+    try {
+      await api.delete(`/notifications/${notif.id}`);
+      setNotifications((prev) => prev.filter((n) => n.id !== notif.id));
+      toast.success('تم حذف الإشعار');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حذف الإشعار');
     }
   };
 
@@ -190,16 +200,45 @@ export default function AdminNotificationsPage() {
               </DialogHeader>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="notif-recipient" className="text-sm font-medium">المستلم</Label>
+                  <Label htmlFor="notif-audience" className="text-sm font-medium">الجمهور المستلم</Label>
                   <select
-                    id="notif-recipient"
-                    value={formData.recipient}
-                    onChange={(e) => setFormData({ ...formData, recipient: e.target.value })}
+                    id="notif-audience"
+                    value={formData.audience}
+                    onChange={(e) => setFormData({ ...formData, audience: e.target.value as typeof formData.audience })}
                     className="w-full px-4 py-2 border border-border rounded-lg bg-card text-foreground"
                   >
-                    <option value="all">جميع المستخدمين ({users.length})</option>
-                    {users.map((u) => (
-                      <option key={u.id} value={u.id}>{u.fullName} — {u.email}</option>
+                    <option value="all">جميع المستخدمين</option>
+                    <option value="trainees">المتدربون فقط</option>
+                    <option value="coaches">المدربون فقط</option>
+                    <option value="user">مستخدم محدد…</option>
+                  </select>
+                </div>
+                {formData.audience === 'user' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="notif-user" className="text-sm font-medium">المستخدم</Label>
+                    <select
+                      id="notif-user"
+                      value={formData.userId}
+                      onChange={(e) => setFormData({ ...formData, userId: e.target.value })}
+                      className="w-full px-4 py-2 border border-border rounded-lg bg-card text-foreground"
+                    >
+                      <option value="">اختر مستخدماً…</option>
+                      {users.map((u) => (
+                        <option key={u.id} value={u.id}>{u.fullName} — {u.email}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="notif-category" className="text-sm font-medium">فئة الإشعار (تحترم إعدادات إشعارات كل مستخدم)</Label>
+                  <select
+                    id="notif-category"
+                    value={formData.category}
+                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                    className="w-full px-4 py-2 border border-border rounded-lg bg-card text-foreground"
+                  >
+                    {CATEGORY_OPTIONS.map((c) => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
                     ))}
                   </select>
                 </div>
@@ -349,17 +388,27 @@ export default function AdminNotificationsPage() {
                       </Badge>
                     </td>
                     <td className="px-6 py-4 text-center">
-                      {!notif.isRead && (
+                      <div className="flex items-center justify-center gap-2">
+                        {!notif.isRead && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleMarkRead(notif)}
+                            className="rounded-lg"
+                          >
+                            <CheckCheck className="w-4 h-4 ml-1" />
+                            تحديد كمقروء
+                          </Button>
+                        )}
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
-                          onClick={() => handleMarkRead(notif)}
-                          className="rounded-lg"
+                          onClick={() => handleDelete(notif)}
+                          className="rounded-lg text-destructive"
                         >
-                          <CheckCheck className="w-4 h-4 ml-1" />
-                          تحديد كمقروء
+                          <Trash2 className="w-4 h-4" />
                         </Button>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -370,7 +419,7 @@ export default function AdminNotificationsPage() {
 
         <p className="text-xs text-muted-foreground flex items-center gap-2">
           <Info className="w-4 h-4 shrink-0" />
-          ملحوظة: حذف الإشعارات غير متاح حالياً من خلال واجهة برمجة التطبيقات — يمكنك تحديد الإشعارات كمقروءة فقط.
+          ملحوظة: البث يحترم إعدادات إشعارات كل مستخدم — من أوقف فئة الإشعار من إعداداته لن يصله، ويظهر في عدد «تم تخطيهم». إشعارات فئة «حملات وعروض» تصل أيضاً بالبريد لمن فعّل بريد الحملات.
         </p>
       </div>
     </AdminLayout>

@@ -4,6 +4,7 @@ import { Cairo } from 'next/font/google';
 import { ThemeProvider } from '@/components/shared/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider } from '@/components/shared/auth-provider';
+import { MaintenanceGate } from '@/components/shared/maintenance-gate';
 
 const cairo = Cairo({
   subsets: ['arabic', 'latin'],
@@ -60,7 +61,7 @@ export default function RootLayout({
           defaultTheme="light"
           enableSystem
         >
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider><MaintenanceGate>{children}</MaintenanceGate></AuthProvider>
           <Toaster position="top-center" richColors />
         </ThemeProvider>
       </body>

@@ -157,6 +157,29 @@ export default function AdminPaymentsPage() {
   const failedCount = payments.filter(p => p.status === 'FAILED').length;
   const mainCurrency = payments[0]?.currency || 'ر.س';
 
+  /** «تحميل التقرير» — exports the CURRENTLY FILTERED payments as a CSV the
+   *  owner can open in Excel/Sheets (UTF-8 BOM so Arabic renders correctly). */
+  const exportCsv = () => {
+    if (filteredPayments.length === 0) {
+      toast.error('لا توجد معاملات مطابقة للتصدير');
+      return;
+    }
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = ['المعرف', 'العميل', 'البريد الإلكتروني', 'الباقة', 'المدرب المختار', 'المبلغ', 'العملة', 'الحالة', 'طريقة الدفع', 'التاريخ', 'سبب الرفض'];
+    const lines = filteredPayments.map((p) => [
+      p.id, p.client, p.email, p.package, p.coach, p.amount, p.currency,
+      STATUS_META[p.status]?.label || p.status, getPaymentMethodLabel(p.method), p.date, p.rejectionReason || '',
+    ].map(esc).join(','));
+    const blob = new Blob(['\ufeff' + [header.map(esc).join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `payments-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`تم تصدير ${filteredPayments.length} معاملة`);
+  };
+
   return (
     <AdminLayout>
       <div className="space-y-6">
@@ -170,7 +193,7 @@ export default function AdminPaymentsPage() {
             <p className="text-muted-foreground text-sm mt-0.5">عدد المعاملات: {payments.length}</p>
             {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
-          <button className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg font-medium transition-colors">
+          <button onClick={exportCsv} className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg font-medium transition-colors">
             <Download className="w-4 h-4" />
             تحميل التقرير
           </button>

@@ -10,7 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { formatShortDate } from '@/lib/utils';
-import { BookOpen, Search, Plus, MoreVertical, Eye, Edit, Trash2, ImagePlus, Loader2 } from 'lucide-react';
+import { BookOpen, Search, Plus, MoreVertical, Eye, Edit, Trash2, ImagePlus, Loader2, Star } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,6 +33,7 @@ type BlogRow = {
   title: string;
   slug: string;
   excerpt: string;
+  content: string;
   coverImage: string;
   category: string;
   author: string;
@@ -39,6 +41,23 @@ type BlogRow = {
   published: boolean;
   publishedAt: string | null;
   createdAt: string;
+};
+
+type StoryRow = {
+  id: string;
+  clientName: string;
+  traineeId: string | null;
+  beforePhoto: string;
+  afterPhoto: string;
+  beforeWeight: number | null;
+  afterWeight: number | null;
+  beforeBodyFat: number | null;
+  afterBodyFat: number | null;
+  durationWeeks: number | null;
+  story: string;
+  goal: string;
+  isFeatured: boolean;
+  isPublished: boolean;
 };
 
 export default function AdminBlogPage() {
@@ -56,17 +75,34 @@ export default function AdminBlogPage() {
     title: '',
     category: 'تدريب',
     coverImage: '',
+    excerpt: '',
+    content: '',
   });
+
+  // Success stories tab
+  const [view, setView] = useState<'posts' | 'stories'>('posts');
+  const [stories, setStories] = useState<StoryRow[]>([]);
+  const [storyDialogOpen, setStoryDialogOpen] = useState(false);
+  const [editingStory, setEditingStory] = useState<StoryRow | null>(null);
+  const [storyDeleteTarget, setStoryDeleteTarget] = useState<StoryRow | null>(null);
+  const [storyForm, setStoryForm] = useState({
+    clientName: '', story: '', goal: '', beforeWeight: '', afterWeight: '',
+    beforeBodyFat: '', afterBodyFat: '', durationWeeks: '', beforePhoto: '', afterPhoto: '',
+    isFeatured: false, isPublished: true,
+  });
+  const [storyUploading, setStoryUploading] = useState<'before' | 'after' | null>(null);
+  const storyBeforeRef = useRef<HTMLInputElement>(null);
+  const storyAfterRef = useRef<HTMLInputElement>(null);
 
   const openCreateDialog = () => {
     setEditingPost(null);
-    setFormData({ title: '', category: 'تدريب', coverImage: '' });
+    setFormData({ title: '', category: 'تدريب', coverImage: '', excerpt: '', content: '' });
     setIsDialogOpen(true);
   };
 
   const openEditDialog = (post: BlogRow) => {
     setEditingPost(post);
-    setFormData({ title: post.title, category: post.category, coverImage: post.coverImage || '' });
+    setFormData({ title: post.title, category: post.category, coverImage: post.coverImage || '', excerpt: post.excerpt || '', content: post.content || '' });
     setIsDialogOpen(true);
   };
 
@@ -97,6 +133,7 @@ export default function AdminBlogPage() {
             title: post.title,
             slug: post.slug,
             excerpt: post.excerpt || '',
+            content: post.content || '',
             coverImage: post.coverImage || '',
             category: post.category || 'عام',
             author: post.author?.fullName || 'SASS-Coach',
@@ -151,45 +188,157 @@ export default function AdminBlogPage() {
   const totalViews = blogPosts.reduce((sum, p) => sum + p.views, 0);
 
   const handleAddPost = async () => {
+    if (!formData.title.trim()) { toast.error('عنوان المقالة مطلوب'); return; }
+    if (!formData.content.trim()) { toast.error('محتوى المقالة مطلوب — اكتب نص المقال كاملاً'); return; }
     try {
       if (editingPost) {
         const updated = await api.patch<any>(`/blog/${editingPost.id}`, {
           title: formData.title,
           category: formData.category,
           coverImage: formData.coverImage || undefined,
+          excerpt: formData.excerpt.trim(),
+          content: formData.content,
         });
         setBlogPosts((prev) => prev.map((x) => (x.id === editingPost.id ? {
           ...x,
           title: updated.title ?? formData.title,
           category: updated.category || formData.category,
           coverImage: updated.coverImage ?? formData.coverImage,
+          excerpt: updated.excerpt ?? formData.excerpt,
+          content: updated.content ?? formData.content,
         } : x)));
         toast.success('تم حفظ تعديلات المقالة');
       } else {
         const createdPost = await api.post<any>('/blog', {
           title: formData.title,
           category: formData.category,
-          content: formData.title,
-          excerpt: '',
+          content: formData.content,
+          excerpt: formData.excerpt.trim() || formData.content.trim().slice(0, 140),
           coverImage: formData.coverImage || undefined,
           isPublished: false,
         });
         setBlogPosts((prev) => [{
           id: createdPost.id, title: createdPost.title, slug: createdPost.slug,
-          excerpt: createdPost.excerpt || '', coverImage: createdPost.coverImage || '',
+          excerpt: createdPost.excerpt || '', content: createdPost.content || '', coverImage: createdPost.coverImage || '',
           category: createdPost.category || 'عام',
           author: createdPost.author?.fullName || 'SASS-Coach', views: 0, published: !!createdPost.isPublished,
           publishedAt: null, createdAt: (createdPost.createdAt || '').slice(0, 10),
         }, ...prev]);
-        toast.success('تم إنشاء المقالة كمسودة — أكمل محتواها من المحرر');
+        toast.success('تم إنشاء المقالة كمسودة — انشرها من قائمة الإجراءات عندما تجهز');
       }
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ المقالة');
       return;
     }
-    setFormData({ title: '', category: 'تدريب', coverImage: '' });
+    setFormData({ title: '', category: 'تدريب', coverImage: '', excerpt: '', content: '' });
     setEditingPost(null);
     setIsDialogOpen(false);
+  };
+
+  // ---- Success stories ----
+  const loadStories = async () => {
+    try {
+      const data = await api.get<any>('/stories/admin/all');
+      const items = Array.isArray(data) ? data : data?.items || [];
+      setStories(items.map((s: any) => ({
+        id: s.id, clientName: s.clientName || '', traineeId: s.traineeId ?? null,
+        beforePhoto: s.beforePhoto || '', afterPhoto: s.afterPhoto || '',
+        beforeWeight: s.beforeWeight ?? null, afterWeight: s.afterWeight ?? null,
+        beforeBodyFat: s.beforeBodyFat ?? null, afterBodyFat: s.afterBodyFat ?? null,
+        durationWeeks: s.durationWeeks ?? null, story: s.story || '', goal: s.goal || '',
+        isFeatured: !!s.isFeatured, isPublished: !!s.isPublished,
+      })));
+    } catch { /* stories tab shows its empty state */ }
+  };
+
+  useEffect(() => { loadStories(); }, []);
+
+  const openStoryDialog = (story?: StoryRow) => {
+    setEditingStory(story || null);
+    setStoryForm(story ? {
+      clientName: story.clientName, story: story.story, goal: story.goal,
+      beforeWeight: story.beforeWeight != null ? String(story.beforeWeight) : '',
+      afterWeight: story.afterWeight != null ? String(story.afterWeight) : '',
+      beforeBodyFat: story.beforeBodyFat != null ? String(story.beforeBodyFat) : '',
+      afterBodyFat: story.afterBodyFat != null ? String(story.afterBodyFat) : '',
+      durationWeeks: story.durationWeeks != null ? String(story.durationWeeks) : '',
+      beforePhoto: story.beforePhoto, afterPhoto: story.afterPhoto,
+      isFeatured: story.isFeatured, isPublished: story.isPublished,
+    } : {
+      clientName: '', story: '', goal: '', beforeWeight: '', afterWeight: '',
+      beforeBodyFat: '', afterBodyFat: '', durationWeeks: '', beforePhoto: '', afterPhoto: '',
+      isFeatured: false, isPublished: true,
+    });
+    setStoryDialogOpen(true);
+  };
+
+  const handleStoryPhoto = async (which: 'before' | 'after', file: File | undefined) => {
+    if (!file) return;
+    setStoryUploading(which);
+    try {
+      const { url } = await uploadImage(file);
+      setStoryForm((prev) => ({ ...prev, [which === 'before' ? 'beforePhoto' : 'afterPhoto']: url }));
+      toast.success('تم رفع الصورة');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر رفع الصورة');
+    } finally {
+      setStoryUploading(null);
+    }
+  };
+
+  const saveStory = async () => {
+    if (!storyForm.clientName.trim() || storyForm.clientName.trim().length < 2) { toast.error('اسم العميل مطلوب'); return; }
+    if (!storyForm.story.trim()) { toast.error('نص قصة النجاح مطلوب'); return; }
+    const numOrUndef = (v: string) => (v === '' ? undefined : Number(v));
+    const payload: Record<string, any> = {
+      clientName: storyForm.clientName.trim(),
+      story: storyForm.story.trim(),
+      goal: storyForm.goal.trim() || undefined,
+      beforePhoto: storyForm.beforePhoto || undefined,
+      afterPhoto: storyForm.afterPhoto || undefined,
+      beforeWeight: numOrUndef(storyForm.beforeWeight),
+      afterWeight: numOrUndef(storyForm.afterWeight),
+      beforeBodyFat: numOrUndef(storyForm.beforeBodyFat),
+      afterBodyFat: numOrUndef(storyForm.afterBodyFat),
+      durationWeeks: storyForm.durationWeeks === '' ? undefined : Math.trunc(Number(storyForm.durationWeeks)),
+      isFeatured: storyForm.isFeatured,
+      isPublished: storyForm.isPublished,
+    };
+    try {
+      if (editingStory) {
+        await api.patch(`/stories/${editingStory.id}`, payload);
+        toast.success('تم حفظ قصة النجاح');
+      } else {
+        await api.post('/stories', payload);
+        toast.success('تم إنشاء قصة النجاح');
+      }
+      setStoryDialogOpen(false);
+      await loadStories();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ القصة');
+    }
+  };
+
+  const toggleStoryFlag = async (story: StoryRow, field: 'isPublished' | 'isFeatured') => {
+    try {
+      await api.patch(`/stories/${story.id}`, { [field]: !story[field] });
+      setStories((prev) => prev.map((s) => (s.id === story.id ? { ...s, [field]: !s[field] } : s)));
+      toast.success('تم التحديث');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر التحديث');
+    }
+  };
+
+  const deleteStory = async () => {
+    if (!storyDeleteTarget) return;
+    try {
+      await api.delete(`/stories/${storyDeleteTarget.id}`);
+      setStories((prev) => prev.filter((s) => s.id !== storyDeleteTarget.id));
+      toast.success('تم حذف قصة النجاح');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حذف القصة');
+    }
+    setStoryDeleteTarget(null);
   };
 
   return (
@@ -212,11 +361,11 @@ export default function AdminBlogPage() {
                 مقالة جديدة
               </Button>
             </DialogTrigger>
-            <DialogContent className="rounded-2xl">
+            <DialogContent className="rounded-2xl max-w-2xl max-h-[85vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>{editingPost ? 'تعديل المقالة' : 'إنشاء مقالة جديدة'}</DialogTitle>
                 <DialogDescription>
-                  {editingPost ? 'عدّل بيانات المقالة وصورة غلافها' : 'قم بملء البيانات أدناه لإنشاء مقالة جديدة'}
+                  {editingPost ? 'عدّل بيانات المقالة ومحتواها وصورة غلافها' : 'قم بملء البيانات أدناه لإنشاء مقالة جديدة'}
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
@@ -280,6 +429,27 @@ export default function AdminBlogPage() {
                   </div>
                   <p className="text-xs text-muted-foreground">ارفع صورة من جهازك أو الصق رابطاً جاهزاً — سيظهر الغلاف في صفحة المدونة.</p>
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="post-excerpt" className="text-sm font-medium">ملخص المقالة (يظهر في قوائم المدونة)</Label>
+                  <Input
+                    id="post-excerpt"
+                    placeholder="سطر أو سطران يلخصان المقالة"
+                    value={formData.excerpt}
+                    onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
+                    className="rounded-lg"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="post-content" className="text-sm font-medium">محتوى المقالة الكامل</Label>
+                  <textarea
+                    id="post-content"
+                    rows={10}
+                    placeholder="اكتب نص المقالة هنا — هذا ما يقرأه الزائر في صفحة المقالة"
+                    value={formData.content}
+                    onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm leading-relaxed"
+                  />
+                </div>
                 <div className="flex gap-3 pt-4">
                   <Button
                     onClick={handleAddPost}
@@ -306,6 +476,18 @@ export default function AdminBlogPage() {
           </div>
         )}
 
+        {/* Tabs: posts / success stories */}
+        <div className="flex gap-2">
+          <Button variant={view === 'posts' ? 'default' : 'outline'} onClick={() => setView('posts')} className={view === 'posts' ? 'bg-orange-500 hover:bg-orange-600 text-white rounded-lg' : 'rounded-lg'}>
+            <BookOpen className="w-4 h-4 ml-2" /> المقالات
+          </Button>
+          <Button variant={view === 'stories' ? 'default' : 'outline'} onClick={() => setView('stories')} className={view === 'stories' ? 'bg-orange-500 hover:bg-orange-600 text-white rounded-lg' : 'rounded-lg'}>
+            <Star className="w-4 h-4 ml-2" /> قصص النجاح ({stories.length})
+          </Button>
+        </div>
+
+        {view === 'posts' && (
+        <>
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
@@ -412,9 +594,11 @@ export default function AdminBlogPage() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
-                          <DropdownMenuItem>
-                            <Eye className="w-4 h-4 ml-2" />
-                            عرض
+                          <DropdownMenuItem asChild>
+                            <a href={`/blog/${post.slug}`} target="_blank" rel="noreferrer">
+                              <Eye className="w-4 h-4 ml-2" />
+                              عرض
+                            </a>
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => openEditDialog(post)}>
                             <Edit className="w-4 h-4 ml-2" />
@@ -437,7 +621,153 @@ export default function AdminBlogPage() {
             </table>
           </div>
         </div>
+        </>
+        )}
+
+        {view === 'stories' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground">قصص النجاح المنشورة تظهر في الموقع العام وتلهم العملاء الجدد.</p>
+              <Button onClick={() => openStoryDialog()} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+                <Plus className="w-4 h-4 ml-2" /> قصة نجاح جديدة
+              </Button>
+            </div>
+            {stories.length === 0 ? (
+              <div className="bg-card border border-border rounded-2xl px-6 py-10 text-center text-muted-foreground">لا توجد قصص نجاح بعد — أضف أول قصة.</div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {stories.map((s) => (
+                  <div key={s.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-bold text-foreground flex items-center gap-2">
+                          {s.clientName}
+                          {s.isFeatured && <Badge className="bg-orange-500/20 text-orange-700 dark:text-orange-400">مميزة ⭐</Badge>}
+                          <Badge className={s.isPublished ? 'bg-green-500/20 text-green-700 dark:text-green-400' : 'bg-secondary text-muted-foreground'}>{s.isPublished ? 'منشورة' : 'مخفية'}</Badge>
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {s.beforeWeight != null && s.afterWeight != null ? `${s.beforeWeight} ← ${s.afterWeight} كجم` : ''}
+                          {s.durationWeeks != null ? ` · خلال ${s.durationWeeks} أسبوع` : ''}
+                          {s.goal ? ` · الهدف: ${s.goal}` : ''}
+                        </p>
+                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm" className="rounded-lg"><MoreVertical className="w-4 h-4" /></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                          <DropdownMenuItem onClick={() => openStoryDialog(s)}><Edit className="w-4 h-4 ml-2" />تعديل</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => toggleStoryFlag(s, 'isPublished')}>{s.isPublished ? 'إخفاء' : 'نشر'}</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => toggleStoryFlag(s, 'isFeatured')}>{s.isFeatured ? 'إلغاء التمييز' : 'تمييز ⭐'}</DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="text-destructive" onClick={() => setStoryDeleteTarget(s)}><Trash2 className="w-4 h-4 ml-2" />حذف</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                    {(s.beforePhoto || s.afterPhoto) && (
+                      <div className="grid grid-cols-2 gap-2">
+                        {s.beforePhoto ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={s.beforePhoto} alt="قبل" className="h-32 w-full object-cover rounded-lg border border-border" />
+                        ) : <div className="h-32 rounded-lg bg-secondary/40 flex items-center justify-center text-xs text-muted-foreground">لا توجد صورة «قبل»</div>}
+                        {s.afterPhoto ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={s.afterPhoto} alt="بعد" className="h-32 w-full object-cover rounded-lg border border-border" />
+                        ) : <div className="h-32 rounded-lg bg-secondary/40 flex items-center justify-center text-xs text-muted-foreground">لا توجد صورة «بعد»</div>}
+                      </div>
+                    )}
+                    <p className="text-sm text-muted-foreground line-clamp-3">{s.story}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* Story create/edit dialog */}
+      <Dialog open={storyDialogOpen} onOpenChange={setStoryDialogOpen}>
+        <DialogContent className="rounded-2xl max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingStory ? 'تعديل قصة النجاح' : 'قصة نجاح جديدة'}</DialogTitle>
+            <DialogDescription>بيانات حقيقية فقط — القصة تظهر باسم العميل في الموقع العام.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>اسم العميل</Label>
+                <Input value={storyForm.clientName} onChange={(e) => setStoryForm({ ...storyForm, clientName: e.target.value })} className="rounded-lg" />
+              </div>
+              <div className="space-y-2">
+                <Label>الهدف</Label>
+                <Input value={storyForm.goal} onChange={(e) => setStoryForm({ ...storyForm, goal: e.target.value })} placeholder="مثال: فقدان الوزن" className="rounded-lg" />
+              </div>
+              <div className="space-y-2">
+                <Label>الوزن قبل (كجم)</Label>
+                <Input type="number" value={storyForm.beforeWeight} onChange={(e) => setStoryForm({ ...storyForm, beforeWeight: e.target.value })} className="rounded-lg" />
+              </div>
+              <div className="space-y-2">
+                <Label>الوزن بعد (كجم)</Label>
+                <Input type="number" value={storyForm.afterWeight} onChange={(e) => setStoryForm({ ...storyForm, afterWeight: e.target.value })} className="rounded-lg" />
+              </div>
+              <div className="space-y-2">
+                <Label>نسبة الدهون قبل %</Label>
+                <Input type="number" value={storyForm.beforeBodyFat} onChange={(e) => setStoryForm({ ...storyForm, beforeBodyFat: e.target.value })} className="rounded-lg" />
+              </div>
+              <div className="space-y-2">
+                <Label>نسبة الدهون بعد %</Label>
+                <Input type="number" value={storyForm.afterBodyFat} onChange={(e) => setStoryForm({ ...storyForm, afterBodyFat: e.target.value })} className="rounded-lg" />
+              </div>
+              <div className="space-y-2">
+                <Label>المدة (أسابيع)</Label>
+                <Input type="number" value={storyForm.durationWeeks} onChange={(e) => setStoryForm({ ...storyForm, durationWeeks: e.target.value })} className="rounded-lg" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {(['before', 'after'] as const).map((which) => (
+                <div key={which} className="space-y-2">
+                  <Label>صورة {which === 'before' ? '«قبل»' : '«بعد»'}</Label>
+                  {(which === 'before' ? storyForm.beforePhoto : storyForm.afterPhoto) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={which === 'before' ? storyForm.beforePhoto : storyForm.afterPhoto} alt="" className="h-28 w-full object-cover rounded-lg border border-border" />
+                  )}
+                  <div className="flex gap-2">
+                    <Input dir="ltr" placeholder="https://..." value={which === 'before' ? storyForm.beforePhoto : storyForm.afterPhoto} onChange={(e) => setStoryForm({ ...storyForm, [which === 'before' ? 'beforePhoto' : 'afterPhoto']: e.target.value })} className="rounded-lg flex-1" />
+                    <input ref={which === 'before' ? storyBeforeRef : storyAfterRef} type="file" accept="image/*" aria-label="رفع صورة" className="hidden" onChange={(e) => handleStoryPhoto(which, e.target.files?.[0])} />
+                    <Button type="button" variant="outline" className="rounded-lg shrink-0" disabled={storyUploading === which} onClick={() => (which === 'before' ? storyBeforeRef : storyAfterRef).current?.click()}>
+                      {storyUploading === which ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-2">
+              <Label>نص القصة</Label>
+              <textarea rows={5} value={storyForm.story} onChange={(e) => setStoryForm({ ...storyForm, story: e.target.value })} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm leading-relaxed" />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+              <Label>منشورة في الموقع</Label>
+              <Switch checked={storyForm.isPublished} onCheckedChange={(v) => setStoryForm({ ...storyForm, isPublished: v })} />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+              <Label>قصة مميزة ⭐</Label>
+              <Switch checked={storyForm.isFeatured} onCheckedChange={(v) => setStoryForm({ ...storyForm, isFeatured: v })} />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button onClick={saveStory} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">حفظ القصة</Button>
+              <Button onClick={() => setStoryDialogOpen(false)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDeleteDialog
+        open={!!storyDeleteTarget}
+        title="حذف قصة النجاح"
+        description={`هل أنت متأكد من حذف قصة «${storyDeleteTarget?.clientName || ''}»؟`}
+        onCancel={() => setStoryDeleteTarget(null)}
+        onConfirm={deleteStory}
+      />
       <ConfirmDeleteDialog
         open={!!deleteTarget}
         title="حذف المقالة"

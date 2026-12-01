@@ -35,7 +35,7 @@ export default function ContactPage() {
     let cancelled = false;
     (async () => {
       try {
-        const data = await api.get<PlatformSettings>('/settings', { auth: false });
+        const data = await api.get<PlatformSettings>('/settings/public', { auth: false });
         if (!cancelled && data) setSettings(data);
       } catch {
         if (!cancelled) setSettings(null);

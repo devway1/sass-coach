@@ -32,6 +32,38 @@ export default function AdminSettingsPage() {
   const [payNumbers, setPayNumbers] = useState({ vodafone: '', instapay: '' });
   const [savingPay, setSavingPay] = useState(false);
 
+  // Users tab — every switch persists IMMEDIATELY to PlatformSettings and is
+  // enforced by the backend (register gate / verification flow / coach gate).
+  const [userSettings, setUserSettings] = useState({
+    registrationEnabled: true,
+    emailVerificationRequired: false,
+    coachCreationEnabled: true,
+  });
+
+  // Email tab — DB-backed SMTP, read by the mailer on every send.
+  const [smtp, setSmtp] = useState({ host: '', port: '587', user: '', pass: '', from: '', passSet: false });
+  const [savingSmtp, setSavingSmtp] = useState(false);
+  const [testingMail, setTestingMail] = useState(false);
+
+  // Security tab — enforced in auth / prisma layer; activity log viewer below.
+  const [security, setSecurity] = useState({
+    adminTwoFactor: false,
+    activityLogging: false,
+    dataEncryption: false,
+    sessionLifetimeHours: '',
+  });
+  const [savingSecurity, setSavingSecurity] = useState(false);
+  const [activityLog, setActivityLog] = useState<any[]>([]);
+  const [passwordForm, setPasswordForm] = useState({ current: '', next: '' });
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  const loadActivityLog = async () => {
+    try {
+      const data = await api.get<any>('/admin/activity-log');
+      setActivityLog(data?.items || []);
+    } catch { /* log viewer degrades silently */ }
+  };
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -60,6 +92,26 @@ export default function AdminSettingsPage() {
             vodafone: str(obj.payment_vodafone_number),
             instapay: str(obj.payment_instapay_number),
           });
+          const bool = (v: any, dflt: boolean) => (v === undefined || v === null ? dflt : v === true || v === 'true');
+          setUserSettings({
+            registrationEnabled: bool(obj.registrationEnabled, true),
+            emailVerificationRequired: bool(obj.emailVerificationRequired, false),
+            coachCreationEnabled: bool(obj.coachCreationEnabled, true),
+          });
+          setSmtp({
+            host: str(obj.smtp_host),
+            port: str(obj.smtp_port) || '587',
+            user: str(obj.smtp_user),
+            pass: '',
+            from: str(obj.smtp_from),
+            passSet: obj.smtp_pass_set === true || obj.smtp_pass_set === 'true',
+          });
+          setSecurity({
+            adminTwoFactor: bool(obj.adminTwoFactor, false),
+            activityLogging: bool(obj.activityLogging, false),
+            dataEncryption: bool(obj.dataEncryption, false),
+            sessionLifetimeHours: str(obj.sessionLifetimeHours),
+          });
           setLoaded(true);
         }
       } catch {
@@ -68,6 +120,7 @@ export default function AdminSettingsPage() {
         if (!cancelled) setLoading(false);
       }
     })();
+    loadActivityLog();
     return () => { cancelled = true; };
   }, []);
 
@@ -88,6 +141,99 @@ export default function AdminSettingsPage() {
     } finally {
       setSavingPay(false);
     }
+  };
+
+  /** Persist ONE setting key immediately (users/security toggles). Reverts
+   *  the local state if the server rejects the write. */
+  const persistToggle = async (key: string, value: boolean, apply: (v: boolean) => void) => {
+    if (!loaded) { toast.error('تعذر تحميل الإعدادات من الخادم — لا يمكن الحفظ الآن'); return; }
+    apply(value);
+    try {
+      await api.put('/settings', { [key]: value });
+      toast.success('تم حفظ الإعداد وتفعيله فوراً');
+      if (key === 'activityLogging') loadActivityLog();
+    } catch (e) {
+      apply(!value);
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ الإعداد');
+    }
+  };
+
+  const handleSaveSmtp = async () => {
+    if (!loaded) { toast.error('تعذر تحميل الإعدادات من الخادم — لا يمكن الحفظ الآن'); return; }
+    setSavingSmtp(true);
+    try {
+      await api.put('/settings', {
+        smtp_host: smtp.host.trim(),
+        smtp_port: Number(smtp.port) || 587,
+        smtp_user: smtp.user.trim(),
+        smtp_pass: smtp.pass, // empty = keep the stored secret (backend rule)
+        smtp_from: smtp.from.trim(),
+      });
+      toast.success('تم حفظ إعدادات البريد — ستُستخدم في الإرسال التالي مباشرة');
+      if (smtp.pass) setSmtp((prev) => ({ ...prev, pass: '', passSet: true }));
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ إعدادات البريد');
+    } finally {
+      setSavingSmtp(false);
+    }
+  };
+
+  const handleTestEmail = async () => {
+    setTestingMail(true);
+    try {
+      const result = await api.post<any>('/settings/test-email', {});
+      if (result?.delivered) {
+        toast.success(`تم إرسال بريد تجريبي إلى بريدك (عبر ${result.via === 'settings' ? 'إعدادات SMTP هنا' : result.via})`);
+      } else {
+        toast.error('لم يُسلَّم البريد — لا توجد إعدادات SMTP صالحة بعد (النظام في وضع التسجيل بالسجل فقط)');
+      }
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إرسال البريد التجريبي');
+    } finally {
+      setTestingMail(false);
+    }
+  };
+
+  const handleSaveSessionLifetime = async () => {
+    if (!loaded) { toast.error('تعذر تحميل الإعدادات من الخادم — لا يمكن الحفظ الآن'); return; }
+    setSavingSecurity(true);
+    try {
+      const hours = security.sessionLifetimeHours === '' ? 0 : Number(security.sessionLifetimeHours);
+      await api.put('/settings', { sessionLifetimeHours: Number.isFinite(hours) && hours > 0 ? hours : 0 });
+      toast.success('تم حفظ عمر الجلسة — يُطبق على تسجيلات الدخول الجديدة');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ عمر الجلسة');
+    } finally {
+      setSavingSecurity(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (!passwordForm.current || passwordForm.next.length < 8) {
+      toast.error('أدخل كلمة المرور الحالية وكلمة مرور جديدة من 8 أحرف على الأقل');
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await api.post('/auth/change-password', { currentPassword: passwordForm.current, newPassword: passwordForm.next });
+      toast.success('تم تغيير كلمة المرور — الجلسات الأخرى ستحتاج تسجيل دخول جديد');
+      setPasswordForm({ current: '', next: '' });
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تغيير كلمة المرور');
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  const ACTION_LABELS: Record<string, string> = {
+    'auth.login': 'تسجيل دخول',
+    'auth.login.otp': 'دخول برمز تحقق',
+    'settings.update': 'تعديل الإعدادات',
+    'user.create': 'إنشاء مستخدم',
+    'user.update': 'تعديل مستخدم',
+    'user.delete': 'حذف مستخدم',
+    'payment.confirm': 'تأكيد دفعة',
+    'payment.reject': 'رفض دفعة',
   };
 
   const handleSaveGeneral = async () => {
@@ -196,7 +342,7 @@ export default function AdminSettingsPage() {
               <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
                 <div>
                   <p className="font-medium text-foreground">وضع الصيانة</p>
-                  <p className="text-xs text-muted-foreground mt-1">قم بتعطيل المنصة مؤقتاً للصيانة</p>
+                  <p className="text-xs text-muted-foreground mt-1">عند التفعيل تظهر شاشة صيانة للزوار وتُرفض طلبات المتدربين والمدربين — المدراء فقط يعملون بشكل طبيعي</p>
                 </div>
                 <Switch checked={general.maintenanceMode} onCheckedChange={(v) => setGeneral({ ...general, maintenanceMode: v })} />
               </div>
@@ -219,27 +365,37 @@ export default function AdminSettingsPage() {
                 <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
                   <div>
                     <p className="font-medium text-foreground">السماح بتسجيل عملاء جدد</p>
-                    <p className="text-xs text-muted-foreground mt-1">السماح للمستخدمين بإنشاء حسابات جديدة</p>
+                    <p className="text-xs text-muted-foreground mt-1">عند الإيقاف يُرفض إنشاء أي حساب جديد من صفحة التسجيل العامة فوراً</p>
                   </div>
-                  <Switch defaultChecked />
+                  <Switch
+                    checked={userSettings.registrationEnabled}
+                    onCheckedChange={(v) => persistToggle('registrationEnabled', v, (nv) => setUserSettings((p) => ({ ...p, registrationEnabled: nv })))}
+                  />
                 </div>
 
                 <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
                   <div>
                     <p className="font-medium text-foreground">طلب تأكيد البريد الإلكتروني</p>
-                    <p className="text-xs text-muted-foreground mt-1">إجبار تأكيد البريد عند التسجيل</p>
+                    <p className="text-xs text-muted-foreground mt-1">عند التفعيل لا يستطيع الحساب الجديد تسجيل الدخول قبل تأكيد بريده من رابط يُرسل إليه — الحسابات الحالية لا تتأثر</p>
                   </div>
-                  <Switch />
+                  <Switch
+                    checked={userSettings.emailVerificationRequired}
+                    onCheckedChange={(v) => persistToggle('emailVerificationRequired', v, (nv) => setUserSettings((p) => ({ ...p, emailVerificationRequired: nv })))}
+                  />
                 </div>
 
                 <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
                   <div>
                     <p className="font-medium text-foreground">السماح بإضافة مدربين جدد</p>
-                    <p className="text-xs text-muted-foreground mt-1">السماح للمدربين بالانضمام للمنصة</p>
+                    <p className="text-xs text-muted-foreground mt-1">عند الإيقاف لا يمكن إنشاء حسابات مدربين جديدة من لوحة التحكم</p>
                   </div>
-                  <Switch defaultChecked />
+                  <Switch
+                    checked={userSettings.coachCreationEnabled}
+                    onCheckedChange={(v) => persistToggle('coachCreationEnabled', v, (nv) => setUserSettings((p) => ({ ...p, coachCreationEnabled: nv })))}
+                  />
                 </div>
               </div>
+              <p className="text-xs text-muted-foreground">تُحفظ هذه الإعدادات لحظياً عند التبديل وتُطبق في الخادم مباشرة.</p>
             </div>
           </TabsContent>
 
@@ -297,31 +453,46 @@ export default function AdminSettingsPage() {
                 إعدادات البريد الإلكتروني
               </h2>
 
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                تُحفظ هذه الإعدادات في قاعدة البيانات ويقرأها نظام البريد عند كل إرسال (رسائل التأكيد، إعادة تعيين كلمة المرور، إشعارات الحملات).
+                كلمة المرور لا تظهر أبداً بعد حفظها — اتركها فارغة للإبقاء على المحفوظة. بدون إعدادات هنا يرجع النظام لمتغيرات بيئة الخادم، وبدونها يعمل في وضع التسجيل بالسجل فقط (لا إرسال فعلي).
+              </p>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">خادم SMTP</Label>
-                  <Input placeholder="smtp.example.com" className="rounded-lg" />
+                  <Input dir="ltr" placeholder="smtp.example.com" value={smtp.host} onChange={(e) => setSmtp({ ...smtp, host: e.target.value })} className="rounded-lg" />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">المنفذ</Label>
-                  <Input defaultValue="587" className="rounded-lg" />
+                  <Input dir="ltr" type="number" value={smtp.port} onChange={(e) => setSmtp({ ...smtp, port: e.target.value })} className="rounded-lg" />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium">اسم المستخدم</Label>
-                  <Input className="rounded-lg" />
+                  <Input dir="ltr" value={smtp.user} onChange={(e) => setSmtp({ ...smtp, user: e.target.value })} className="rounded-lg" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">كلمة المرور</Label>
-                  <Input type="password" className="rounded-lg" />
+                  <Label className="text-sm font-medium">كلمة المرور {smtp.passSet && <span className="text-green-600 dark:text-green-400">(محفوظة — اتركها فارغة للإبقاء عليها)</span>}</Label>
+                  <Input dir="ltr" type="password" value={smtp.pass} onChange={(e) => setSmtp({ ...smtp, pass: e.target.value })} placeholder={smtp.passSet ? '••••••••' : ''} className="rounded-lg" />
                 </div>
               </div>
 
-              <Button className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
-                حفظ إعدادات البريد
-              </Button>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">اسم وعنوان المُرسل (From)</Label>
+                <Input dir="ltr" placeholder="SASS-Coach <no-reply@example.com>" value={smtp.from} onChange={(e) => setSmtp({ ...smtp, from: e.target.value })} className="rounded-lg" />
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Button onClick={handleSaveSmtp} disabled={savingSmtp || !loaded} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+                  {savingSmtp ? 'جاري الحفظ...' : 'حفظ إعدادات البريد'}
+                </Button>
+                <Button onClick={handleTestEmail} disabled={testingMail} variant="outline" className="flex-1 rounded-lg">
+                  {testingMail ? 'جاري الإرسال...' : 'إرسال بريد تجريبي إلى بريدي'}
+                </Button>
+              </div>
             </div>
           </TabsContent>
 
@@ -336,37 +507,98 @@ export default function AdminSettingsPage() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
                   <div>
-                    <p className="font-medium text-foreground">مصادقة ثنائية</p>
-                    <p className="text-xs text-muted-foreground mt-1">فعّل المصادقة الثنائية للمدراء</p>
+                    <p className="font-medium text-foreground">مصادقة ثنائية للمدراء</p>
+                    <p className="text-xs text-muted-foreground mt-1">عند التفعيل يُطلب من حسابات المدراء رمز تحقق من 6 أرقام يُرسل إلى بريدهم عند كل تسجيل دخول</p>
                   </div>
-                  <Switch />
+                  <Switch
+                    checked={security.adminTwoFactor}
+                    onCheckedChange={(v) => persistToggle('adminTwoFactor', v, (nv) => setSecurity((p) => ({ ...p, adminTwoFactor: nv })))}
+                  />
                 </div>
 
                 <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
                   <div>
                     <p className="font-medium text-foreground">تسجيل الأنشطة</p>
-                    <p className="text-xs text-muted-foreground mt-1">تسجيل جميع أنشطة النظام</p>
+                    <p className="text-xs text-muted-foreground mt-1">يسجل تسجيلات الدخول وتعديلات الإعدادات وإدارة المستخدمين وتأكيد/رفض المدفوعات — آخر الأنشطة بالأسفل</p>
                   </div>
-                  <Switch defaultChecked />
+                  <Switch
+                    checked={security.activityLogging}
+                    onCheckedChange={(v) => persistToggle('activityLogging', v, (nv) => setSecurity((p) => ({ ...p, activityLogging: nv })))}
+                  />
                 </div>
 
                 <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
                   <div>
-                    <p className="font-medium text-foreground">تشفير البيانات</p>
-                    <p className="text-xs text-muted-foreground mt-1">تشفير جميع بيانات المستخدمين</p>
+                    <p className="font-medium text-foreground">تشفير البيانات الصحية</p>
+                    <p className="text-xs text-muted-foreground mt-1">يُشفّر الحقول الصحية النصية للمتدربين (أمراض مزمنة، إصابات، عمليات، أدوية، حساسية طعام) بـ AES-256 قبل حفظها في قاعدة البيانات</p>
                   </div>
-                  <Switch defaultChecked />
+                  <Switch
+                    checked={security.dataEncryption}
+                    onCheckedChange={(v) => persistToggle('dataEncryption', v, (nv) => setSecurity((p) => ({ ...p, dataEncryption: nv })))}
+                  />
                 </div>
               </div>
 
               <div className="space-y-2">
                 <Label className="text-sm font-medium">عمر الجلسة (بالساعات)</Label>
-                <Input defaultValue="24" type="number" className="rounded-lg" />
+                <Input
+                  type="number"
+                  min={0}
+                  placeholder="0 = الافتراضي (30 يوماً)"
+                  value={security.sessionLifetimeHours}
+                  onChange={(e) => setSecurity({ ...security, sessionLifetimeHours: e.target.value })}
+                  className="rounded-lg"
+                />
+                <p className="text-xs text-muted-foreground">مدة صلاحية جلسة تسجيل الدخول — تُطبق على تسجيلات الدخول الجديدة فقط.</p>
               </div>
 
-              <Button className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
-                حفظ إعدادات الأمان
+              <Button onClick={handleSaveSessionLifetime} disabled={savingSecurity || !loaded} className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+                {savingSecurity ? 'جاري الحفظ...' : 'حفظ عمر الجلسة'}
               </Button>
+
+              {/* Activity log viewer */}
+              <div className="border-t border-border pt-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-foreground flex items-center gap-2">
+                    <Database className="w-4 h-4 text-orange-500" />
+                    آخر الأنشطة المسجلة
+                  </h3>
+                  <Button variant="outline" size="sm" className="rounded-lg" onClick={loadActivityLog}>تحديث</Button>
+                </div>
+                {!security.activityLogging && (
+                  <p className="text-xs text-muted-foreground">«تسجيل الأنشطة» متوقف حالياً — فعّله من الأعلى لبدء التسجيل.</p>
+                )}
+                {activityLog.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">لا توجد أنشطة مسجلة بعد.</p>
+                ) : (
+                  <div className="space-y-1.5 text-sm max-h-64 overflow-y-auto">
+                    {activityLog.map((row) => (
+                      <div key={row.id} className="flex items-center justify-between rounded-lg bg-secondary/30 px-3 py-2">
+                        <span className="font-medium">{ACTION_LABELS[row.action] || row.action}</span>
+                        <span className="text-xs text-muted-foreground">{row.actorName || '—'} · {new Date(row.createdAt).toLocaleString('ar-EG')}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Change own password */}
+              <div className="border-t border-border pt-5 space-y-4">
+                <h3 className="font-bold text-foreground">تغيير كلمة مرور حسابي</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">كلمة المرور الحالية</Label>
+                    <Input type="password" value={passwordForm.current} onChange={(e) => setPasswordForm({ ...passwordForm, current: e.target.value })} className="rounded-lg" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">كلمة المرور الجديدة (8 أحرف على الأقل)</Label>
+                    <Input type="password" value={passwordForm.next} onChange={(e) => setPasswordForm({ ...passwordForm, next: e.target.value })} className="rounded-lg" />
+                  </div>
+                </div>
+                <Button onClick={handleChangePassword} disabled={savingPassword} variant="outline" className="w-full rounded-lg">
+                  {savingPassword ? 'جاري التغيير...' : 'تغيير كلمة المرور'}
+                </Button>
+              </div>
             </div>
           </TabsContent>
         </Tabs>

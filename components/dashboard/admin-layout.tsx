@@ -25,9 +25,10 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { NotificationsBell } from '@/components/dashboard/notifications-bell';
+import { api } from '@/lib/api';
 
 const navItems = [
   { href: '/admin/dashboard', label: 'الرئيسية', icon: LayoutDashboard },
@@ -48,6 +49,28 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const pathname = usePathname();
   const { ready, unreachable } = useRequireRole(['ADMIN', 'SUPER_ADMIN']);
+
+  // Unread contact-messages badge — refetched on every navigation so the
+  // count stays consistent with the contact-messages page.
+  const [unreadContact, setUnreadContact] = useState(0);
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<any>('/contact?limit=100');
+        const items = data?.items || (Array.isArray(data) ? data : []);
+        if (!cancelled) setUnreadContact(items.filter((m: any) => !m.isRead).length);
+      } catch { /* badge is an enhancement; navigation still works */ }
+    })();
+    return () => { cancelled = true; };
+  }, [pathname, ready]);
+
+  const contactBadge = unreadContact > 0 ? (
+    <span className="mr-auto bg-orange-500 text-white text-[10px] font-bold rounded-full min-w-5 h-5 px-1 flex items-center justify-center">
+      {unreadContact}
+    </span>
+  ) : null;
 
   // Logged-out (or wrong-role) visitors are redirected by the guard; show a
   // neutral loading screen meanwhile — never the dashboard shell or an
@@ -118,6 +141,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             >
               <item.icon className="w-5 h-5 shrink-0" />
               {sidebarOpen && <span className="truncate">{item.label}</span>}
+              {sidebarOpen && item.href === '/admin/dashboard/contact-messages' && contactBadge}
             </Link>
           ))}
         </nav>
@@ -178,13 +202,14 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
               >
                 <item.icon className="w-5 h-5 shrink-0" />
                 <span className="flex-1">{item.label}</span>
+                {item.href === '/admin/dashboard/contact-messages' && contactBadge}
               </Link>
             );
           })}
         </nav>
 
         <div className="px-2 py-4 border-t border-border space-y-1">
-          <Link href="/admin/dashboard/settings" onClick={() => setMobileSidebarOpen(false)} className="sidebar-link">
+          <Link href="/admin/dashboard/settings" onClick={() => setMobileSidebarOpen(false)} className={cn('sidebar-link', pathname === '/admin/dashboard/settings' && 'sidebar-link-active')}>
             <Settings className="w-5 h-5 shrink-0" />
             <span>الإعدادات</span>
           </Link>

@@ -7,13 +7,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { loginWithApi } from '@/components/shared/auth-provider';
-import { ApiError, api, roleHome } from '@/lib/api';
+import { ApiError, api, roleHome, tokenStore, mapApiUser } from '@/lib/api';
+import { useAuthStore } from '@/store';
 import type { SuccessStory } from '@/components/marketing/transformations-section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { Eye, EyeOff, Flame, LogIn, ArrowLeft } from 'lucide-react';
+import { Eye, EyeOff, Flame, LogIn, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { toast } from 'sonner';
 
@@ -61,6 +62,13 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       const result = await loginWithApi(data.email, data.password);
+      // Admin two-factor (owner setting): the API withholds the session and
+      // emails a 6-digit code instead — switch to the OTP step.
+      if ((result as any)?.requiresOtp) {
+        setOtpStep({ userId: (result as any).userId, email: (result as any).email || data.email });
+        toast.info('أرسلنا رمز تحقق من 6 أرقام إلى بريدك الإلكتروني');
+        return;
+      }
       toast.success('تم تسجيل الدخول بنجاح');
       router.push(roleHome(result?.user?.role));
     } catch (err) {
@@ -71,6 +79,33 @@ export default function LoginPage() {
       }
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // ---- Two-factor step (only when the owner enabled adminTwoFactor) ----
+  const [otpStep, setOtpStep] = useState<{ userId: string; email: string } | null>(null);
+  const [otpCode, setOtpCode] = useState('');
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+
+  const handleVerifyOtp = async () => {
+    if (!otpStep || otpCode.trim().length !== 6) {
+      toast.error('أدخل رمز التحقق المكوّن من 6 أرقام');
+      return;
+    }
+    setVerifyingOtp(true);
+    try {
+      const data = await api.post<any>('/auth/verify-otp', { userId: otpStep.userId, code: otpCode.trim() }, { auth: false });
+      if (data.accessToken) {
+        tokenStore.set(data.accessToken, data.refreshToken);
+        useAuthStore.getState().setTokens(data.accessToken, data.refreshToken);
+      }
+      if (data.user) useAuthStore.getState().setUser(mapApiUser(data.user));
+      toast.success('تم تسجيل الدخول بنجاح');
+      router.push(roleHome(data?.user?.role));
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'تعذر التحقق من الرمز');
+    } finally {
+      setVerifyingOtp(false);
     }
   };
 
@@ -100,6 +135,36 @@ export default function LoginPage() {
           </div>
 
           {/* Form */}
+          {otpStep ? (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-orange-200 bg-orange-50 dark:bg-orange-500/10 dark:border-orange-500/30 p-4 flex items-start gap-3">
+                <ShieldCheck className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
+                <div className="text-sm">
+                  <p className="font-bold text-foreground">المصادقة الثنائية مفعّلة لحسابات المدراء</p>
+                  <p className="text-muted-foreground mt-1">أدخل رمز التحقق المرسل إلى {otpStep.email} — الرمز صالح لمدة 10 دقائق.</p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="otp-code" className="font-semibold">رمز التحقق</Label>
+                <Input
+                  id="otp-code"
+                  inputMode="numeric"
+                  dir="ltr"
+                  maxLength={6}
+                  placeholder="••••••"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                  className="input-field h-12 text-center text-lg tracking-[0.5em]"
+                />
+              </div>
+              <Button onClick={handleVerifyOtp} disabled={verifyingOtp} className="w-full h-12 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold">
+                {verifyingOtp ? 'جاري التحقق...' : 'تحقق ودخول'}
+              </Button>
+              <button type="button" onClick={() => { setOtpStep(null); setOtpCode(''); }} className="text-sm text-muted-foreground hover:text-foreground">
+                → العودة لتسجيل الدخول
+              </button>
+            </div>
+          ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="email" className="font-semibold">
@@ -171,6 +236,7 @@ export default function LoginPage() {
               )}
             </Button>
           </form>
+          )}
 
           <Separator className="my-6" />
 
