@@ -5,6 +5,7 @@ import { api, ApiError, tokenStore } from '@/lib/api';
 import { toast } from 'sonner';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
+import { TraineeDataForm } from '@/components/dashboard/trainee-data-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,8 +14,27 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AvatarUpload } from '@/components/dashboard/avatar-upload';
 import { Separator } from '@/components/ui/separator';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { cn } from '@/lib/utils';
-import { Settings, User, Bell, Lock, Trash2, LogOut, Mail, Phone, MapPin, Heart, Eye, EyeOff } from 'lucide-react';
+import { Settings, Bell, Lock, Trash2, LogOut, Mail, Phone, MapPin, Heart, Eye, EyeOff } from 'lucide-react';
+
+interface NotifPrefs {
+  email: boolean;
+  workoutReminders: boolean;
+  nutritionReminders: boolean;
+  coachMessages: boolean;
+  achievements: boolean;
+  weeklyReport: boolean;
+  offers: boolean;
+}
+
+const NOTIF_ITEMS: { key: keyof NotifPrefs; label: string; description: string }[] = [
+  { key: 'email', label: 'إشعارات البريد الإلكتروني', description: 'نسخة بريدية من إشعارات العروض والأخبار (الإشعارات المهمة كالدفع تصل دائماً داخل المنصة)' },
+  { key: 'workoutReminders', label: 'تذكيرات التدريب', description: 'تنبيهات متعلقة ببرنامجك التدريبي ومتابعات مدربك الأسبوعية' },
+  { key: 'nutritionReminders', label: 'تذكيرات التغذية', description: 'تنبيهات متعلقة بخطتك الغذائية ووجباتك' },
+  { key: 'coachMessages', label: 'رسائل المدرب', description: 'إخطارات عند استقبال رسائل أو ردود من مدربك — إيقافها يوقف إشعارات الرسائل فقط، والرسائل نفسها تصلك عادي' },
+  { key: 'achievements', label: 'الإنجازات', description: 'تنبيهات عند حصولك على إنجاز جديد' },
+  { key: 'weeklyReport', label: 'التقرير الأسبوعي', description: 'ملخص أسبوعي لتقدمك' },
+  { key: 'offers', label: 'العروض والأخبار', description: 'العروض الخاصة وأخبار المنصة من الإدارة — إيقافها يستبعدك من حملات الإدارة' },
+];
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState('profile');
@@ -40,56 +60,50 @@ export default function SettingsPage() {
     country: '',
   });
 
-  // Notification & privacy toggles are local client preferences (no backend
-  // endpoint exists for them) — persisted in localStorage on this device.
-  const NOTIF_KEY = 'sass_notif_prefs';
-  const PRIV_KEY = 'sass_privacy_prefs';
-  const [notifications, setNotifications] = useState({
-    emailNotifications: true,
-    trainingReminders: true,
+  // Notification toggles are REAL backend preferences now
+  // (GET/PATCH /auth/me/notification-prefs) — each one gates the matching
+  // notification category on the server. No localStorage anymore.
+  const [notifications, setNotifications] = useState<NotifPrefs>({
+    email: true,
+    workoutReminders: true,
     nutritionReminders: true,
     coachMessages: true,
     achievements: true,
     weeklyReport: true,
-    promotions: false,
+    offers: true,
   });
-
-  // Privacy Settings
-  const [privacy, setPrivacy] = useState({
-    profilePublic: false,
-    showProgress: true,
-    showAchievements: true,
-    showWeight: false,
-  });
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [prefsSaving, setPrefsSaving] = useState(false);
 
   useEffect(() => {
-    try {
-      const n = localStorage.getItem(NOTIF_KEY);
-      if (n) setNotifications((prev) => ({ ...prev, ...JSON.parse(n) }));
-      const p = localStorage.getItem(PRIV_KEY);
-      if (p) setPrivacy((prev) => ({ ...prev, ...JSON.parse(p) }));
-    } catch { /* storage unavailable — defaults stay */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    (async () => {
+      try {
+        const prefs = await api.get<NotifPrefs>('/auth/me/notification-prefs');
+        setNotifications((prev) => ({ ...prev, ...prefs }));
+        setPrefsLoaded(true);
+      } catch { /* defaults shown; saving will surface errors */ }
+    })();
   }, []);
+
+  const handleNotificationChange = async (key: keyof NotifPrefs, value: boolean) => {
+    const prev = notifications;
+    const next = { ...notifications, [key]: value };
+    setNotifications(next);
+    setPrefsSaving(true);
+    try {
+      const saved = await api.patch<NotifPrefs>('/auth/me/notification-prefs', { [key]: value });
+      setNotifications((cur) => ({ ...cur, ...saved }));
+      toast.success('تم حفظ تفضيلات التنبيهات');
+    } catch (e) {
+      setNotifications(prev);
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ التفضيلات');
+    } finally {
+      setPrefsSaving(false);
+    }
+  };
 
   const handleProfileChange = (field: string, value: string | number) => {
     setProfile((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleNotificationChange = (setting: string, value: boolean) => {
-    setNotifications((prev) => {
-      const next = { ...prev, [setting]: value };
-      try { localStorage.setItem(NOTIF_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-      return next;
-    });
-  };
-
-  const handlePrivacyChange = (setting: string, value: boolean) => {
-    setPrivacy((prev) => {
-      const next = { ...prev, [setting]: value };
-      try { localStorage.setItem(PRIV_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-      return next;
-    });
   };
 
   useEffect(() => {
@@ -186,76 +200,63 @@ export default function SettingsPage() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
-            <Settings className="w-6 h-6 text-orange-500" />
-            الإعدادات
-          </h1>
-          <p className="text-muted-foreground text-sm mt-0.5">إدارة حسابك وتفضيلاتك</p>
-          {loading && <div className="mt-2"><LoadingNote /></div>}
-          {loadError && !loading && (
-            <div className="mt-2 flex items-center gap-2 text-sm text-destructive">
-              <span>تعذر تحميل بيانات حسابك من الخادم — الحقول فارغة حتى ينجح التحميل</span>
-              <Button size="sm" variant="outline" className="h-7 text-xs rounded-lg" onClick={() => setReloadKey((k) => k + 1)}>
-                إعادة المحاولة
-              </Button>
-            </div>
-          )}
+        {/* Sticky header + tabs (spec item 4): title and tab bar stay fixed
+            at the top while the long forms scroll underneath. */}
+        <div className="sticky top-16 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-4 pb-3 bg-secondary/30 backdrop-blur-sm">
+          <div>
+            <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+              <Settings className="w-6 h-6 text-orange-500" />
+              الإعدادات
+            </h1>
+            <p className="text-muted-foreground text-sm mt-0.5">إدارة حسابك وتفضيلاتك</p>
+            {loading && <div className="mt-2"><LoadingNote /></div>}
+            {loadError && !loading && (
+              <div className="mt-2 flex items-center gap-2 text-sm text-destructive">
+                <span>تعذر تحميل بيانات حسابك من الخادم — الحقول فارغة حتى ينجح التحميل</span>
+                <Button size="sm" variant="outline" className="h-7 text-xs rounded-lg" onClick={() => setReloadKey((k) => k + 1)}>
+                  إعادة المحاولة
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-4 rounded-xl h-11 p-1 bg-secondary">
-            <TabsTrigger value="profile" className="rounded-lg font-semibold text-xs sm:text-sm">
-              الملف الشخصي
-            </TabsTrigger>
-            <TabsTrigger value="notifications" className="rounded-lg font-semibold text-xs sm:text-sm">
-              التنبيهات
-            </TabsTrigger>
-            <TabsTrigger value="privacy" className="rounded-lg font-semibold text-xs sm:text-sm">
-              الخصوصية
-            </TabsTrigger>
-            <TabsTrigger value="security" className="rounded-lg font-semibold text-xs sm:text-sm">
-              الأمان
-            </TabsTrigger>
-          </TabsList>
+          <div className="sticky top-[8.5rem] z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 pb-2 bg-secondary/30 backdrop-blur-sm">
+            <TabsList className="grid w-full grid-cols-4 rounded-xl h-11 p-1 bg-secondary">
+              <TabsTrigger value="profile" className="rounded-lg font-semibold text-xs sm:text-sm">
+                الملف الشخصي
+              </TabsTrigger>
+              <TabsTrigger value="notifications" className="rounded-lg font-semibold text-xs sm:text-sm">
+                التنبيهات
+              </TabsTrigger>
+              <TabsTrigger value="health" className="rounded-lg font-semibold text-xs sm:text-sm">
+                بيانات التغذية والجيم
+              </TabsTrigger>
+              <TabsTrigger value="security" className="rounded-lg font-semibold text-xs sm:text-sm">
+                الأمان
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* Profile Tab */}
           <TabsContent value="profile" className="space-y-6 mt-6">
-            {/* Profile Picture */}
             <div className="bg-card border border-border rounded-2xl p-6">
               <h2 className="font-bold text-foreground mb-4">صورة البروفايل</h2>
               <AvatarUpload initialUrl={avatarUrl} fallback={(profile.firstName || '؟').slice(0, 1)} />
             </div>
 
-            {/* Personal Information */}
             <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
               <h2 className="font-bold text-foreground mb-4">البيانات الشخصية</h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="firstName" className="text-sm font-medium">
-                    الاسم الأول
-                  </Label>
-                  <Input
-                    id="firstName"
-                    value={profile.firstName}
-                    onChange={(e) => handleProfileChange('firstName', e.target.value)}
-                    className="rounded-lg"
-                  />
+                  <Label htmlFor="firstName" className="text-sm font-medium">الاسم الأول</Label>
+                  <Input id="firstName" value={profile.firstName} onChange={(e) => handleProfileChange('firstName', e.target.value)} className="rounded-lg" />
                 </div>
-
                 <div className="space-y-2">
-                  <Label htmlFor="lastName" className="text-sm font-medium">
-                    الاسم الأخير
-                  </Label>
-                  <Input
-                    id="lastName"
-                    value={profile.lastName}
-                    onChange={(e) => handleProfileChange('lastName', e.target.value)}
-                    className="rounded-lg"
-                  />
+                  <Label htmlFor="lastName" className="text-sm font-medium">الاسم الأخير</Label>
+                  <Input id="lastName" value={profile.lastName} onChange={(e) => handleProfileChange('lastName', e.target.value)} className="rounded-lg" />
                 </div>
               </div>
 
@@ -265,27 +266,14 @@ export default function SettingsPage() {
                     <Mail className="w-4 h-4" />
                     البريد الإلكتروني
                   </Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={profile.email}
-                    disabled
-                    title="البريد الإلكتروني لا يمكن تغييره من هنا"
-                    className="rounded-lg opacity-70"
-                  />
+                  <Input id="email" type="email" value={profile.email} disabled title="البريد الإلكتروني لا يمكن تغييره من هنا" className="rounded-lg opacity-70" />
                 </div>
-
                 <div className="space-y-2">
                   <Label htmlFor="phone" className="text-sm font-medium flex items-center gap-2">
                     <Phone className="w-4 h-4" />
                     رقم الهاتف
                   </Label>
-                  <Input
-                    id="phone"
-                    value={profile.phone}
-                    onChange={(e) => handleProfileChange('phone', e.target.value)}
-                    className="rounded-lg"
-                  />
+                  <Input id="phone" value={profile.phone} onChange={(e) => handleProfileChange('phone', e.target.value)} className="rounded-lg" />
                 </div>
               </div>
 
@@ -295,25 +283,11 @@ export default function SettingsPage() {
                     <Heart className="w-4 h-4" />
                     العمر
                   </Label>
-                  <Input
-                    id="age"
-                    type="number"
-                    value={profile.age}
-                    onChange={(e) => handleProfileChange('age', e.target.value)}
-                    className="rounded-lg"
-                  />
+                  <Input id="age" type="number" value={profile.age} onChange={(e) => handleProfileChange('age', e.target.value)} className="rounded-lg" />
                 </div>
-
                 <div className="space-y-2">
-                  <Label htmlFor="country" className="text-sm font-medium">
-                    الدولة
-                  </Label>
-                  <Input
-                    id="country"
-                    value={profile.country}
-                    onChange={(e) => handleProfileChange('country', e.target.value)}
-                    className="rounded-lg"
-                  />
+                  <Label htmlFor="country" className="text-sm font-medium">الدولة</Label>
+                  <Input id="country" value={profile.country} onChange={(e) => handleProfileChange('country', e.target.value)} className="rounded-lg" />
                 </div>
               </div>
 
@@ -322,133 +296,54 @@ export default function SettingsPage() {
                   <MapPin className="w-4 h-4" />
                   المدينة
                 </Label>
-                <Input
-                  id="city"
-                  value={profile.city}
-                  onChange={(e) => handleProfileChange('city', e.target.value)}
-                  className="rounded-lg"
-                />
+                <Input id="city" value={profile.city} onChange={(e) => handleProfileChange('city', e.target.value)} className="rounded-lg" />
               </div>
 
-              <Button
-                onClick={handleSaveProfile}
-                disabled={saving}
-                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg mt-4"
-              >
+              <Button onClick={handleSaveProfile} disabled={saving} className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg mt-4">
                 {saving ? 'جاري الحفظ...' : 'حفظ التغييرات'}
               </Button>
             </div>
           </TabsContent>
 
-          {/* Notifications Tab */}
+          {/* Notifications Tab — real backend preferences */}
           <TabsContent value="notifications" className="space-y-6 mt-6">
             <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
               <h2 className="font-bold text-foreground mb-2 flex items-center gap-2">
                 <Bell className="w-5 h-5 text-orange-500" />
                 إعدادات التنبيهات
               </h2>
-              <p className="text-xs text-muted-foreground mb-6">تُحفظ هذه التفضيلات على هذا الجهاز فقط</p>
+              <p className="text-xs text-muted-foreground mb-6">
+                تُحفظ هذه التفضيلات في حسابك على الخادم وتُطبق فعلياً على الإشعارات التي تصلك.
+                إشعارات الدفع وتفعيل الاشتراك تصل دائماً لأنها معلومات أساسية عن حسابك.
+                {!prefsLoaded && ' (جاري تحميل تفضيلاتك المحفوظة...)'}
+              </p>
 
-              {[
-                {
-                  key: 'emailNotifications',
-                  label: 'تفعيل إشعارات البريد الإلكتروني',
-                  description: 'استقبل إشعارات عبر بريدك الإلكتروني',
-                },
-                {
-                  key: 'trainingReminders',
-                  label: 'تذكيرات التدريب',
-                  description: 'تنبيهات قبل بدء جلسات التدريب',
-                },
-                {
-                  key: 'nutritionReminders',
-                  label: 'تذكيرات التغذية',
-                  description: 'تنبيهات وقت الوجبات',
-                },
-                {
-                  key: 'coachMessages',
-                  label: 'رسائل المدرب',
-                  description: 'إخطارات عند استقبال رسائل من مدربك',
-                },
-                {
-                  key: 'achievements',
-                  label: 'الإنجازات والإنجازات',
-                  description: 'تنبيهات عند فتح إنجازات جديدة',
-                },
-                {
-                  key: 'weeklyReport',
-                  label: 'التقرير الأسبوعي',
-                  description: 'ملخص أسبوعي لتقدمك',
-                },
-                {
-                  key: 'promotions',
-                  label: 'العروض والأخبار',
-                  description: 'استقبل العروض الخاصة والأخبار',
-                },
-              ].map((item) => (
+              {NOTIF_ITEMS.map((item) => (
                 <div key={item.key} className="flex items-center justify-between p-4 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors">
                   <div>
                     <p className="font-medium text-foreground">{item.label}</p>
                     <p className="text-xs text-muted-foreground mt-1">{item.description}</p>
                   </div>
                   <Switch
-                    checked={notifications[item.key as keyof typeof notifications]}
-                    onCheckedChange={(value) =>
-                      handleNotificationChange(item.key, value)
-                    }
+                    checked={notifications[item.key]}
+                    disabled={prefsSaving}
+                    onCheckedChange={(value) => handleNotificationChange(item.key, value)}
                   />
                 </div>
               ))}
             </div>
           </TabsContent>
 
-          {/* Privacy Tab */}
-          <TabsContent value="privacy" className="space-y-6 mt-6">
-            <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
-              <h2 className="font-bold text-foreground mb-2">إعدادات الخصوصية</h2>
-              <p className="text-xs text-muted-foreground mb-6">تُحفظ هذه التفضيلات على هذا الجهاز فقط</p>
-
-              {[
-                {
-                  key: 'profilePublic',
-                  label: 'جعل البروفايل عام',
-                  description: 'اسمح للآخرين برؤية ملفك الشخصي',
-                },
-                {
-                  key: 'showProgress',
-                  label: 'عرض التقدم',
-                  description: 'دع الآخرين يرون تقدمك',
-                },
-                {
-                  key: 'showAchievements',
-                  label: 'عرض الإنجازات',
-                  description: 'دع الآخرين يرون إنجازاتك',
-                },
-                {
-                  key: 'showWeight',
-                  label: 'عرض الوزن الحالي',
-                  description: 'اسمح للآخرين برؤية وزنك الحالي',
-                },
-              ].map((item) => (
-                <div key={item.key} className="flex items-center justify-between p-4 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors">
-                  <div>
-                    <p className="font-medium text-foreground">{item.label}</p>
-                    <p className="text-xs text-muted-foreground mt-1">{item.description}</p>
-                  </div>
-                  <Switch
-                    checked={privacy[item.key as keyof typeof privacy]}
-                    onCheckedChange={(value) =>
-                      handlePrivacyChange(item.key, value)
-                    }
-                  />
-                </div>
-              ))}
+          {/* Nutrition & gym data Tab */}
+          <TabsContent value="health" className="space-y-6 mt-6">
+            <div className="bg-card border border-border rounded-2xl p-6">
+              <h2 className="font-bold text-foreground mb-4">بيانات التغذية والجيم</h2>
+              <TraineeDataForm />
             </div>
           </TabsContent>
 
           {/* Security Tab */}
           <TabsContent value="security" className="space-y-6 mt-6">
-            {/* Change Password */}
             <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
               <h2 className="font-bold text-foreground mb-4 flex items-center gap-2">
                 <Lock className="w-5 h-5 text-orange-500" />
@@ -456,9 +351,7 @@ export default function SettingsPage() {
               </h2>
 
               <div className="space-y-2">
-                <Label htmlFor="currentPassword" className="text-sm font-medium">
-                  كلمة المرور الحالية
-                </Label>
+                <Label htmlFor="currentPassword" className="text-sm font-medium">كلمة المرور الحالية</Label>
                 <div className="relative">
                   <Input
                     id="currentPassword"
@@ -478,9 +371,7 @@ export default function SettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="newPassword" className="text-sm font-medium">
-                  كلمة المرور الجديدة
-                </Label>
+                <Label htmlFor="newPassword" className="text-sm font-medium">كلمة المرور الجديدة</Label>
                 <Input
                   id="newPassword"
                   type="password"
@@ -492,9 +383,7 @@ export default function SettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="confirmPassword" className="text-sm font-medium">
-                  تأكيد كلمة المرور
-                </Label>
+                <Label htmlFor="confirmPassword" className="text-sm font-medium">تأكيد كلمة المرور</Label>
                 <Input
                   id="confirmPassword"
                   type="password"
@@ -505,35 +394,19 @@ export default function SettingsPage() {
                 />
               </div>
 
-              <Button
-                onClick={handleChangePassword}
-                disabled={changingPassword}
-                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg mt-4"
-              >
+              <Button onClick={handleChangePassword} disabled={changingPassword} className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg mt-4">
                 {changingPassword ? 'جاري التحديث...' : 'تحديث كلمة المرور'}
               </Button>
             </div>
 
             <Separator />
 
-            {/* Account Actions */}
             <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
               <h2 className="font-bold text-foreground mb-4">إجراءات الحساب</h2>
 
-              <Button
-                onClick={handleLogout}
-                variant="outline"
-                className="w-full rounded-lg border-border hover:bg-secondary/50"
-              >
+              <Button onClick={handleLogout} variant="outline" className="w-full rounded-lg border-border hover:bg-secondary/50">
                 <LogOut className="w-4 h-4 ml-2" />
                 تسجيل الخروج من الجهاز الحالي
-              </Button>
-
-              <Button
-                variant="outline"
-                className="w-full rounded-lg border-border hover:bg-secondary/50"
-              >
-                تسجيل الخروج من جميع الأجهزة
               </Button>
 
               <Separator className="my-4" />
@@ -548,7 +421,7 @@ export default function SettingsPage() {
               </Button>
 
               <p className="text-xs text-muted-foreground">
-                لا يمكن التراجع عن حذف الحساب. سيتم حذف جميع بيانات حسابك بشكل دائم.
+                حذف الحساب يتم بطلب للإدارة — تواصل معنا وسيتم تنفيذه بعد التأكد من هويتك.
               </p>
             </div>
           </TabsContent>
@@ -561,20 +434,13 @@ export default function SettingsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle className="text-lg">حذف الحساب</AlertDialogTitle>
             <AlertDialogDescription className="text-sm">
-              هل أنت متأكد من رغبتك في حذف حسابك؟ هذا الإجراء لا يمكن التراجع عنه وسيؤدي إلى فقدان جميع بيانات حسابك.
+              حذف الحساب لا يتم تلقائياً من هنا. لو متأكد، تواصل مع إدارة المنصة وسيتم حذف حسابك وبياناتك بعد التأكد من هويتك.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="space-y-4 my-4">
-            <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3">
-              <p className="text-sm font-medium text-destructive">
-                تحذير: جميع بيانات حسابك ستُحذف نهائياً
-              </p>
-            </div>
-          </div>
           <div className="flex gap-3 justify-end">
-            <AlertDialogCancel className="rounded-lg">إلغاء</AlertDialogCancel>
-            <AlertDialogAction className="rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              حذف الحساب
+            <AlertDialogCancel className="rounded-lg">إغلاق</AlertDialogCancel>
+            <AlertDialogAction className="rounded-lg" onClick={() => { window.location.href = '/contact'; }}>
+              التواصل مع الإدارة
             </AlertDialogAction>
           </div>
         </AlertDialogContent>

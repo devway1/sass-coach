@@ -30,6 +30,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { NotificationsBell } from '@/components/dashboard/notifications-bell';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -182,7 +183,11 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           <Link
             href="/dashboard/settings"
             aria-label="الإعدادات"
-            className={cn('sidebar-link', !sidebarOpen && 'justify-center px-2')}
+            className={cn(
+              'sidebar-link',
+              (pathname === '/dashboard/settings' || pathname === '/dashboard/profile') && 'sidebar-link-active',
+              !sidebarOpen && 'justify-center px-2'
+            )}
           >
             <Settings className="w-5 h-5 shrink-0" />
             {sidebarOpen && <span>الإعدادات</span>}
@@ -249,6 +254,25 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             );
           })}
         </nav>
+
+        <div className="px-2 py-4 border-t border-border space-y-1">
+          <Link
+            href="/dashboard/settings"
+            aria-label="الإعدادات"
+            onClick={() => setMobileSidebarOpen(false)}
+            className={cn('sidebar-link', (pathname === '/dashboard/settings' || pathname === '/dashboard/profile') && 'sidebar-link-active')}
+          >
+            <Settings className="w-5 h-5 shrink-0" />
+            <span>الإعدادات</span>
+          </Link>
+          <button
+            onClick={() => logoutFromApi(router)} aria-label="تسجيل الخروج"
+            className="sidebar-link w-full text-destructive hover:text-destructive hover:bg-destructive/10"
+          >
+            <LogOut className="w-5 h-5 shrink-0" />
+            <span>تسجيل الخروج</span>
+          </button>
+        </div>
       </aside>
 
       {/* Main Content */}
@@ -275,10 +299,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             {/* Right actions */}
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <Button variant="ghost" size="icon" aria-label="الإشعارات" className="relative rounded-xl">
-                <Bell className="w-5 h-5" />
-                <span className="absolute top-1.5 left-1.5 w-2 h-2 bg-orange-500 rounded-full" />
-              </Button>
+              <NotificationsBell />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button aria-label="قائمة الحساب" className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all bg-orange-500/15 text-orange-500 font-bold text-sm flex items-center justify-center">
@@ -295,7 +316,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                     <p className="text-xs text-muted-foreground">{ROLE_LABELS[user?.role || 'client']}</p>
                   </div>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => router.push('/dashboard/settings')}>
+                  <DropdownMenuItem onClick={() => router.push('/dashboard/profile')}>
                     <User className="w-4 h-4 ml-2" />
                     الملف الشخصي
                   </DropdownMenuItem>

@@ -29,6 +29,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { NotificationsBell } from '@/components/dashboard/notifications-bell';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -159,7 +160,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
         </nav>
 
         <div className="px-2 py-4 border-t border-border space-y-1">
-          <Link href="/coach/dashboard/settings" aria-label="الإعدادات" className={cn('sidebar-link', !sidebarOpen && 'justify-center px-2')}>
+          <Link href="/coach/dashboard/settings" aria-label="الإعدادات" className={cn('sidebar-link', pathname === '/coach/dashboard/settings' && 'sidebar-link-active', !sidebarOpen && 'justify-center px-2')}>
             <Settings className="w-5 h-5 shrink-0" />
             {sidebarOpen && <span>الإعدادات</span>}
           </Link>
@@ -242,10 +243,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
             <div className="flex-1" />
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <Button variant="ghost" size="icon" aria-label="الإشعارات" className="relative rounded-xl">
-                <Bell className="w-5 h-5" />
-                <span className="absolute top-1.5 left-1.5 w-2 h-2 bg-orange-500 rounded-full" />
-              </Button>
+              <NotificationsBell />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button aria-label="قائمة الحساب" className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all bg-orange-500/15 text-orange-500 font-bold text-sm flex items-center justify-center">

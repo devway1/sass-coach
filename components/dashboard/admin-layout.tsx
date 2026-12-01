@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { NotificationsBell } from '@/components/dashboard/notifications-bell';
 
 const navItems = [
   { href: '/admin/dashboard', label: 'الرئيسية', icon: LayoutDashboard },
@@ -120,7 +121,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="px-2 py-4 border-t border-border space-y-1">
-          <Link href="/admin/dashboard/settings" aria-label="الإعدادات" className={cn('sidebar-link', !sidebarOpen && 'justify-center px-2')}>
+          <Link href="/admin/dashboard/settings" aria-label="الإعدادات" className={cn('sidebar-link', pathname === '/admin/dashboard/settings' && 'sidebar-link-active', !sidebarOpen && 'justify-center px-2')}>
             <Settings className="w-5 h-5 shrink-0" />
             {sidebarOpen && <span>الإعدادات</span>}
           </Link>
@@ -208,6 +209,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             </div>
             <div className="flex items-center gap-2">
               <ThemeToggle />
+              <NotificationsBell />
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 bg-orange-500/20 rounded-xl flex items-center justify-center overflow-hidden text-orange-500 font-bold text-sm">
                   {user?.avatar_url ? (
