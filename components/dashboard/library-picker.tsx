@@ -141,7 +141,9 @@ export function LibraryExercisePicker({
                   </div>
                   <div className="p-2.5">
                     <p className="text-sm font-bold text-foreground leading-tight">{ex.nameAr}</p>
-                    <p className="text-[11px] text-muted-foreground" dir="ltr">{ex.nameEn}</p>
+                    {ex.nameAr !== ex.nameEn && (
+                      <p className="text-[11px] text-muted-foreground" dir="ltr">{ex.nameEn}</p>
+                    )}
                     <p className="text-[11px] text-orange-600 dark:text-orange-400 font-semibold mt-1">{muscleLabel(ex.muscleGroup)}</p>
                   </div>
                 </button>

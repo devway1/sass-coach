@@ -68,6 +68,9 @@ export function TraineeDataForm({ onSaved }: Props) {
         api.get<any>('/trainees/me/completeness').catch(() => null),
       ]);
       const tp = me?.traineeProfile || {};
+      // Registration stored workplace as a code (office/home/...); show its Arabic label.
+      const WORKPLACE_LABELS: Record<string, string> = { office: 'مكتبي', standing: 'وقوف', field: 'ميداني', home: 'من المنزل' };
+      if (typeof tp.workplace === 'string' && WORKPLACE_LABELS[tp.workplace]) tp.workplace = WORKPLACE_LABELS[tp.workplace];
       setForm({ ...tp });
       setEquipmentText(Array.isArray(tp.availableEquipment) ? tp.availableEquipment.join('، ') : '');
       setCompleteness(comp);
