@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
 import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { PdfPlanField } from '@/components/dashboard/library-picker';
-import { Utensils, Search, Plus, MoreVertical, Calendar, Apple, Trash2, Pencil, Clock } from 'lucide-react';
+import { Utensils, Search, Plus, MoreVertical, Calendar, Apple, Trash2, Pencil, Clock, Copy, GripVertical, ChevronUp, ChevronDown, Eye } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +34,7 @@ type PlanStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 type PlanRow = {
   id: string;
   title: string;
+  traineeId: string;
   client: string;
   status: PlanStatus;
   calories: number;
@@ -115,6 +116,7 @@ function mapPlan(p: any): PlanRow {
   return {
     id: p.id,
     title: p.title,
+    traineeId: p.traineeId || p.trainee?.id || '',
     client: p.trainee?.fullName || '',
     status: (p.status as PlanStatus) || 'ACTIVE',
     calories: p.totalCalories ?? 0,
@@ -165,6 +167,16 @@ export default function CoachNutritionPlansPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<PlanRow | null>(null);
+  const [dupTarget, setDupTarget] = useState<PlanRow | null>(null);
+  const [dupTraineeId, setDupTraineeId] = useState('');
+  const [duplicating, setDuplicating] = useState(false);
+  // Drag-reorder: meals, and foods inside a meal (grip-armed; ↑/↓ for touch).
+  const mealDragRef = useRef<number | null>(null);
+  const [mealDragArm, setMealDragArm] = useState<number | null>(null);
+  const [mealDragOver, setMealDragOver] = useState<number | null>(null);
+  const foodDragRef = useRef<{ meal: number; idx: number } | null>(null);
+  const [foodDragArm, setFoodDragArm] = useState<string | null>(null);
+  const [foodDragOver, setFoodDragOver] = useState<string | null>(null);
   const [trainees, setTrainees] = useState<TraineeOption[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -272,7 +284,49 @@ export default function CoachNutritionPlansPage() {
       )
     );
 
-  const handleSave = async () => {
+  const moveMeal = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0) return;
+    setMeals((prev) => {
+      if (to >= prev.length) return prev;
+      const arr = [...prev];
+      const [item] = arr.splice(from, 1);
+      arr.splice(to, 0, item);
+      return arr;
+    });
+  };
+
+  const moveFood = (mealIdx: number, from: number, to: number) => {
+    if (from === to || from < 0 || to < 0) return;
+    setMeals((prev) =>
+      prev.map((m, i) => {
+        if (i !== mealIdx || to >= m.foods.length) return m;
+        const arr = [...m.foods];
+        const [item] = arr.splice(from, 1);
+        arr.splice(to, 0, item);
+        return { ...m, foods: arr };
+      })
+    );
+  };
+
+  const handleDuplicate = async () => {
+    if (!dupTarget || !dupTraineeId) return;
+    setDuplicating(true);
+    try {
+      const created = await api.post<any>(`/nutrition-plans/${dupTarget.id}/duplicate`, { traineeId: dupTraineeId });
+      const row = mapPlan(created);
+      setPlans((prev) => [row, ...prev]);
+      setDupTarget(null);
+      setDupTraineeId('');
+      toast.success('تم نسخ الخطة كمسودة للمتدرب الجديد — عدّل فيها ثم اضغط «إظهار الخطة للمتدرب»');
+      void openEdit(row);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر نسخ الخطة');
+    } finally {
+      setDuplicating(false);
+    }
+  };
+
+  const handleSave = async (statusOverride?: PlanStatus) => {
     if (form.title.trim().length < 2) { toast.error('أدخل اسم الخطة (حرفان على الأقل)'); return; }
     if (!editingId && !form.traineeId) { toast.error('اختر المتدرب'); return; }
 
@@ -305,7 +359,7 @@ export default function CoachNutritionPlansPage() {
     const payload: Record<string, unknown> = {
       title: form.title.trim(),
       description: form.description.trim() || undefined,
-      status: form.status,
+      status: statusOverride ?? form.status,
       totalCalories: Math.round(totals.calories),
       proteinG: Math.round(totals.proteinG * 10) / 10,
       carbsG: Math.round(totals.carbsG * 10) / 10,
@@ -322,7 +376,8 @@ export default function CoachNutritionPlansPage() {
       if (editingId) {
         const updated = await api.patch<any>(`/nutrition-plans/${editingId}`, payload);
         setPlans((prev) => prev.map((p) => (p.id === editingId ? mapPlan(updated) : p)));
-        toast.success('تم حفظ تعديلات الخطة الغذائية');
+        if (statusOverride) setForm((f) => ({ ...f, status: statusOverride }));
+        toast.success(statusOverride === 'ACTIVE' ? 'تم نشر الخطة — أصبحت ظاهرة للمتدرب الآن' : 'تم حفظ تعديلات الخطة الغذائية');
       } else {
         const created = await api.post<any>('/nutrition-plans', payload);
         setPlans((prev) => [mapPlan(created), ...prev]);
@@ -437,6 +492,9 @@ export default function CoachNutritionPlansPage() {
                       <Pencil className="w-4 h-4 ml-2" /> تعديل
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => { setDupTarget(plan); setDupTraineeId(''); }}>
+                      <Copy className="w-4 h-4 ml-2" /> نسخ لمتدرب آخر
+                    </DropdownMenuItem>
                     <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(plan)}>
                       <Trash2 className="w-4 h-4 ml-2" /> حذف
                     </DropdownMenuItem>
@@ -607,8 +665,28 @@ export default function CoachNutritionPlansPage() {
               {meals.map((meal, mi) => {
                 const mt = mealTotals(meal);
                 return (
-                  <div key={mi} className="border border-border rounded-2xl p-4 space-y-3 bg-secondary/20">
+                  <div
+                    key={mi}
+                    draggable={mealDragArm === mi}
+                    onDragStart={(e) => { mealDragRef.current = mi; e.dataTransfer.effectAllowed = 'move'; }}
+                    onDragOver={(e) => { e.preventDefault(); if (mealDragRef.current !== null) setMealDragOver(mi); }}
+                    onDrop={(e) => { e.preventDefault(); if (mealDragRef.current !== null) moveMeal(mealDragRef.current, mi); mealDragRef.current = null; setMealDragOver(null); setMealDragArm(null); }}
+                    onDragEnd={() => { mealDragRef.current = null; setMealDragOver(null); setMealDragArm(null); }}
+                    className={`border rounded-2xl p-4 space-y-3 bg-secondary/20 ${mealDragOver === mi ? 'border-orange-500' : 'border-border'}`}
+                  >
                     <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex flex-col shrink-0">
+                        <button type="button" className="text-muted-foreground hover:text-foreground disabled:opacity-30 leading-none" onClick={() => moveMeal(mi, mi - 1)} disabled={mi === 0} title="نقل الوجبة لأعلى"><ChevronUp className="w-3.5 h-3.5" /></button>
+                        <button type="button" className="text-muted-foreground hover:text-foreground disabled:opacity-30 leading-none" onClick={() => moveMeal(mi, mi + 1)} disabled={mi === meals.length - 1} title="نقل الوجبة لأسفل"><ChevronDown className="w-3.5 h-3.5" /></button>
+                      </div>
+                      <button
+                        type="button"
+                        className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground shrink-0"
+                        onMouseDown={() => setMealDragArm(mi)}
+                        title="اسحب لإعادة ترتيب الوجبة"
+                      >
+                        <GripVertical className="w-4 h-4" />
+                      </button>
                       <Input
                         placeholder="اسم الوجبة (مثال: الإفطار)"
                         value={meal.name}
@@ -645,13 +723,35 @@ export default function CoachNutritionPlansPage() {
                         <span>سعرات</span><span>بروتين</span><span>كارب</span><span>دهون</span><span />
                       </div>
                       {meal.foods.map((food, fi) => (
-                        <div key={fi} className="grid grid-cols-2 md:grid-cols-[1fr_70px_92px_76px_76px_76px_76px_36px] gap-2 items-center">
-                          <Input
-                            placeholder="اسم الطعام (مثال: صدر دجاج مشوي)"
-                            value={food.name}
-                            onChange={(e) => updateFood(mi, fi, { name: e.target.value })}
-                            className={numInputCls + ' col-span-2 md:col-span-1'}
-                          />
+                        <div
+                          key={fi}
+                          draggable={foodDragArm === `${mi}:${fi}`}
+                          onDragStart={(e) => { e.stopPropagation(); foodDragRef.current = { meal: mi, idx: fi }; e.dataTransfer.effectAllowed = 'move'; }}
+                          onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); if (foodDragRef.current?.meal === mi) setFoodDragOver(`${mi}:${fi}`); }}
+                          onDrop={(e) => { e.preventDefault(); e.stopPropagation(); const src = foodDragRef.current; if (src && src.meal === mi) moveFood(mi, src.idx, fi); foodDragRef.current = null; setFoodDragOver(null); setFoodDragArm(null); }}
+                          onDragEnd={() => { foodDragRef.current = null; setFoodDragOver(null); setFoodDragArm(null); }}
+                          className={`grid grid-cols-2 md:grid-cols-[1fr_70px_92px_76px_76px_76px_76px_36px] gap-2 items-center rounded-lg ${foodDragOver === `${mi}:${fi}` ? 'outline outline-1 outline-orange-500' : ''}`}
+                        >
+                          <div className="flex items-center gap-1 col-span-2 md:col-span-1">
+                            <div className="flex flex-col shrink-0">
+                              <button type="button" className="text-muted-foreground hover:text-foreground disabled:opacity-30 leading-none" onClick={() => moveFood(mi, fi, fi - 1)} disabled={fi === 0} title="نقل الطعام لأعلى"><ChevronUp className="w-3 h-3" /></button>
+                              <button type="button" className="text-muted-foreground hover:text-foreground disabled:opacity-30 leading-none" onClick={() => moveFood(mi, fi, fi + 1)} disabled={fi === meal.foods.length - 1} title="نقل الطعام لأسفل"><ChevronDown className="w-3 h-3" /></button>
+                            </div>
+                            <button
+                              type="button"
+                              className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground shrink-0"
+                              onMouseDown={() => setFoodDragArm(`${mi}:${fi}`)}
+                              title="اسحب لإعادة ترتيب الطعام"
+                            >
+                              <GripVertical className="w-3.5 h-3.5" />
+                            </button>
+                            <Input
+                              placeholder="اسم الطعام (مثال: صدر دجاج مشوي)"
+                              value={food.name}
+                              onChange={(e) => updateFood(mi, fi, { name: e.target.value })}
+                              className={numInputCls + ' flex-1'}
+                            />
+                          </div>
                           <Input
                             type="number" min="0" step="any" placeholder="الكمية"
                             value={food.quantity}
@@ -749,9 +849,22 @@ export default function CoachNutritionPlansPage() {
                 <span className="text-green-600 dark:text-green-400">كارب {Math.round(totals.carbsG * 10) / 10}g</span>
                 <span className="text-blue-600 dark:text-blue-400">دهون {Math.round(totals.fatsG * 10) / 10}g</span>
               </div>
+              {form.status === 'DRAFT' && (
+                <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">هذه الخطة مسودة — لا تظهر للمتدرب. لما تخلص تعديل، اضغط «إظهار الخطة للمتدرب».</p>
+              )}
               <div className="flex gap-3">
+                {editingId && form.status === 'DRAFT' && (
+                  <Button
+                    onClick={() => void handleSave('ACTIVE')}
+                    disabled={saving}
+                    className="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg"
+                  >
+                    <Eye className="w-4 h-4 ml-2" />
+                    إظهار الخطة للمتدرب
+                  </Button>
+                )}
                 <Button
-                  onClick={handleSave}
+                  onClick={() => void handleSave()}
                   disabled={saving}
                   className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
                 >
@@ -761,6 +874,34 @@ export default function CoachNutritionPlansPage() {
                   إلغاء
                 </Button>
               </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!dupTarget} onOpenChange={(v) => { if (!v) setDupTarget(null); }}>
+        <DialogContent className="rounded-2xl max-w-md w-[95vw]">
+          <DialogHeader>
+            <DialogTitle>نسخ الخطة لمتدرب آخر</DialogTitle>
+            <DialogDescription>
+              سيتم إنشاء نسخة كاملة من «{dupTarget?.title}» للمتدرب الذي تختاره، بحالة «مسودة» — لن تظهر له حتى تنشرها من المحرر بعد التعديل.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">المتدرب الجديد</Label>
+              <select value={dupTraineeId} onChange={(e) => setDupTraineeId(e.target.value)} className={selectCls}>
+                <option value="">-- اختر متدرب --</option>
+                {trainees.filter((t) => t.id !== dupTarget?.traineeId).map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex gap-3">
+              <Button onClick={() => void handleDuplicate()} disabled={!dupTraineeId || duplicating} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+                {duplicating ? 'جاري النسخ...' : 'نسخ وفتح في المحرر'}
+              </Button>
+              <Button onClick={() => setDupTarget(null)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
             </div>
           </div>
         </DialogContent>

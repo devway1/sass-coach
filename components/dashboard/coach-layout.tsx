@@ -24,6 +24,7 @@ import {
   Flame,
   ChevronLeft,
   DollarSign,
+  BookOpen,
   ClipboardCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -56,6 +57,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const [unread, setUnread] = useState(0);
+  const [canLibrary, setCanLibrary] = useState(false);
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -65,12 +67,25 @@ export function CoachLayout({ children }: CoachLayoutProps) {
         const total = items.reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0);
         if (!cancelled) setUnread(total);
       } catch { /* badge stays hidden offline */ }
+      try {
+        const me = await api.get<any>('/auth/me');
+        if (!cancelled) setCanLibrary(!!me?.profile?.canDevelopLibrary);
+      } catch { /* library item stays hidden offline */ }
     })();
     return () => { cancelled = true; };
   }, []);
-  const displayItems: Array<{ href: string; label: string; icon: any; badge?: number }> = navItems.map((it) =>
+  const baseItems: Array<{ href: string; label: string; icon: any; badge?: number }> = navItems.map((it) =>
     it.href === '/coach/dashboard/messages' ? { ...it, badge: unread > 0 ? unread : undefined } : it
   );
+  // «مكتبة التمارين» appears ONLY while the owner grants this coach
+  // library development — the page behind it is the owner's exact page.
+  const displayItems = canLibrary
+    ? [
+        ...baseItems.slice(0, 4),
+        { href: '/coach/dashboard/exercise-library', label: 'مكتبة التمارين', icon: BookOpen },
+        ...baseItems.slice(4),
+      ]
+    : baseItems;
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const pathname = usePathname();

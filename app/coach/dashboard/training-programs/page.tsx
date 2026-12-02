@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
 import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Dumbbell, Search, Plus, MoreVertical, Calendar, Trash2, Pencil, BookOpen } from 'lucide-react';
+import { Dumbbell, Search, Plus, MoreVertical, Calendar, Trash2, Pencil, BookOpen, Copy, GripVertical, ChevronUp, ChevronDown, Eye } from 'lucide-react';
 import { LibraryExercisePicker, PdfPlanField, muscleLabel, type LibraryExercise } from '@/components/dashboard/library-picker';
 import {
   DropdownMenu,
@@ -151,6 +151,14 @@ export default function CoachTrainingProgramsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<ProgramRow | null>(null);
+  const [dupTarget, setDupTarget] = useState<ProgramRow | null>(null);
+  const [dupTraineeId, setDupTraineeId] = useState('');
+  const [duplicating, setDuplicating] = useState(false);
+  // Drag-reorder of exercises inside a day (armed only from the grip handle
+  // so text inputs stay selectable; ↑/↓ buttons cover touch screens).
+  const dragRef = useRef<{ day: number; idx: number } | null>(null);
+  const [dragArm, setDragArm] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState<string | null>(null);
   const [trainees, setTrainees] = useState<TraineeOption[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -236,7 +244,38 @@ export default function CoachTrainingProgramsPage() {
       )
     );
 
-  const handleSave = async () => {
+  const moveExercise = (dayIdx: number, from: number, to: number) => {
+    if (from === to || from < 0 || to < 0) return;
+    setDays((prev) =>
+      prev.map((d, i) => {
+        if (i !== dayIdx || to >= d.exercises.length) return d;
+        const arr = [...d.exercises];
+        const [item] = arr.splice(from, 1);
+        arr.splice(to, 0, item);
+        return { ...d, exercises: arr };
+      })
+    );
+  };
+
+  const handleDuplicate = async () => {
+    if (!dupTarget || !dupTraineeId) return;
+    setDuplicating(true);
+    try {
+      const created = await api.post<any>(`/workout-plans/${dupTarget.id}/duplicate`, { traineeId: dupTraineeId });
+      const row = mapPlan(created);
+      setPrograms((prev) => [row, ...prev]);
+      setDupTarget(null);
+      setDupTraineeId('');
+      toast.success('تم نسخ البرنامج كمسودة للمتدرب الجديد — عدّل فيه ثم اضغط «إظهار الخطة للمتدرب»');
+      void openEdit(row);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر نسخ البرنامج');
+    } finally {
+      setDuplicating(false);
+    }
+  };
+
+  const handleSave = async (statusOverride?: PlanStatus) => {
     if (form.title.trim().length < 2) { toast.error('أدخل اسم البرنامج (حرفان على الأقل)'); return; }
     if (!editingId && !form.traineeId) { toast.error('اختر المتدرب'); return; }
 
@@ -269,7 +308,7 @@ export default function CoachTrainingProgramsPage() {
     const payload: Record<string, unknown> = {
       title: form.title.trim(),
       description: form.description.trim() || undefined,
-      status: form.status,
+      status: statusOverride ?? form.status,
       daysPerWeek: Math.min(7, Math.max(1, Math.round(Number(form.daysPerWeek) || daysPayload.length || 1))),
       days: daysPayload,
       pdfUrl: form.pdfUrl || null,
@@ -283,7 +322,8 @@ export default function CoachTrainingProgramsPage() {
       if (editingId) {
         const updated = await api.patch<any>(`/workout-plans/${editingId}`, payload);
         setPrograms((prev) => prev.map((p) => (p.id === editingId ? mapPlan(updated) : p)));
-        toast.success('تم حفظ تعديلات البرنامج التدريبي');
+        if (statusOverride) setForm((f) => ({ ...f, status: statusOverride }));
+        toast.success(statusOverride === 'ACTIVE' ? 'تم نشر البرنامج — أصبح ظاهرًا للمتدرب الآن' : 'تم حفظ تعديلات البرنامج التدريبي');
       } else {
         const created = await api.post<any>('/workout-plans', payload);
         setPrograms((prev) => [mapPlan(created), ...prev]);
@@ -425,6 +465,9 @@ export default function CoachTrainingProgramsPage() {
                               <Pencil className="w-4 h-4 ml-2" /> تعديل
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => { setDupTarget(program); setDupTraineeId(''); }}>
+                              <Copy className="w-4 h-4 ml-2" /> نسخ لمتدرب آخر
+                            </DropdownMenuItem>
                             <DropdownMenuItem className="text-destructive" onClick={() => setDeleteTarget(program)}>
                               <Trash2 className="w-4 h-4 ml-2" /> حذف
                             </DropdownMenuItem>
@@ -603,8 +646,28 @@ export default function CoachTrainingProgramsPage() {
                   {/* Exercises */}
                   <div className="space-y-3">
                     {day.exercises.map((ex, ei) => (
-                      <div key={ei} className="border border-border/70 rounded-xl p-3 space-y-2 bg-card">
+                      <div
+                        key={ei}
+                        draggable={dragArm === `${di}:${ei}`}
+                        onDragStart={(e) => { dragRef.current = { day: di, idx: ei }; e.dataTransfer.effectAllowed = 'move'; }}
+                        onDragOver={(e) => { e.preventDefault(); if (dragRef.current?.day === di) setDragOver(`${di}:${ei}`); }}
+                        onDrop={(e) => { e.preventDefault(); const src = dragRef.current; if (src && src.day === di) moveExercise(di, src.idx, ei); dragRef.current = null; setDragOver(null); setDragArm(null); }}
+                        onDragEnd={() => { dragRef.current = null; setDragOver(null); setDragArm(null); }}
+                        className={`border rounded-xl p-3 space-y-2 bg-card ${dragOver === `${di}:${ei}` ? 'border-orange-500' : 'border-border/70'}`}
+                      >
                         <div className="flex items-center gap-2">
+                          <div className="flex flex-col shrink-0">
+                            <button type="button" className="text-muted-foreground hover:text-foreground disabled:opacity-30 leading-none" onClick={() => moveExercise(di, ei, ei - 1)} disabled={ei === 0} title="نقل التمرين لأعلى"><ChevronUp className="w-3.5 h-3.5" /></button>
+                            <button type="button" className="text-muted-foreground hover:text-foreground disabled:opacity-30 leading-none" onClick={() => moveExercise(di, ei, ei + 1)} disabled={ei === day.exercises.length - 1} title="نقل التمرين لأسفل"><ChevronDown className="w-3.5 h-3.5" /></button>
+                          </div>
+                          <button
+                            type="button"
+                            className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground shrink-0"
+                            onMouseDown={() => setDragArm(`${di}:${ei}`)}
+                            title="اسحب لإعادة ترتيب التمرين"
+                          >
+                            <GripVertical className="w-4 h-4" />
+                          </button>
                           <Input
                             placeholder="اسم التمرين (مثال: ضغط صدر بالبار)"
                             value={ex.name}
@@ -735,9 +798,22 @@ export default function CoachTrainingProgramsPage() {
                 <span>{days.length} أيام</span>
                 <span className="text-orange-600 dark:text-orange-400">{totalExercises} تمرين</span>
               </div>
+              {form.status === 'DRAFT' && (
+                <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">هذه الخطة مسودة — لا تظهر للمتدرب. لما تخلص تعديل، اضغط «إظهار الخطة للمتدرب».</p>
+              )}
               <div className="flex gap-3">
+                {editingId && form.status === 'DRAFT' && (
+                  <Button
+                    onClick={() => void handleSave('ACTIVE')}
+                    disabled={saving}
+                    className="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg"
+                  >
+                    <Eye className="w-4 h-4 ml-2" />
+                    إظهار الخطة للمتدرب
+                  </Button>
+                )}
                 <Button
-                  onClick={handleSave}
+                  onClick={() => void handleSave()}
                   disabled={saving}
                   className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
                 >
@@ -747,6 +823,34 @@ export default function CoachTrainingProgramsPage() {
                   إلغاء
                 </Button>
               </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!dupTarget} onOpenChange={(v) => { if (!v) setDupTarget(null); }}>
+        <DialogContent className="rounded-2xl max-w-md w-[95vw]">
+          <DialogHeader>
+            <DialogTitle>نسخ البرنامج لمتدرب آخر</DialogTitle>
+            <DialogDescription>
+              سيتم إنشاء نسخة كاملة من «{dupTarget?.title}» للمتدرب الذي تختاره، بحالة «مسودة» — لن تظهر له حتى تنشرها من المحرر بعد التعديل.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">المتدرب الجديد</Label>
+              <select value={dupTraineeId} onChange={(e) => setDupTraineeId(e.target.value)} className={selectCls}>
+                <option value="">-- اختر متدرب --</option>
+                {trainees.filter((t) => t.id !== dupTarget?.traineeId).map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex gap-3">
+              <Button onClick={() => void handleDuplicate()} disabled={!dupTraineeId || duplicating} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+                {duplicating ? 'جاري النسخ...' : 'نسخ وفتح في المحرر'}
+              </Button>
+              <Button onClick={() => setDupTarget(null)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
             </div>
           </div>
         </DialogContent>
