@@ -18,6 +18,14 @@ import { Button } from '@/components/ui/button';
 import { Download, FileText, Printer } from 'lucide-react';
 
 export function PlanPdfViewer({ pdfUrl, title }: { pdfUrl: string; title?: string }) {
+  // The plain URL renders inline in the iframe below. The download button
+  // uses Cloudinary's fl_attachment variant of the SAME file, which sets
+  // Content-Disposition: attachment — a plain link (even with the HTML
+  // `download` attribute, ignored cross-origin) only opens the PDF in a
+  // new tab instead of downloading it.
+  const downloadUrl = pdfUrl.includes('/upload/')
+    ? pdfUrl.replace('/upload/', '/upload/fl_attachment/')
+    : pdfUrl;
   return (
     <div className="bg-card border border-border rounded-2xl p-5 space-y-3 print:hidden">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -25,7 +33,7 @@ export function PlanPdfViewer({ pdfUrl, title }: { pdfUrl: string; title?: strin
           <FileText className="w-5 h-5 text-orange-500" />
           {title || 'نسخة PDF من الخطة'}
         </h3>
-        <a href={pdfUrl} target="_blank" rel="noreferrer" download>
+        <a href={downloadUrl} target="_blank" rel="noreferrer">
           <Button size="sm" variant="outline" className="rounded-xl">
             <Download className="w-4 h-4 ml-1" />
             تحميل PDF
