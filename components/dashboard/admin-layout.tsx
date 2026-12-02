@@ -269,7 +269,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                     <p className="text-xs text-muted-foreground">مدير النظام</p>
                   </div>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => router.push('/admin/dashboard/settings?tab=general')}>
+                  <DropdownMenuItem onClick={() => router.push('/admin/dashboard/profile')}>
                     <User className="w-4 h-4 ml-2" />
                     الملف الشخصي
                   </DropdownMenuItem>

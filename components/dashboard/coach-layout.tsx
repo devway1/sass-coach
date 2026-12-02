@@ -260,7 +260,8 @@ export function CoachLayout({ children }: CoachLayoutProps) {
                     <p className="text-xs text-muted-foreground">مدرب</p>
                   </div>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => router.push('/coach/dashboard/settings')}>الملف الشخصي</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/coach/dashboard/profile')}>الملف الشخصي</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push('/coach/dashboard/settings')}>الإعدادات</DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-destructive" onClick={() => logoutFromApi(router)}>تسجيل الخروج</DropdownMenuItem>
                 </DropdownMenuContent>
