@@ -11,14 +11,14 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, PHOTO_TYPE_LABELS, type ProgressPhoto } from '@/lib/api';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/utils';
 import {
   ArrowRight, ClipboardCheck, MessageCircle, Dumbbell, Utensils, Plus, Eye,
-  FileText, AlertTriangle, CreditCard, Activity, User as UserIcon, HeartPulse, Mail, Phone,
+  FileText, AlertTriangle, CreditCard, Activity, User as UserIcon, HeartPulse, Mail, Phone, Camera,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -67,6 +67,7 @@ export default function CoachTraineeDetailsPage() {
   const params = useParams();
   const id = String(params?.id || '');
   const [data, setData] = useState<any>(null);
+  const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -76,6 +77,11 @@ export default function CoachTraineeDetailsPage() {
       try {
         const res = await api.get<any>(`/coaches/me/trainees/${id}`);
         setData(res);
+        // Standalone progress photos (uploaded outside weekly check-ins):
+        // the section below shows the latest one per angle.
+        api.get<ProgressPhoto[]>(`/progress-photos?traineeId=${id}`)
+          .then((list) => setPhotos(Array.isArray(list) ? list : []))
+          .catch(() => setPhotos([]));
       } catch (e) {
         if (e instanceof ApiError && e.status === 404) setNotFound(true);
         else toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل بيانات المتدرب');
@@ -164,6 +170,59 @@ export default function CoachTraineeDetailsPage() {
                 </Link>
               </div>
             </div>
+
+            {/* Start / current photos — latest standalone photo per angle */}
+            {(() => {
+              const standalone = photos.filter((ph) => !ph.checkInId);
+              const latestByType = new Map<string, ProgressPhoto>();
+              for (const ph of [...standalone].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))) {
+                if (!latestByType.has(ph.type)) latestByType.set(ph.type, ph);
+              }
+              const slots: Array<'FRONT' | 'SIDE_LEFT' | 'SIDE_RIGHT' | 'BACK' | 'SIDE'> = ['FRONT', 'SIDE_LEFT', 'SIDE_RIGHT', 'BACK'];
+              if (latestByType.has('SIDE')) slots.push('SIDE');
+              return (
+                <Section
+                  title="صور البداية / الحالية"
+                  icon={<Camera className="w-5 h-5 text-orange-500" />}
+                >
+                  <p className="text-xs text-muted-foreground -mt-1">
+                    أحدث صورة لكل زاوية — رفعها المتدرب من صفحة تقدمه، خارج المتابعات الأسبوعية.
+                  </p>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {slots.map((slot) => {
+                      const ph = latestByType.get(slot);
+                      return (
+                        <div key={slot} className="space-y-1.5">
+                          {ph ? (
+                            <a href={ph.url} target="_blank" rel="noreferrer" className="block group">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={ph.url}
+                                alt={PHOTO_TYPE_LABELS[slot]}
+                                className="w-full aspect-[3/4] object-cover rounded-xl border border-border group-hover:opacity-90 transition-opacity"
+                              />
+                            </a>
+                          ) : (
+                            <div className="w-full aspect-[3/4] rounded-xl border border-dashed border-border flex items-center justify-center text-muted-foreground text-xs font-semibold bg-secondary/30">
+                              لم تُرفع بعد
+                            </div>
+                          )}
+                          <p className="text-xs font-bold text-foreground text-center">{PHOTO_TYPE_LABELS[slot]}</p>
+                          {ph && (
+                            <p className="text-[11px] text-muted-foreground text-center">
+                              {formatDate(ph.createdAt)}{ph.weight != null ? ` · ${ph.weight} كجم` : ''}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {standalone.length === 0 && (
+                    <p className="text-sm text-muted-foreground">لم يرفع المتدرب أي صور بداية بعد — ستظهر هنا فور رفعها.</p>
+                  )}
+                </Section>
+              );
+            })()}
 
             <div className="grid lg:grid-cols-2 gap-4 items-start">
               <Section title="البيانات الأساسية" icon={<UserIcon className="w-5 h-5 text-orange-500" />}>
