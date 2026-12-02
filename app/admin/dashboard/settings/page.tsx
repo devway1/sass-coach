@@ -8,6 +8,7 @@ import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { AvatarUpload } from '@/components/dashboard/avatar-upload';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -340,10 +341,10 @@ export default function AdminSettingsPage() {
 
               <div className="space-y-2">
                 <Label className="text-sm font-medium">وصف المنصة</Label>
-                <textarea
+                <Textarea
                   value={general.description}
                   onChange={(e) => setGeneral({ ...general, description: e.target.value })}
-                  className="w-full px-4 py-2 border border-border rounded-lg bg-card text-foreground"
+                  className="px-4 border-border rounded-lg bg-card text-foreground"
                   rows={4}
                 />
               </div>

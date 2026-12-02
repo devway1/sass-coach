@@ -9,6 +9,7 @@ import { AvatarUpload } from '@/components/dashboard/avatar-upload';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -275,11 +276,11 @@ export default function CoachSettingsPage() {
 
               <div className="space-y-2">
                 <Label className="text-sm font-medium">السيرة الذاتية</Label>
-                <textarea
+                <Textarea
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="نبذة مختصرة عنك تظهر في ملفك كمدرب"
-                  className="w-full px-4 py-2 border border-border rounded-lg bg-card text-foreground"
+                  className="px-4 border-border rounded-lg bg-card text-foreground"
                   rows={4}
                 />
               </div>
