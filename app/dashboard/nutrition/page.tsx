@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { ExportPdfButton, NutritionPlanPrintView, PlanPdfViewer, PlanPrintStyles, PrintPortal } from '@/components/dashboard/plan-pdf';
+import { PlanChangeRequestButton } from '@/components/dashboard/plan-change-request';
 import {
   Utensils,
   Plus,
@@ -39,6 +40,7 @@ type MealRow = {
 };
 
 type PlanRow = {
+  id: string;
   title: string;
   description: string;
   status: string;
@@ -144,6 +146,7 @@ export default function NutritionPage() {
       const active = plans.find((p: any) => p.status === 'ACTIVE') || plans[0];
       if (active) {
         setPlan({
+          id: active.id,
           title: active.title || '',
           description: active.description || '',
           status: active.status || '',
@@ -212,13 +215,11 @@ export default function NutritionPage() {
           <div className="flex items-center gap-2">
             {plan && <ExportPdfButton className="rounded-xl h-11 print:hidden" />}
             {plan && hasActiveSub && (
-              <Button
-                onClick={() => toast.info('لطلب تعديل على خطتك الغذائية، راسل مدربك من صفحة الرسائل')}
+              <PlanChangeRequestButton
+                planType="NUTRITION"
+                planId={plan.id}
                 className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25"
-              >
-                <Plus className="w-4 h-4 ml-2" />
-                طلب تعديل
-              </Button>
+              />
             )}
           </div>
         </div>

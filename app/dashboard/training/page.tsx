@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn, formatShortDate } from '@/lib/utils';
 import { ExportPdfButton, PlanPdfViewer, PlanPrintStyles, PrintPortal, WorkoutPlanPrintView } from '@/components/dashboard/plan-pdf';
+import { PlanChangeRequestButton } from '@/components/dashboard/plan-change-request';
 import {
   Dumbbell,
   Clock,
@@ -231,13 +232,11 @@ export default function TrainingPage() {
           <div className="flex items-center gap-2">
             {plan && <ExportPdfButton className="rounded-xl h-10 print:hidden shrink-0" />}
             {plan && hasActiveSub && (
-              <Button
-                onClick={() => toast.info('لطلب تعديل على برنامجك التدريبي، راسل مدربك من صفحة الرسائل')}
+              <PlanChangeRequestButton
+                planType="WORKOUT"
+                planId={plan.id}
                 className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-10 shadow-lg shadow-orange-500/25"
-              >
-                <Plus className="w-4 h-4 ml-2" />
-                طلب تعديل
-              </Button>
+              />
             )}
           </div>
         </div>
