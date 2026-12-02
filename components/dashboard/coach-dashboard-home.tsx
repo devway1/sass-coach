@@ -26,7 +26,21 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  LabelList,
 } from 'recharts';
+
+const fmtEGP = (v: number) => `${v.toLocaleString('en-US')} ج.م`;
+
+/** Revenue chart tooltip — platform-styled card instead of the default box. */
+function RevenueTooltip({ active, payload, label }: any) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-lg">
+      <p className="text-xs font-bold text-foreground mb-0.5">{label}</p>
+      <p className="text-sm font-black text-orange-500">{fmtEGP(Number(payload[0].value) || 0)}</p>
+    </div>
+  );
+}
 
 type ClientRow = {
   id: string;
@@ -206,6 +220,14 @@ export function CoachDashboardHome() {
   });
 
   const activeClients = clientsList.filter((c) => c.status === 'active').length;
+  const revenueTotal = (monthlySeries || []).reduce((sum, m) => sum + (m.revenue || 0), 0);
+  const revenueBest = (monthlySeries || []).reduce<MonthlyRevenue | null>(
+    (best, m) => (!best || m.revenue > best.revenue ? m : best),
+    null
+  );
+  const revenueAvg = monthlySeries && monthlySeries.length > 0
+    ? Math.round(revenueTotal / monthlySeries.length)
+    : 0;
   const statCards = [
     { icon: Users, label: 'إجمالي العملاء', value: analytics ? String(analytics.traineesCount) : '—', change: 'مرتبطون بحسابك', color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' },
     { icon: Flame, label: 'العملاء النشطون', value: loading ? '—' : String(activeClients), change: 'حسابات مفعّلة', color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-500/10' },
@@ -252,33 +274,80 @@ export function CoachDashboardHome() {
 
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Revenue Chart — real monthly series from GET /coach/revenue */}
-        <div className="lg:col-span-2 dashboard-section">
-          <div className="flex items-center justify-between mb-4">
+        <div className="lg:col-span-2 dashboard-section flex flex-col">
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
             <h3 className="font-bold text-foreground flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-orange-500" />
               الإيرادات الشهرية
             </h3>
+            {monthlySeries && monthlySeries.length > 0 && (
+              <span className="text-xs font-semibold text-muted-foreground">
+                إجمالي آخر {monthlySeries.length} أشهر:{' '}
+                <span className="text-foreground font-black">{fmtEGP(revenueTotal)}</span>
+              </span>
+            )}
           </div>
           {monthlySeries && monthlySeries.length > 0 ? (
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={monthlySeries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
-                <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
-                <Tooltip
-                  contentStyle={{
-                    background: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                  }}
-                  formatter={(value) => [`${value} ج.م`, 'الإيرادات']}
-                />
-                <Bar dataKey="revenue" fill="#f97316" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <>
+              <div className="flex-1 min-h-[230px] w-full" dir="ltr">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={monthlySeries} margin={{ top: 22, right: 6, left: 0, bottom: 0 }} barCategoryGap="26%">
+                    <defs>
+                      <linearGradient id="coachRevenueBar" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#fb923c" />
+                        <stop offset="100%" stopColor="#ea580c" />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} strokeDasharray="4 6" stroke="hsl(var(--border))" strokeOpacity={0.55} />
+                    <XAxis
+                      dataKey="month"
+                      tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickMargin={10}
+                    />
+                    <YAxis
+                      orientation="right"
+                      width={44}
+                      tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(v: number) => v.toLocaleString('en-US')}
+                    />
+                    <Tooltip content={<RevenueTooltip />} cursor={{ fill: 'hsl(var(--secondary))', opacity: 0.35 }} />
+                    <Bar
+                      dataKey="revenue"
+                      fill="url(#coachRevenueBar)"
+                      radius={[8, 8, 0, 0]}
+                      maxBarSize={44}
+                      background={{ fill: 'hsl(var(--secondary))', opacity: 0.45, radius: 8 } as any}
+                    >
+                      <LabelList
+                        dataKey="revenue"
+                        position="top"
+                        formatter={(v: any) => (Number(v) > 0 ? Number(v).toLocaleString('en-US') : '')}
+                        style={{ fontSize: 11, fontWeight: 700, fill: 'hsl(var(--muted-foreground))' }}
+                      />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="flex items-center gap-4 flex-wrap border-t border-border mt-3 pt-3 text-xs text-muted-foreground">
+                <span>
+                  أعلى شهر:{' '}
+                  <span className="font-bold text-foreground">
+                    {revenueBest && revenueBest.revenue > 0 ? `${revenueBest.month} · ${fmtEGP(revenueBest.revenue)}` : '—'}
+                  </span>
+                </span>
+                <span>
+                  المتوسط الشهري:{' '}
+                  <span className="font-bold text-foreground">{fmtEGP(revenueAvg)}</span>
+                </span>
+                <span className="mr-auto">مدفوعات مؤكدة فقط</span>
+              </div>
+            </>
           ) : (
-            <div className="h-[200px] flex items-center justify-center text-sm text-muted-foreground border border-dashed border-border rounded-xl">
+            <div className="h-[230px] flex items-center justify-center text-sm text-muted-foreground border border-dashed border-border rounded-xl">
               {loading ? 'جاري تحميل بيانات الإيرادات...' : 'لا توجد بيانات إيرادات شهرية بعد'}
             </div>
           )}
