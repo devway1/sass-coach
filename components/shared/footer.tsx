@@ -90,7 +90,7 @@ export function Footer() {
   // Contact data comes ONLY from the owner's dashboard settings — no
   // hardcoded defaults: a value the owner hasn't set is simply not shown.
   const email = settings?.supportEmail || '';
-  const phone = settings?.supportPhone || settings?.phone || '';
+  const phone = settings?.phone || settings?.supportPhone || '';
   const address = settings?.address || '';
   const socials = [
     { icon: Facebook, label: 'Facebook', href: socialHref('facebook', settings?.socialFacebook) },

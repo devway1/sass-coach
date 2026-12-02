@@ -68,7 +68,7 @@ export default function ContactPage() {
   // EVERYTHING on this page comes from the owner's dashboard settings —
   // the single source of truth. Nothing is hardcoded: a value the owner
   // hasn't set (phone, email, address, working hours) is not shown at all.
-  const phoneValue = settings?.supportPhone || settings?.phone || '';
+  const phoneValue = settings?.phone || settings?.supportPhone || '';
   const emailValue = settings?.supportEmail || '';
   const contactInfo = [
     phoneValue ? { icon: Phone, label: 'الهاتف', value: phoneValue, dir: 'ltr', href: `tel:${phoneValue.replace(/[\s()-]/g, '')}` } : null,
@@ -156,7 +156,7 @@ export default function ContactPage() {
                   WhatsApp falls back to the configured support phone via wa.me.
                   Networks the owner hasn't configured are not rendered as dead buttons. */}
               {(() => {
-                const phone = settings?.supportPhone || settings?.phone || '';
+                const phone = settings?.phone || settings?.supportPhone || '';
                 const socials = [
                   { icon: Facebook, label: 'Facebook', color: 'hover:bg-blue-600', href: socialHref('facebook', settings?.socialFacebook) },
                   { icon: Instagram, label: 'Instagram', color: 'hover:bg-pink-500', href: socialHref('instagram', settings?.socialInstagram) },
