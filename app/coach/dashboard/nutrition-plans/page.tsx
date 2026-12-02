@@ -263,6 +263,20 @@ export default function CoachNutritionPlansPage() {
     }
   };
 
+  // Deep-link: ?trainee=<traineeId> (from the trainee directory / details
+  // page «إنشاء خطة») opens the create editor with that trainee preselected.
+  const traineeLinkHandled = useRef(false);
+  useEffect(() => {
+    if (traineeLinkHandled.current) return;
+    const t = new URLSearchParams(window.location.search).get('trainee');
+    if (t && trainees.some((x) => x.id === t)) {
+      traineeLinkHandled.current = true;
+      openCreate();
+      setForm((f) => ({ ...f, traineeId: t }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trainees]);
+
   // Deep-link: ?edit=<planId> (from the trainee review page's «خطط المتدرب»
   // section) opens that plan directly in this editor — same openEdit flow
   // the list's «تعديل» button uses (it only needs the plan id).

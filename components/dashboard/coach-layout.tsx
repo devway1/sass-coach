@@ -41,6 +41,7 @@ import {
 
 const navItems = [
   { href: '/coach/dashboard', label: 'الرئيسية', icon: LayoutDashboard },
+  { href: '/coach/dashboard/trainees', label: 'المتدربون', icon: Users },
   { href: '/coach/dashboard/check-ins', label: 'مراجعة المتدربين', icon: ClipboardCheck },
   { href: '/coach/dashboard/nutrition-plans', label: 'الأنظمة الغذائية', icon: Utensils },
   { href: '/coach/dashboard/training-programs', label: 'البرامج التدريبية', icon: Dumbbell },
@@ -53,11 +54,31 @@ interface CoachLayoutProps {
   children: React.ReactNode;
 }
 
+// The library grant is cached (module + sessionStorage): without this the
+// «مكتبة التمارين» item waited for a fresh /auth/me round-trip on EVERY
+// page navigation and visibly flickered out and back in.
+let cachedCanLibrary: boolean | null = null;
+function storedCanLibrary(): boolean {
+  if (cachedCanLibrary !== null) return cachedCanLibrary;
+  try {
+    return sessionStorage.getItem('sass-coach-can-library') === '1';
+  } catch {
+    return false;
+  }
+}
+function storeCanLibrary(v: boolean) {
+  cachedCanLibrary = v;
+  try {
+    if (v) sessionStorage.setItem('sass-coach-can-library', '1');
+    else sessionStorage.removeItem('sass-coach-can-library');
+  } catch { /* private mode — module cache still applies */ }
+}
+
 export function CoachLayout({ children }: CoachLayoutProps) {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const [unread, setUnread] = useState(0);
-  const [canLibrary, setCanLibrary] = useState(false);
+  const [canLibrary, setCanLibrary] = useState<boolean>(() => storedCanLibrary());
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -69,8 +90,10 @@ export function CoachLayout({ children }: CoachLayoutProps) {
       } catch { /* badge stays hidden offline */ }
       try {
         const me = await api.get<any>('/auth/me');
-        if (!cancelled) setCanLibrary(!!me?.profile?.canDevelopLibrary);
-      } catch { /* library item stays hidden offline */ }
+        const v = !!me?.profile?.canDevelopLibrary;
+        storeCanLibrary(v);
+        if (!cancelled) setCanLibrary(v);
+      } catch { /* cached value keeps the item stable offline */ }
     })();
     return () => { cancelled = true; };
   }, []);
@@ -81,9 +104,9 @@ export function CoachLayout({ children }: CoachLayoutProps) {
   // library development — the page behind it is the owner's exact page.
   const displayItems = canLibrary
     ? [
-        ...baseItems.slice(0, 4),
+        ...baseItems.slice(0, 5),
         { href: '/coach/dashboard/exercise-library', label: 'مكتبة التمارين', icon: BookOpen },
-        ...baseItems.slice(4),
+        ...baseItems.slice(5),
       ]
     : baseItems;
   const [sidebarOpen, setSidebarOpen] = useState(true);
