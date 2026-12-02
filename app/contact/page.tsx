@@ -17,6 +17,24 @@ interface PlatformSettings {
   supportPhone?: string;
   phone?: string;
   address?: string;
+  socialInstagram?: string;
+  socialTwitter?: string;
+  socialWhatsapp?: string;
+}
+
+/** Owner-configured social values may be full URLs or bare handles/numbers —
+ *  normalize them into real links. Returns null when nothing is configured. */
+function socialHref(kind: 'instagram' | 'twitter' | 'whatsapp', raw?: string | null, fallbackPhone?: string): string | null {
+  const v = (raw || '').trim();
+  if (kind === 'whatsapp') {
+    if (v.startsWith('http')) return v;
+    const digits = (v || fallbackPhone || '').replace(/\D/g, '');
+    return digits ? `https://wa.me/${digits}` : null;
+  }
+  if (!v) return null;
+  if (v.startsWith('http')) return v;
+  const handle = v.replace(/^@/, '');
+  return kind === 'instagram' ? `https://instagram.com/${handle}` : `https://x.com/${handle}`;
 }
 
 // Real contact details from the platform settings (GET /settings, public).
@@ -116,24 +134,37 @@ export default function ContactPage() {
                 </div>
               </div>
 
-              {/* Social */}
-              <div>
-                <h3 className="font-bold text-foreground mb-3">تابعنا على السوشيال</h3>
-                <div className="flex items-center gap-3">
-                  {[
-                    { icon: Instagram, label: 'Instagram', color: 'hover:bg-pink-500' },
-                    { icon: Twitter, label: 'Twitter', color: 'hover:bg-sky-500' },
-                    { icon: MessageCircle, label: 'WhatsApp', color: 'hover:bg-green-500' },
-                  ].map((social, i) => (
-                    <button
-                      key={i}
-                      className={`w-11 h-11 rounded-xl bg-secondary text-muted-foreground hover:text-white transition-all duration-200 flex items-center justify-center ${social.color}`}
-                    >
-                      <social.icon className="w-5 h-5" />
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {/* Social — real links from the owner's settings (admin → الإعدادات → عام).
+                  WhatsApp falls back to the configured support phone via wa.me.
+                  Networks the owner hasn't configured are not rendered as dead buttons. */}
+              {(() => {
+                const phone = settings?.supportPhone || settings?.phone || FALLBACK_CONTACT.phone;
+                const socials = [
+                  { icon: Instagram, label: 'Instagram', color: 'hover:bg-pink-500', href: socialHref('instagram', settings?.socialInstagram) },
+                  { icon: Twitter, label: 'Twitter', color: 'hover:bg-sky-500', href: socialHref('twitter', settings?.socialTwitter) },
+                  { icon: MessageCircle, label: 'WhatsApp', color: 'hover:bg-green-500', href: socialHref('whatsapp', settings?.socialWhatsapp, phone) },
+                ].filter((s) => !!s.href);
+                if (socials.length === 0) return null;
+                return (
+                  <div>
+                    <h3 className="font-bold text-foreground mb-3">تابعنا على السوشيال</h3>
+                    <div className="flex items-center gap-3">
+                      {socials.map((social) => (
+                        <a
+                          key={social.label}
+                          href={social.href!}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={social.label}
+                          className={`w-11 h-11 rounded-xl bg-secondary text-muted-foreground hover:text-white transition-all duration-200 flex items-center justify-center ${social.color}`}
+                        >
+                          <social.icon className="w-5 h-5" />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Quick links */}
               <div className="bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 rounded-2xl p-5">

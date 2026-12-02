@@ -23,35 +23,80 @@ interface BlogCard {
   featured: boolean;
 }
 
+const PAGE_SIZE = 9;
+
+function mapPost(post: any, i: number): BlogCard {
+  return {
+    id: post.slug || post.id,
+    title: post.title,
+    excerpt: post.excerpt || '',
+    category: post.category || 'عام',
+    author: post.author?.fullName || 'SASS-Coach',
+    date: (post.publishedAt || post.createdAt || '').slice(0, 10),
+    image: post.coverImage || '',
+    readTime: `${Math.max(2, Math.round((post.content?.length || 600) / 600))} دقائق`,
+    tags: Array.isArray(post.tags) ? post.tags : [],
+    featured: i === 0,
+  };
+}
+
 export default function BlogPage() {
   const [posts, setPosts] = useState<BlogCard[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [category, setCategory] = useState('الكل');
+  const [allCategories, setAllCategories] = useState<string[]>(['الكل']);
 
+  const filtering = category !== 'الكل' || debouncedSearch.trim() !== '';
+
+  // Category list comes from one unfiltered fetch so the buttons stay stable
+  // while a filter is active (deriving them from filtered posts collapsed
+  // the list to the selected category).
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const data = await api.get<any>('/blog?limit=30', { auth: false });
+        const data = await api.get<any>('/blog?limit=100', { auth: false });
         const items = Array.isArray(data) ? data : data?.items;
-        if (!cancelled && Array.isArray(items) && items.length > 0) {
-          setPosts(
-            items.map((post: any, i: number) => {
-              return {
-                id: post.slug || post.id,
-                title: post.title,
-                excerpt: post.excerpt || '',
-                category: post.category || 'عام',
-                author: post.author?.fullName || 'SASS-Coach',
-                date: (post.publishedAt || post.createdAt || '').slice(0, 10),
-                image: post.coverImage || '',
-                readTime: `${Math.max(2, Math.round((post.content?.length || 600) / 600))} دقائق`,
-                tags: Array.isArray(post.tags) ? post.tags : [],
-                featured: i === 0,
-              } as BlogCard;
-            })
-          );
+        if (!cancelled && Array.isArray(items)) {
+          const cats = Array.from(new Set(items.map((p: any) => p.category || 'عام'))) as string[];
+          setAllCategories(['الكل', ...cats]);
         }
+      } catch { /* categories fall back to «الكل» only */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Debounced search → server-side ?search= (title/category match).
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 400);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const fetchPage = async (pageNum: number, append: boolean) => {
+    const params = new URLSearchParams({ limit: String(PAGE_SIZE), page: String(pageNum) });
+    if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
+    if (category !== 'الكل') params.set('category', category);
+    const data = await api.get<any>(`/blog?${params.toString()}`, { auth: false });
+    const items = Array.isArray(data) ? data : data?.items;
+    const mapped = Array.isArray(items) ? items.map((p: any, i: number) => mapPost(p, append ? -1 : i)) : [];
+    setPosts((prev) => (append ? [...prev, ...mapped] : mapped));
+    setPage(data?.page ?? pageNum);
+    setPages(data?.pages ?? 1);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setLoadError(false);
+      try {
+        await fetchPage(1, false);
       } catch {
         if (!cancelled) setLoadError(true);
       } finally {
@@ -59,11 +104,24 @@ export default function BlogPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch, category]);
 
-  const featured = posts.find((p) => p.featured);
-  const otherPosts = posts.filter((p) => !p.featured);
-  const categories = ['الكل', ...Array.from(new Set(posts.map((p) => p.category)))];
+  const loadMore = async () => {
+    if (loadingMore || page >= pages) return;
+    setLoadingMore(true);
+    try {
+      await fetchPage(page + 1, true);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const featured = !filtering ? posts.find((p) => p.featured) : undefined;
+  const otherPosts = featured ? posts.filter((p) => p.id !== featured.id) : posts;
+  const categories = allCategories;
 
   return (
     <main className="min-h-screen bg-background">
@@ -86,6 +144,8 @@ export default function BlogPage() {
                   type="text"
                   aria-label="ابحث في المقالات"
                   placeholder="ابحث في المقالات..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
                   className="h-11 pr-10 pl-4 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-orange-500/50 min-w-[250px]"
                 />
               </div>
@@ -104,14 +164,22 @@ export default function BlogPage() {
             <p className="text-sm text-destructive mb-6">تعذر تحميل المقالات من الخادم — حاول تحديث الصفحة.</p>
           )}
           {!loading && !loadError && posts.length === 0 && (
-            <p className="text-sm text-muted-foreground mb-6">لا توجد مقالات منشورة بعد.</p>
+            <p className="text-sm text-muted-foreground mb-6">
+              {filtering ? 'لا توجد مقالات مطابقة لبحثك أو للتصنيف المختار — جرّب كلمة أخرى أو اختر «الكل».' : 'لا توجد مقالات منشورة بعد.'}
+            </p>
           )}
           {/* Categories */}
           <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-8">
             {categories.map((cat) => (
               <button
                 key={cat}
-                className="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-all bg-secondary text-muted-foreground hover:bg-orange-500 hover:text-white first:bg-orange-500 first:text-white"
+                onClick={() => setCategory(cat)}
+                aria-pressed={category === cat}
+                className={
+                  category === cat
+                    ? 'px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-all bg-orange-500 text-white'
+                    : 'px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-all bg-secondary text-muted-foreground hover:bg-orange-500 hover:text-white'
+                }
               >
                 {cat}
               </button>
@@ -200,12 +268,14 @@ export default function BlogPage() {
             ))}
           </div>
 
-          {/* Load More */}
-          <div className="text-center mt-10">
-            <Button variant="outline" className="rounded-xl px-8 h-11 font-semibold">
-              تحميل المزيد من المقالات
-            </Button>
-          </div>
+          {/* Load More — real API pagination; hidden when everything is loaded */}
+          {!loading && !loadError && page < pages && (
+            <div className="text-center mt-10">
+              <Button variant="outline" className="rounded-xl px-8 h-11 font-semibold" onClick={loadMore} disabled={loadingMore}>
+                {loadingMore ? 'جاري التحميل...' : 'تحميل المزيد من المقالات'}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
       <Footer />

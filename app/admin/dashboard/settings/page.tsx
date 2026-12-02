@@ -38,6 +38,9 @@ export default function AdminSettingsPage() {
     city: '',
     description: '',
     maintenanceMode: false,
+    socialInstagram: '',
+    socialTwitter: '',
+    socialWhatsapp: '',
   });
   // Owner payment numbers (spec item 14) — shown to trainees at checkout.
   const [payNumbers, setPayNumbers] = useState({ vodafone: '', instapay: '' });
@@ -98,6 +101,9 @@ export default function AdminSettingsPage() {
             city: str(obj.city),
             description: str(obj.description ?? obj.platformDescription),
             maintenanceMode: obj.maintenanceMode === true || obj.maintenanceMode === 'true',
+            socialInstagram: str(obj.socialInstagram),
+            socialTwitter: str(obj.socialTwitter),
+            socialWhatsapp: str(obj.socialWhatsapp),
           });
           setPayNumbers({
             vodafone: str(obj.payment_vodafone_number),
@@ -262,6 +268,9 @@ export default function AdminSettingsPage() {
         city: general.city,
         description: general.description,
         maintenanceMode: general.maintenanceMode,
+        socialInstagram: general.socialInstagram,
+        socialTwitter: general.socialTwitter,
+        socialWhatsapp: general.socialWhatsapp,
       });
       toast.success('تم حفظ الإعدادات بنجاح');
     } catch (e) {
@@ -348,6 +357,23 @@ export default function AdminSettingsPage() {
                   className="px-4 border-border rounded-lg bg-card text-foreground"
                   rows={4}
                 />
+              </div>
+
+              {/* Social links — rendered as real links on the public contact page;
+                  empty networks are simply not shown there (no dead buttons). */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">رابط إنستغرام</Label>
+                  <Input dir="ltr" value={general.socialInstagram} onChange={(e) => setGeneral({ ...general, socialInstagram: e.target.value })} placeholder="https://instagram.com/…" className="rounded-lg" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">رابط تويتر (X)</Label>
+                  <Input dir="ltr" value={general.socialTwitter} onChange={(e) => setGeneral({ ...general, socialTwitter: e.target.value })} placeholder="https://x.com/…" className="rounded-lg" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">رابط واتساب</Label>
+                  <Input dir="ltr" value={general.socialWhatsapp} onChange={(e) => setGeneral({ ...general, socialWhatsapp: e.target.value })} placeholder="https://wa.me/… أو الرقم" className="rounded-lg" />
+                </div>
               </div>
 
               <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">

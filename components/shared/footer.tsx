@@ -94,14 +94,14 @@ export function Footer() {
 
             {/* Contact Info */}
             <div className="space-y-3">
-              <div className="flex items-center gap-3 text-sm text-muted-foreground">
+              <a href={`tel:${phone.replace(/\s/g, '')}`} className="flex items-center gap-3 text-sm text-muted-foreground hover:text-orange-500 transition-colors w-fit">
                 <Phone className="w-4 h-4 text-orange-500 shrink-0" />
                 <span dir="ltr">{phone}</span>
-              </div>
-              <div className="flex items-center gap-3 text-sm text-muted-foreground">
+              </a>
+              <a href={`mailto:${email}`} className="flex items-center gap-3 text-sm text-muted-foreground hover:text-orange-500 transition-colors w-fit">
                 <Mail className="w-4 h-4 text-orange-500 shrink-0" />
                 <span>{email}</span>
-              </div>
+              </a>
               <div className="flex items-center gap-3 text-sm text-muted-foreground">
                 <MapPin className="w-4 h-4 text-orange-500 shrink-0" />
                 <span>{address}</span>

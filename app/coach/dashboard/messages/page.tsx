@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { api, ApiError } from '@/lib/api';
+import { useEffect, useRef, useState } from 'react';
+import { api, ApiError, uploadDocument } from '@/lib/api';
 import { toast } from 'sonner';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-import { MessageCircle, Search, Send, AlertCircle } from 'lucide-react';
+import { MessageCircle, Search, Send, AlertCircle, Paperclip, FileText } from 'lucide-react';
 
 type ConvRow = {
   id: string;
@@ -39,6 +39,8 @@ type MsgRow = {
   sender: 'client' | 'coach';
   content: string;
   timestamp: string;
+  type?: string;
+  fileUrl?: string;
 };
 
 function fmtTime(iso?: string) {
@@ -99,6 +101,23 @@ function MessageBubble({ message }: any) {
               : 'bg-orange-500 text-white rounded-tr-none'
           )}
         >
+          {message.fileUrl && message.type === 'IMAGE' && (
+            <a href={message.fileUrl} target="_blank" rel="noreferrer" className="block mb-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={message.fileUrl} alt={message.content || 'صورة مرفقة'} className="max-w-[220px] w-full rounded-xl object-cover" />
+            </a>
+          )}
+          {message.fileUrl && message.type !== 'IMAGE' && (
+            <a
+              href={message.fileUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2 underline underline-offset-2 mb-1"
+            >
+              <FileText className="w-4 h-4 shrink-0" />
+              فتح المرفق
+            </a>
+          )}
           {message.content}
         </div>
         <span className="text-xs text-muted-foreground mt-1">{message.timestamp}</span>
@@ -122,6 +141,8 @@ export default function CoachMessagesPage() {
     sender: m.senderId === me ? 'coach' : 'client',
     content: m.content,
     timestamp: fmtTime(m.createdAt),
+    type: m.type || 'TEXT',
+    fileUrl: m.fileUrl || undefined,
   });
 
   const loadMessages = async (convId: string, me: string) => {
@@ -231,6 +252,32 @@ export default function CoachMessagesPage() {
     }
   };
 
+  // Attachments (full-sweep 2026-12-02): the coach chat had no attach UI at
+  // all while the backend supports type/fileUrl messages + /uploads/document
+  // — same wiring as the trainee chat.
+  const [attaching, setAttaching] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleAttach = async (file: File | null) => {
+    if (!file || !selectedConversation) return;
+    setAttaching(true);
+    try {
+      const { url } = await uploadDocument(file);
+      const type = file.type.startsWith('image/') ? 'IMAGE' : 'FILE';
+      const sent = await api.post<any>(`/conversations/${selectedConversation.id}/messages`, {
+        content: file.name,
+        type,
+        fileUrl: url,
+      });
+      setChatMessages((prev) => [...prev, mapMessage(sent, myId)]);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إرسال المرفق');
+    } finally {
+      setAttaching(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
   const filteredConversations = conversations.filter((c) => c.clientName.includes(searchQuery));
 
   return (
@@ -322,6 +369,16 @@ export default function CoachMessagesPage() {
                 {/* Message Input */}
                 <div className="border-t border-border p-4 bg-secondary/30">
                   <div className="flex items-center gap-3">
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/*,.pdf"
+                      className="hidden"
+                      onChange={(e) => handleAttach(e.target.files?.[0] ?? null)}
+                    />
+                    <Button size="sm" variant="ghost" className="rounded-lg h-9 w-9 p-0 shrink-0" aria-label="إرفاق ملف أو صورة" title="إرفاق ملف أو صورة" disabled={attaching} onClick={() => fileRef.current?.click()}>
+                      <Paperclip className="w-4 h-4" />
+                    </Button>
                     <Input
                       placeholder="اكتب رسالتك..."
                       value={newMessage}

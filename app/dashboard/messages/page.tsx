@@ -1,18 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { api, ApiError, tokenStore } from '@/lib/api';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { api, ApiError, tokenStore, uploadDocument } from '@/lib/api';
 import { toast } from 'sonner';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { MessageCircle, Send, Phone, Video, MoreVertical, Search, Paperclip, Plus } from 'lucide-react';
+import { MessageCircle, Send, Phone, Video, MoreVertical, Search, Paperclip, Plus, FileText, User, RefreshCw } from 'lucide-react';
 
 type ConvRow = {
   id: string | number;
+  coachId?: string;
   coachName: string;
   coachAvatar?: string;
   lastMessage: string;
@@ -43,6 +51,8 @@ type MsgRow = {
   timestamp: string;
   time: string;
   avatar?: string;
+  type?: string;
+  fileUrl?: string;
 };
 
 function fmtStamp(iso?: string): string {
@@ -120,6 +130,23 @@ function MessageBubble({ message }: any) {
               : 'bg-orange-500 text-white rounded-tr-none'
           )}
         >
+          {message.fileUrl && message.type === 'IMAGE' && (
+            <a href={message.fileUrl} target="_blank" rel="noreferrer" className="block mb-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={message.fileUrl} alt={message.content || 'صورة مرفقة'} className="max-w-[220px] w-full rounded-xl object-cover" />
+            </a>
+          )}
+          {message.fileUrl && message.type !== 'IMAGE' && (
+            <a
+              href={message.fileUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2 underline underline-offset-2 mb-1"
+            >
+              <FileText className="w-4 h-4 shrink-0" />
+              فتح المرفق
+            </a>
+          )}
           {message.content}
         </div>
         <span className="text-xs text-muted-foreground mt-1">{message.time}</span>
@@ -151,6 +178,8 @@ export default function MessagesPage() {
       timestamp: fmtStamp(m.createdAt),
       time: fmtTime(m.createdAt),
       avatar,
+      type: m.type || 'TEXT',
+      fileUrl: m.fileUrl || undefined,
     }));
 
   const loadMessages = async (convId: string | number, myId: string | null, avatar?: string) => {
@@ -185,6 +214,7 @@ export default function MessagesPage() {
           const last = Array.isArray(c.messages) ? c.messages[0] : null;
           return {
             id: c.id,
+            coachId: c.coachId || c.coach?.id || undefined,
             coachName: other?.fullName || c.coach?.fullName || 'المدرب',
             coachAvatar: other?.avatarUrl || undefined,
             lastMessage: c.lastMessage || last?.content || '',
@@ -229,6 +259,7 @@ export default function MessagesPage() {
             const old = prev.find((p) => p.id === c.id);
             return {
               id: c.id,
+              coachId: c.coachId || c.coach?.id || undefined,
               coachName: other?.fullName || c.coach?.fullName || 'المدرب',
               coachAvatar: other?.avatarUrl || undefined,
               lastMessage: c.lastMessage || last?.content || '',
@@ -291,6 +322,70 @@ export default function MessagesPage() {
       toast.error(e instanceof ApiError ? e.message : 'تعذر إرسال الرسالة');
     } finally {
       setSending(false);
+    }
+  };
+
+  // Attachments (full-sweep 2026-12-02): the paperclip was decorative — the
+  // backend has supported type/fileUrl messages + POST /uploads/document all
+  // along. Upload → send a message carrying the file URL.
+  const [attaching, setAttaching] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const appendSent = (sent: any, fallback: Partial<MsgRow>) => {
+    setMsgs((prev) => [
+      ...prev,
+      {
+        id: sent?.id ?? Date.now(),
+        sender: 'client',
+        content: sent?.content || fallback.content || '',
+        timestamp: fmtStamp(sent?.createdAt) || fmtStamp(new Date().toISOString()),
+        time: fmtTime(sent?.createdAt) || fmtTime(new Date().toISOString()),
+        type: sent?.type || fallback.type || 'TEXT',
+        fileUrl: sent?.fileUrl || fallback.fileUrl,
+      },
+    ]);
+  };
+
+  const handleAttach = async (file: File | null) => {
+    if (!file) return;
+    if (!fromApi || !selectedConversation) {
+      toast.error('سجّل الدخول أولاً لإرسال مرفقات حقيقية');
+      return;
+    }
+    setAttaching(true);
+    try {
+      const { url } = await uploadDocument(file);
+      const type = file.type.startsWith('image/') ? 'IMAGE' : 'FILE';
+      const sent = await api.post<any>(`/conversations/${selectedConversation.id}/messages`, {
+        content: file.name,
+        type,
+        fileUrl: url,
+      });
+      appendSent(sent, { content: file.name, type, fileUrl: url });
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إرسال المرفق');
+    } finally {
+      setAttaching(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  // Call requests (full-sweep 2026-12-02): the phone/video buttons were
+  // decorative and the platform has no calling service — clicking now sends
+  // a REAL call-request message into the conversation the coach reads, and
+  // the backend's chat lock (unconfirmed subscription) rejects it honestly.
+  const handleCallRequest = async (kind: 'voice' | 'video') => {
+    if (!fromApi || !selectedConversation) {
+      toast.error('سجّل الدخول أولاً لطلب مكالمة');
+      return;
+    }
+    const content = kind === 'voice' ? '📞 طلب مكالمة صوتية' : '📹 طلب مكالمة فيديو';
+    try {
+      const sent = await api.post<any>(`/conversations/${selectedConversation.id}/messages`, { content });
+      appendSent(sent, { content });
+      toast.success('تم إرسال طلب المكالمة إلى مدربك');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر إرسال طلب المكالمة');
     }
   };
 
@@ -384,15 +479,36 @@ export default function MessagesPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                <Button size="sm" variant="ghost" className="rounded-lg h-8 w-8 p-0">
+                <Button size="sm" variant="ghost" className="rounded-lg h-8 w-8 p-0" aria-label="طلب مكالمة صوتية" title="طلب مكالمة صوتية" onClick={() => handleCallRequest('voice')}>
                   <Phone className="w-4 h-4" />
                 </Button>
-                <Button size="sm" variant="ghost" className="rounded-lg h-8 w-8 p-0">
+                <Button size="sm" variant="ghost" className="rounded-lg h-8 w-8 p-0" aria-label="طلب مكالمة فيديو" title="طلب مكالمة فيديو" onClick={() => handleCallRequest('video')}>
                   <Video className="w-4 h-4" />
                 </Button>
-                <Button size="sm" variant="ghost" className="rounded-lg h-8 w-8 p-0">
-                  <MoreVertical className="w-4 h-4" />
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="ghost" className="rounded-lg h-8 w-8 p-0" aria-label="خيارات المحادثة">
+                      <MoreVertical className="w-4 h-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-[180px]">
+                    {selectedConversation.coachId && (
+                      <DropdownMenuItem asChild>
+                        <Link href={`/dashboard/coaches/${selectedConversation.coachId}`} className="flex items-center gap-2">
+                          <User className="w-4 h-4" />
+                          عرض ملف المدرب
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      className="flex items-center gap-2 cursor-pointer"
+                      onClick={() => selectedConversation && loadMessages(selectedConversation.id, meId, selectedConversation.coachAvatar).catch(() => toast.error('تعذر تحديث المحادثة'))}
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      تحديث المحادثة
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </div>
 
@@ -409,7 +525,14 @@ export default function MessagesPage() {
             {/* Message Input */}
             <div className="border-t border-border p-4 bg-secondary/30">
               <div className="flex items-center gap-3">
-                <Button size="sm" variant="ghost" className="rounded-lg h-9 w-9 p-0">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*,.pdf"
+                  className="hidden"
+                  onChange={(e) => handleAttach(e.target.files?.[0] ?? null)}
+                />
+                <Button size="sm" variant="ghost" className="rounded-lg h-9 w-9 p-0" aria-label="إرفاق ملف أو صورة" title="إرفاق ملف أو صورة" disabled={attaching} onClick={() => fileRef.current?.click()}>
                   <Paperclip className="w-4 h-4" />
                 </Button>
 
