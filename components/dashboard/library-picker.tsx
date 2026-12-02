@@ -21,7 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { BookOpen, FileText, Loader2, Search, Trash2, Upload } from 'lucide-react';
+import { BookOpen, FileText, Loader2, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { ConfirmDeleteDialog } from '@/components/dashboard/api-feedback';
 import {
   LibraryExerciseCard,
@@ -122,6 +122,16 @@ export function LibraryExercisePicker({
               <option key={g.value} value={g.value}>{g.label}</option>
             ))}
           </select>
+          {canManage && (
+            <Button
+              type="button"
+              className="h-10 rounded-xl bg-orange-500 hover:bg-orange-600 text-white shrink-0"
+              onClick={() => { setEditing(null); setEditorOpen(true); }}
+            >
+              <Plus className="w-4 h-4 ml-1" />
+              إضافة تمرين
+            </Button>
+          )}
         </div>
         <div className="max-h-[50vh] overflow-y-auto">
           {loading ? (
@@ -152,8 +162,10 @@ export function LibraryExercisePicker({
         open={editorOpen}
         onOpenChange={setEditorOpen}
         initial={editing}
-        onSaved={(saved) => {
-          setItems((prev) => prev.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)));
+        onSaved={(saved, isNew) => {
+          setItems((prev) =>
+            isNew ? [saved, ...prev] : prev.map((x) => (x.id === saved.id ? { ...x, ...saved } : x))
+          );
           setEditing(null);
         }}
       />

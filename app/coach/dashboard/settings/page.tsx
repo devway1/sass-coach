@@ -15,21 +15,44 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Settings, User, Bell, Lock, X, Plus } from 'lucide-react';
 
-const NOTIF_KEY = 'coach_notification_prefs';
-
+/**
+ * Notification preferences are REAL backend preferences — the same store
+ * the trainee settings page uses (GET/PATCH /auth/me/notification-prefs,
+ * User.notificationPrefs). Each key gates a delivery category server-side
+ * in notify(): 'messages' → coachMessages (client chat), 'workout' →
+ * workoutReminders (new weekly check-ins), 'achievements', the weekly
+ * report, campaigns → offers, plus the email copies switch. (This tab
+ * previously kept invented keys in localStorage that gated nothing.)
+ */
 type NotifPrefs = {
-  clientMessages: boolean;
-  weeklyReports: boolean;
-  newReviews: boolean;
-  paymentsAvailable: boolean;
+  email: boolean;
+  workoutReminders: boolean;
+  nutritionReminders: boolean;
+  coachMessages: boolean;
+  achievements: boolean;
+  weeklyReport: boolean;
+  offers: boolean;
 };
 
 const defaultPrefs: NotifPrefs = {
-  clientMessages: true,
-  weeklyReports: true,
-  newReviews: true,
-  paymentsAvailable: true,
+  email: true,
+  workoutReminders: true,
+  nutritionReminders: true,
+  coachMessages: true,
+  achievements: true,
+  weeklyReport: true,
+  offers: true,
 };
+
+const NOTIF_ITEMS: { key: keyof NotifPrefs; label: string; description: string }[] = [
+  { key: 'coachMessages', label: 'رسائل العملاء', description: 'إخطارات عند استقبال رسائل من عملائك — إيقافها يوقف إشعارات الرسائل فقط، والرسائل نفسها تصلك عادي' },
+  { key: 'workoutReminders', label: 'متابعات العملاء الأسبوعية', description: 'إخطار عند إرسال عميل متابعة أسبوعية جديدة بانتظار مراجعتك' },
+  { key: 'nutritionReminders', label: 'تذكيرات التغذية', description: 'تنبيهات متعلقة بخطط عملائك الغذائية' },
+  { key: 'achievements', label: 'الإنجازات', description: 'تنبيهات متعلقة بإنجازات عملائك' },
+  { key: 'weeklyReport', label: 'التقرير الأسبوعي', description: 'ملخص أسبوعي لأداء عملائك وتقدمهم' },
+  { key: 'offers', label: 'العروض والأخبار', description: 'عروض المنصة وأخبار الإدارة' },
+  { key: 'email', label: 'إشعارات البريد الإلكتروني', description: 'نسخة بريدية من الإشعارات القابلة للإيقاف (الإشعارات المهمة كالدفع تصل دائماً داخل المنصة)' },
+];
 
 function asStringArray(v: any): string[] {
   return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
@@ -57,8 +80,9 @@ export default function CoachSettingsPage() {
   const [newCertification, setNewCertification] = useState('');
   const [savingSpecs, setSavingSpecs] = useState(false);
 
-  // Notification preferences (persisted locally — no backend endpoint for them)
+  // Notification preferences (backend — GET/PATCH /auth/me/notification-prefs)
   const [prefs, setPrefs] = useState<NotifPrefs>(defaultPrefs);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
 
   // Security (POST /auth/change-password)
   const [currentPassword, setCurrentPassword] = useState('');
@@ -89,19 +113,27 @@ export default function CoachSettingsPage() {
         if (!cancelled) setLoading(false);
       }
     })();
-    try {
-      const raw = localStorage.getItem(NOTIF_KEY);
-      if (raw) setPrefs({ ...defaultPrefs, ...JSON.parse(raw) });
-    } catch { /* defaults stay */ }
+    (async () => {
+      try {
+        const saved = await api.get<NotifPrefs>('/auth/me/notification-prefs');
+        if (!cancelled && saved) setPrefs({ ...defaultPrefs, ...saved });
+      } catch { /* defaults stay until the server answers */ } finally {
+        if (!cancelled) setPrefsLoaded(true);
+      }
+    })();
     return () => { cancelled = true; };
   }, []);
 
-  const updatePref = (key: keyof NotifPrefs, value: boolean) => {
-    setPrefs((prev) => {
-      const next = { ...prev, [key]: value };
-      try { localStorage.setItem(NOTIF_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-      return next;
-    });
+  const updatePref = async (key: keyof NotifPrefs, value: boolean) => {
+    const prev = prefs;
+    setPrefs({ ...prefs, [key]: value });
+    try {
+      const saved = await api.patch<NotifPrefs>('/auth/me/notification-prefs', { [key]: value });
+      if (saved) setPrefs({ ...defaultPrefs, ...saved });
+    } catch (e) {
+      setPrefs(prev);
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ تفضيلات التنبيهات');
+    }
   };
 
   const handleSaveProfile = async () => {
@@ -340,47 +372,29 @@ export default function CoachSettingsPage() {
             </div>
           </TabsContent>
 
-          {/* Notifications — local preferences only */}
+          {/* Notifications — real backend preferences (server-gated) */}
           <TabsContent value="notifications" className="space-y-6 mt-6">
             <div className="bg-card border border-border rounded-2xl p-6 space-y-5">
               <h2 className="font-bold text-foreground text-lg flex items-center gap-2">
                 <Bell className="w-5 h-5 text-orange-500" />
                 إعدادات التنبيهات
               </h2>
-              <p className="text-xs text-muted-foreground">تُحفظ هذه التفضيلات على هذا الجهاز مباشرة عند التبديل.</p>
+              <p className="text-xs text-muted-foreground">تُحفظ هذه التفضيلات على حسابك في الخادم وتُطبَّق فوراً على الإشعارات الجديدة — إشعارات النظام والدفع تصل دائماً ولا يمكن إيقافها.</p>
 
               <div className="space-y-3">
-                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
-                  <Switch checked={prefs.clientMessages} onCheckedChange={(v) => updatePref('clientMessages', v)} />
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground">رسائل العملاء</p>
-                    <p className="text-xs text-muted-foreground mt-1">إخطارات عند استقبال رسائل</p>
+                {NOTIF_ITEMS.map((item) => (
+                  <div key={item.key} className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                    <Switch
+                      checked={prefs[item.key]}
+                      disabled={!prefsLoaded}
+                      onCheckedChange={(v) => updatePref(item.key, v)}
+                    />
+                    <div className="flex-1">
+                      <p className="font-medium text-foreground">{item.label}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{item.description}</p>
+                    </div>
                   </div>
-                </div>
-
-                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
-                  <Switch checked={prefs.weeklyReports} onCheckedChange={(v) => updatePref('weeklyReports', v)} />
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground">تقارير الأسبوع</p>
-                    <p className="text-xs text-muted-foreground mt-1">ملخص أسبوعي لأداء عملائك</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
-                  <Switch checked={prefs.newReviews} onCheckedChange={(v) => updatePref('newReviews', v)} />
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground">التقييمات الجديدة</p>
-                    <p className="text-xs text-muted-foreground mt-1">إخطار عند استقبال تقييم</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
-                  <Switch checked={prefs.paymentsAvailable} onCheckedChange={(v) => updatePref('paymentsAvailable', v)} />
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground">الدفعات المتاحة</p>
-                    <p className="text-xs text-muted-foreground mt-1">إخطار عند توفر دفعة جديدة</p>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
           </TabsContent>

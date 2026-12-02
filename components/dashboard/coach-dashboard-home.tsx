@@ -302,7 +302,7 @@ export function CoachDashboardHome() {
               pendingReviews.slice(0, 6).map((task) => (
                 <Link
                   key={task.checkInId}
-                  href="/coach/dashboard/check-ins"
+                  href={`/coach/dashboard/check-ins?traineeId=${task.traineeId}`}
                   className="flex items-start gap-3 p-3 rounded-xl border bg-secondary/50 border-border hover:bg-secondary transition-colors"
                 >
                   <div className="w-2 h-2 rounded-full mt-1.5 shrink-0 bg-orange-500" />
