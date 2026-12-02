@@ -256,6 +256,29 @@ export default function CoachMessagesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myId, selectedConversation?.id]);
 
+  // Auto-scroll: keep the thread pinned to the newest message. Opening a
+  // conversation lands at the bottom instantly; a message I send always
+  // scrolls down; an incoming message scrolls only when I'm already near
+  // the bottom (reading history up-scroll is never hijacked).
+  const threadRef = useRef<HTMLDivElement>(null);
+  const stickRef = useRef(true);
+  const threadConvRef = useRef<string | null>(null);
+  const handleThreadScroll = () => {
+    const el = threadRef.current;
+    if (el) stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+  };
+  useEffect(() => {
+    const el = threadRef.current;
+    const convId = selectedConversation?.id || null;
+    if (!el || chatMessages.length === 0) return;
+    const convChanged = threadConvRef.current !== convId;
+    threadConvRef.current = convId;
+    const last = chatMessages[chatMessages.length - 1];
+    if (convChanged || stickRef.current || last.sender === 'coach') {
+      el.scrollTo({ top: el.scrollHeight, behavior: convChanged ? 'auto' : 'smooth' });
+    }
+  }, [chatMessages, selectedConversation?.id]);
+
   const handleSelect = (conv: ConvRow) => {
     setSelectedConversation(conv);
     setChatMessages([]);
@@ -382,7 +405,7 @@ export default function CoachMessagesPage() {
                 </div>
 
                 {/* Messages */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                <div ref={threadRef} onScroll={handleThreadScroll} className="flex-1 overflow-y-auto p-4 space-y-4">
                   {chatMessages.map((message) => (
                     <MessageBubble key={message.id} message={message} />
                   ))}
