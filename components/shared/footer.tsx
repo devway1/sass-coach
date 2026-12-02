@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Flame, Phone, Mail, MapPin, ArrowLeft } from 'lucide-react';
+import { Flame, Phone, Mail, MapPin, ArrowLeft, Instagram, Twitter, MessageCircle, Facebook, Youtube, Linkedin } from 'lucide-react';
 import { api } from '@/lib/api';
 
 interface PlatformSettings {
@@ -10,15 +10,36 @@ interface PlatformSettings {
   supportPhone?: string;
   phone?: string;
   address?: string;
+  socialInstagram?: string;
+  socialTwitter?: string;
+  socialWhatsapp?: string;
+  socialFacebook?: string;
+  socialYoutube?: string;
+  socialLinkedin?: string;
 }
 
-// Real contact details from the platform settings (GET /settings, public).
-// Falls back to the values actually configured in settings if the API fails.
-const FALLBACK_SETTINGS: Required<Pick<PlatformSettings, 'supportEmail' | 'supportPhone' | 'address'>> = {
-  supportEmail: 'support@sass-coach.com',
-  supportPhone: '+966500000000',
-  address: 'الرياض، المملكة العربية السعودية',
-};
+/** Owner-configured social values may be full URLs or bare handles/numbers —
+ *  normalize them into real links. Returns null when nothing is configured,
+ *  and unconfigured networks are never rendered (owner spec: an empty link
+ *  means the icon does not appear at all). */
+function socialHref(kind: 'instagram' | 'twitter' | 'whatsapp' | 'facebook' | 'youtube' | 'linkedin', raw?: string | null, fallbackPhone?: string): string | null {
+  const v = (raw || '').trim();
+  if (kind === 'whatsapp') {
+    if (v.startsWith('http')) return v;
+    const digits = (v || fallbackPhone || '').replace(/\D/g, '');
+    return digits ? `https://wa.me/${digits}` : null;
+  }
+  if (!v) return null;
+  if (v.startsWith('http')) return v;
+  const handle = v.replace(/^@/, '');
+  switch (kind) {
+    case 'instagram': return `https://instagram.com/${handle}`;
+    case 'twitter': return `https://x.com/${handle}`;
+    case 'facebook': return `https://facebook.com/${handle}`;
+    case 'youtube': return `https://youtube.com/@${handle}`;
+    case 'linkedin': return `https://linkedin.com/in/${handle}`;
+  }
+}
 
 const footerLinks = {
   platform: {
@@ -66,9 +87,19 @@ export function Footer() {
     return () => { cancelled = true; };
   }, []);
 
-  const email = settings?.supportEmail || FALLBACK_SETTINGS.supportEmail;
-  const phone = settings?.supportPhone || settings?.phone || FALLBACK_SETTINGS.supportPhone;
-  const address = settings?.address || FALLBACK_SETTINGS.address;
+  // Contact data comes ONLY from the owner's dashboard settings — no
+  // hardcoded defaults: a value the owner hasn't set is simply not shown.
+  const email = settings?.supportEmail || '';
+  const phone = settings?.supportPhone || settings?.phone || '';
+  const address = settings?.address || '';
+  const socials = [
+    { icon: Facebook, label: 'Facebook', href: socialHref('facebook', settings?.socialFacebook) },
+    { icon: Instagram, label: 'Instagram', href: socialHref('instagram', settings?.socialInstagram) },
+    { icon: Twitter, label: 'Twitter', href: socialHref('twitter', settings?.socialTwitter) },
+    { icon: Youtube, label: 'YouTube', href: socialHref('youtube', settings?.socialYoutube) },
+    { icon: Linkedin, label: 'LinkedIn', href: socialHref('linkedin', settings?.socialLinkedin) },
+    { icon: MessageCircle, label: 'WhatsApp', href: socialHref('whatsapp', settings?.socialWhatsapp, phone) },
+  ].filter((s) => !!s.href);
 
   return (
     <footer className="bg-background border-t border-border">
@@ -92,21 +123,45 @@ export function Footer() {
               متابعة شخصية متكاملة.
             </p>
 
-            {/* Contact Info */}
+            {/* Contact Info — from the owner's settings only */}
             <div className="space-y-3">
-              <a href={`tel:${phone.replace(/\s/g, '')}`} className="flex items-center gap-3 text-sm text-muted-foreground hover:text-orange-500 transition-colors w-fit">
-                <Phone className="w-4 h-4 text-orange-500 shrink-0" />
-                <span dir="ltr">{phone}</span>
-              </a>
-              <a href={`mailto:${email}`} className="flex items-center gap-3 text-sm text-muted-foreground hover:text-orange-500 transition-colors w-fit">
-                <Mail className="w-4 h-4 text-orange-500 shrink-0" />
-                <span>{email}</span>
-              </a>
-              <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                <MapPin className="w-4 h-4 text-orange-500 shrink-0" />
-                <span>{address}</span>
-              </div>
+              {phone && (
+                <a href={`tel:${phone.replace(/\s/g, '')}`} className="flex items-center gap-3 text-sm text-muted-foreground hover:text-orange-500 transition-colors w-fit">
+                  <Phone className="w-4 h-4 text-orange-500 shrink-0" />
+                  <span dir="ltr">{phone}</span>
+                </a>
+              )}
+              {email && (
+                <a href={`mailto:${email}`} className="flex items-center gap-3 text-sm text-muted-foreground hover:text-orange-500 transition-colors w-fit">
+                  <Mail className="w-4 h-4 text-orange-500 shrink-0" />
+                  <span>{email}</span>
+                </a>
+              )}
+              {address && (
+                <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                  <MapPin className="w-4 h-4 text-orange-500 shrink-0" />
+                  <span>{address}</span>
+                </div>
+              )}
             </div>
+
+            {/* Socials — only the networks the owner actually configured */}
+            {socials.length > 0 && (
+              <div className="flex items-center gap-2.5">
+                {socials.map((social) => (
+                  <a
+                    key={social.label}
+                    href={social.href!}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={social.label}
+                    className="w-9 h-9 rounded-lg bg-secondary text-muted-foreground hover:bg-orange-500 hover:text-white transition-all duration-200 flex items-center justify-center"
+                  >
+                    <social.icon className="w-4 h-4" />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Links Columns */}

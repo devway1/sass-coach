@@ -28,6 +28,9 @@ type ConvRow = {
   unreadCount: number;
   isActive: boolean;
   lastSeenAt?: string;
+  /** Locked = no active subscription link with this coach (e.g. cancelled).
+   *  History stays readable; the composer is disabled. From the API. */
+  locked?: boolean;
 };
 
 /** «آخر ظهور» label from the partner's lastSeenAt (touched by the API on
@@ -100,6 +103,9 @@ function ConversationItem({ conversation, isSelected, onClick }: any) {
           <span className="text-xs text-muted-foreground">{conversation.timestamp}</span>
         </div>
         <p className="text-xs text-muted-foreground truncate">{conversation.lastMessage}</p>
+        {conversation.locked && (
+          <span className="inline-block mt-1 text-[10px] font-semibold text-red-600 dark:text-red-400 bg-red-500/[0.12] rounded-md px-1.5 py-0.5">محادثة مقفلة — لا يوجد اشتراك نشط</span>
+        )}
       </div>
 
       {conversation.unreadCount > 0 && (
@@ -222,6 +228,7 @@ export default function MessagesPage() {
             unreadCount: c.unreadCount ?? 0,
             isActive: false,
             lastSeenAt: other?.lastSeenAt || undefined,
+            locked: !!c.locked,
           };
         });
         setConvs(mapped);
@@ -267,6 +274,7 @@ export default function MessagesPage() {
               unreadCount: old && selectedId === c.id ? 0 : (c.unreadCount ?? 0),
               isActive: false,
               lastSeenAt: other?.lastSeenAt || undefined,
+              locked: !!c.locked,
             } as ConvRow;
           }));
         }
@@ -479,10 +487,10 @@ export default function MessagesPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                <Button size="sm" variant="ghost" className="rounded-lg h-8 w-8 p-0" aria-label="طلب مكالمة صوتية" title="طلب مكالمة صوتية" onClick={() => handleCallRequest('voice')}>
+                <Button size="sm" variant="ghost" className="rounded-lg h-8 w-8 p-0" aria-label="طلب مكالمة صوتية" title="طلب مكالمة صوتية" disabled={!!selectedConversation.locked} onClick={() => handleCallRequest('voice')}>
                   <Phone className="w-4 h-4" />
                 </Button>
-                <Button size="sm" variant="ghost" className="rounded-lg h-8 w-8 p-0" aria-label="طلب مكالمة فيديو" title="طلب مكالمة فيديو" onClick={() => handleCallRequest('video')}>
+                <Button size="sm" variant="ghost" className="rounded-lg h-8 w-8 p-0" aria-label="طلب مكالمة فيديو" title="طلب مكالمة فيديو" disabled={!!selectedConversation.locked} onClick={() => handleCallRequest('video')}>
                   <Video className="w-4 h-4" />
                 </Button>
                 <DropdownMenu>
@@ -522,7 +530,17 @@ export default function MessagesPage() {
               )}
             </div>
 
-            {/* Message Input */}
+            {/* Message Input — or the locked banner when this conversation's
+                subscription link is inactive (cancelled / not activated):
+                history stays readable, sending is disabled here and
+                rejected by the API as a backstop. */}
+            {selectedConversation.locked ? (
+              <div className="border-t border-border p-4 bg-secondary/30">
+                <p className="text-sm text-muted-foreground text-center">
+                  هذه المحادثة مقفلة — لا يوجد اشتراك نشط مع هذا المدرب حاليًا. يمكنك قراءة الرسائل السابقة فقط.
+                </p>
+              </div>
+            ) : (
             <div className="border-t border-border p-4 bg-secondary/30">
               <div className="flex items-center gap-3">
                 <input
@@ -554,6 +572,7 @@ export default function MessagesPage() {
                 </Button>
               </div>
             </div>
+            )}
           </div>
           )}
         </div>

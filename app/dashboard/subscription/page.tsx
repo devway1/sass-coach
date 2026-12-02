@@ -7,6 +7,7 @@ import { api, ApiError, uploadPaymentProof } from '@/lib/api';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { FIELD_LABELS } from '@/components/dashboard/trainee-data-form';
+import { CancelSubscriptionDialog, cancelledByLabel } from '@/components/dashboard/cancel-subscription-dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn, formatShortDate, getPaymentMethodLabel, currencyLabel } from '@/lib/utils';
@@ -138,8 +139,7 @@ function SubscriptionPageInner() {
   const [switchCoach, setSwitchCoach] = useState<string>('');
   const [switching, setSwitching] = useState(false);
 
-  const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<any | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -263,20 +263,6 @@ function SubscriptionPageInner() {
     }
   };
 
-  const cancel = async (id: string) => {
-    setCancellingId(id);
-    try {
-      await api.post(`/subscriptions/${id}/cancel`);
-      toast.success('تم إلغاء الاشتراك');
-      setConfirmCancelId(null);
-      setReloadKey((k) => k + 1);
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'تعذر إلغاء الاشتراك');
-    } finally {
-      setCancellingId(null);
-    }
-  };
-
   const selectedPkgObj = packages.find((p) => p.id === selectedPackage);
   const selectedCoachObj = coaches.find((c) => c.id === selectedCoach);
 
@@ -326,19 +312,9 @@ function SubscriptionPageInner() {
                   </p>
                 )}
                 <div className="mt-4 flex justify-end">
-                  {confirmCancelId === activeSub.id ? (
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-red-500">تأكيد إلغاء الاشتراك؟</span>
-                      <Button size="sm" disabled={cancellingId === activeSub.id} onClick={() => cancel(activeSub.id)} className="rounded-xl bg-red-500 hover:bg-red-600 text-white">
-                        {cancellingId === activeSub.id ? 'جارٍ الإلغاء...' : 'نعم، إلغاء'}
-                      </Button>
-                      <Button size="sm" variant="outline" className="rounded-xl" onClick={() => setConfirmCancelId(null)}>تراجع</Button>
-                    </div>
-                  ) : (
-                    <Button size="sm" variant="outline" className="rounded-xl text-red-500 border-red-200 hover:bg-red-50" onClick={() => setConfirmCancelId(activeSub.id)}>
-                      إلغاء الاشتراك
-                    </Button>
-                  )}
+                  <Button size="sm" variant="outline" className="rounded-xl text-red-500 border-red-200 hover:bg-red-50" onClick={() => setCancelTarget(activeSub)}>
+                    إلغاء الاشتراك
+                  </Button>
                 </div>
               </div>
             )}
@@ -468,19 +444,9 @@ function SubscriptionPageInner() {
                   )}
 
                   <div className="flex justify-end">
-                    {confirmCancelId === pendingSub.id ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-red-500">تأكيد إلغاء الطلب؟</span>
-                        <Button size="sm" disabled={cancellingId === pendingSub.id} onClick={() => cancel(pendingSub.id)} className="rounded-xl bg-red-500 hover:bg-red-600 text-white">
-                          {cancellingId === pendingSub.id ? 'جارٍ الإلغاء...' : 'نعم، إلغاء'}
-                        </Button>
-                        <Button size="sm" variant="outline" className="rounded-xl" onClick={() => setConfirmCancelId(null)}>تراجع</Button>
-                      </div>
-                    ) : (
-                      <Button size="sm" variant="outline" className="rounded-xl text-red-500 border-red-200 hover:bg-red-50" onClick={() => setConfirmCancelId(pendingSub.id)}>
-                        إلغاء طلب الاشتراك
-                      </Button>
-                    )}
+                    <Button size="sm" variant="outline" className="rounded-xl text-red-500 border-red-200 hover:bg-red-50" onClick={() => setCancelTarget(pendingSub)}>
+                      إلغاء طلب الاشتراك
+                    </Button>
                   </div>
                 </div>
               );
@@ -577,13 +543,31 @@ function SubscriptionPageInner() {
                   const st = STATUS_LABEL[sub.status] || { label: sub.status, className: 'bg-secondary text-muted-foreground border-border' };
                   const pay = latestPayment(sub);
                   return (
-                    <div key={sub.id} className="rounded-xl border border-border bg-card px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-                      <div>
+                    <div key={sub.id} className="rounded-xl border border-border bg-card px-5 py-4 flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
                         <p className="font-bold text-foreground">{sub.package?.name || 'باقة'}</p>
                         <p className="text-xs text-muted-foreground">
+                          {sub.coach?.fullName ? `المدرب: ${sub.coach.fullName} · ` : ''}
                           {formatShortDate(sub.createdAt)}
                           {pay?.status === 'FAILED' && pay.rejectionReason ? ` · رُفض الدفع: ${pay.rejectionReason}` : ''}
                         </p>
+                        {sub.startDate && (
+                          <p className="text-xs text-muted-foreground">
+                            فترة الاشتراك: من {formatShortDate(sub.startDate)}
+                            {(sub.endDate || sub.cancelledAt) ? ` إلى ${formatShortDate(sub.endDate || sub.cancelledAt)}` : ''}
+                          </p>
+                        )}
+                        {sub.status === 'CANCELLED' && sub.cancelledByRole && (
+                          <p className="text-xs text-muted-foreground">
+                            أُلغي بواسطة: {cancelledByLabel(sub, true)}
+                            {sub.cancelledAt ? ` · ${formatShortDate(sub.cancelledAt)}` : ''}
+                          </p>
+                        )}
+                        {sub.status === 'CANCELLED' && sub.cancellationReason && (
+                          <p className="text-xs text-foreground">
+                            سبب الإلغاء: {sub.cancellationReason}
+                          </p>
+                        )}
                       </div>
                       <Badge className={cn('font-semibold', st.className)}>{st.label}</Badge>
                     </div>
@@ -594,6 +578,15 @@ function SubscriptionPageInner() {
           </>
         )}
       </div>
+
+      {/* Cancel-with-reason dialog (reason + actor recorded on the sub) */}
+      <CancelSubscriptionDialog
+        open={!!cancelTarget}
+        onOpenChange={(open) => { if (!open) setCancelTarget(null); }}
+        subscriptionId={cancelTarget?.id ?? null}
+        packageName={cancelTarget?.package?.name}
+        onCancelled={() => setReloadKey((k) => k + 1)}
+      />
 
       {/* Confirm subscribe dialog */}
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

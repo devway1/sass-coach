@@ -35,12 +35,16 @@ export default function AdminSettingsPage() {
     siteName: '',
     supportEmail: '',
     phone: '',
-    city: '',
+    address: '',
+    workingHours: '',
     description: '',
     maintenanceMode: false,
     socialInstagram: '',
     socialTwitter: '',
     socialWhatsapp: '',
+    socialFacebook: '',
+    socialYoutube: '',
+    socialLinkedin: '',
   });
   // Owner payment numbers (spec item 14) — shown to trainees at checkout.
   const [payNumbers, setPayNumbers] = useState({ vodafone: '', instapay: '' });
@@ -98,12 +102,16 @@ export default function AdminSettingsPage() {
             siteName: str(obj.siteName ?? obj.platformName ?? obj.name),
             supportEmail: str(obj.supportEmail ?? obj.email ?? obj.contactEmail),
             phone: str(obj.phone ?? obj.contactPhone),
-            city: str(obj.city),
+            address: str(obj.address ?? obj.city),
+            workingHours: str(obj.workingHours),
             description: str(obj.description ?? obj.platformDescription),
             maintenanceMode: obj.maintenanceMode === true || obj.maintenanceMode === 'true',
             socialInstagram: str(obj.socialInstagram),
             socialTwitter: str(obj.socialTwitter),
             socialWhatsapp: str(obj.socialWhatsapp),
+            socialFacebook: str(obj.socialFacebook),
+            socialYoutube: str(obj.socialYoutube),
+            socialLinkedin: str(obj.socialLinkedin),
           });
           setPayNumbers({
             vodafone: str(obj.payment_vodafone_number),
@@ -265,12 +273,16 @@ export default function AdminSettingsPage() {
         platformName: general.siteName,
         supportEmail: general.supportEmail,
         phone: general.phone,
-        city: general.city,
+        address: general.address,
+        workingHours: general.workingHours,
         description: general.description,
         maintenanceMode: general.maintenanceMode,
         socialInstagram: general.socialInstagram,
         socialTwitter: general.socialTwitter,
         socialWhatsapp: general.socialWhatsapp,
+        socialFacebook: general.socialFacebook,
+        socialYoutube: general.socialYoutube,
+        socialLinkedin: general.socialLinkedin,
       });
       toast.success('تم حفظ الإعدادات بنجاح');
     } catch (e) {
@@ -344,9 +356,15 @@ export default function AdminSettingsPage() {
                   <Input value={general.phone} onChange={(e) => setGeneral({ ...general, phone: e.target.value })} className="rounded-lg" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">المدينة</Label>
-                  <Input value={general.city} onChange={(e) => setGeneral({ ...general, city: e.target.value })} className="rounded-lg" />
+                  <Label className="text-sm font-medium">العنوان</Label>
+                  <Input value={general.address} onChange={(e) => setGeneral({ ...general, address: e.target.value })} placeholder="مثال: الدقهلية، المنصورة" className="rounded-lg" />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">ساعات العمل</Label>
+                <Input value={general.workingHours} onChange={(e) => setGeneral({ ...general, workingHours: e.target.value })} placeholder="مثال: الأحد - الجمعة: 9 صباحاً - 10 مساءً" className="rounded-lg" />
+                <p className="text-xs text-muted-foreground">تظهر في صفحة «تواصل معنا» — لو فضيتها مش هتظهر هناك خالص.</p>
               </div>
 
               <div className="space-y-2">
@@ -374,7 +392,20 @@ export default function AdminSettingsPage() {
                   <Label className="text-sm font-medium">رابط واتساب</Label>
                   <Input dir="ltr" value={general.socialWhatsapp} onChange={(e) => setGeneral({ ...general, socialWhatsapp: e.target.value })} placeholder="https://wa.me/… أو الرقم" className="rounded-lg" />
                 </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">رابط فيسبوك</Label>
+                  <Input dir="ltr" value={general.socialFacebook} onChange={(e) => setGeneral({ ...general, socialFacebook: e.target.value })} placeholder="https://facebook.com/…" className="rounded-lg" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">رابط يوتيوب</Label>
+                  <Input dir="ltr" value={general.socialYoutube} onChange={(e) => setGeneral({ ...general, socialYoutube: e.target.value })} placeholder="https://youtube.com/@…" className="rounded-lg" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">رابط لينكدإن</Label>
+                  <Input dir="ltr" value={general.socialLinkedin} onChange={(e) => setGeneral({ ...general, socialLinkedin: e.target.value })} placeholder="https://linkedin.com/…" className="rounded-lg" />
+                </div>
               </div>
+              <p className="text-xs text-muted-foreground">أي قناة تسيب رابطها فاضي مش هتظهر في الموقع خالص — لا في الفوتر ولا في صفحة التواصل.</p>
 
               <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
                 <Switch checked={general.maintenanceMode} onCheckedChange={(v) => setGeneral({ ...general, maintenanceMode: v })} />

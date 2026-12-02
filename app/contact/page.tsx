@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Phone, Mail, MapPin, Clock, Send, MessageCircle, Instagram, Twitter } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, Send, MessageCircle, Instagram, Twitter, Facebook, Youtube, Linkedin } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, ApiError } from '@/lib/api';
 
@@ -17,14 +17,18 @@ interface PlatformSettings {
   supportPhone?: string;
   phone?: string;
   address?: string;
+  workingHours?: string;
   socialInstagram?: string;
   socialTwitter?: string;
   socialWhatsapp?: string;
+  socialFacebook?: string;
+  socialYoutube?: string;
+  socialLinkedin?: string;
 }
 
 /** Owner-configured social values may be full URLs or bare handles/numbers —
  *  normalize them into real links. Returns null when nothing is configured. */
-function socialHref(kind: 'instagram' | 'twitter' | 'whatsapp', raw?: string | null, fallbackPhone?: string): string | null {
+function socialHref(kind: 'instagram' | 'twitter' | 'whatsapp' | 'facebook' | 'youtube' | 'linkedin', raw?: string | null, fallbackPhone?: string): string | null {
   const v = (raw || '').trim();
   if (kind === 'whatsapp') {
     if (v.startsWith('http')) return v;
@@ -34,15 +38,14 @@ function socialHref(kind: 'instagram' | 'twitter' | 'whatsapp', raw?: string | n
   if (!v) return null;
   if (v.startsWith('http')) return v;
   const handle = v.replace(/^@/, '');
-  return kind === 'instagram' ? `https://instagram.com/${handle}` : `https://x.com/${handle}`;
+  switch (kind) {
+    case 'instagram': return `https://instagram.com/${handle}`;
+    case 'twitter': return `https://x.com/${handle}`;
+    case 'facebook': return `https://facebook.com/${handle}`;
+    case 'youtube': return `https://youtube.com/@${handle}`;
+    case 'linkedin': return `https://linkedin.com/in/${handle}`;
+  }
 }
-
-// Real contact details from the platform settings (GET /settings, public).
-const FALLBACK_CONTACT = {
-  phone: '+966500000000',
-  email: 'support@sass-coach.com',
-  address: 'الرياض، المملكة العربية السعودية',
-};
 
 export default function ContactPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -62,14 +65,17 @@ export default function ContactPage() {
     return () => { cancelled = true; };
   }, []);
 
-  const phoneValue = settings?.supportPhone || settings?.phone || FALLBACK_CONTACT.phone;
-  const emailValue = settings?.supportEmail || FALLBACK_CONTACT.email;
+  // EVERYTHING on this page comes from the owner's dashboard settings —
+  // the single source of truth. Nothing is hardcoded: a value the owner
+  // hasn't set (phone, email, address, working hours) is not shown at all.
+  const phoneValue = settings?.supportPhone || settings?.phone || '';
+  const emailValue = settings?.supportEmail || '';
   const contactInfo = [
-    { icon: Phone, label: 'الهاتف', value: phoneValue, dir: 'ltr', href: `tel:${phoneValue.replace(/[\s()-]/g, '')}` },
-    { icon: Mail, label: 'البريد الإلكتروني', value: emailValue, dir: 'ltr', href: `mailto:${emailValue}` },
-    { icon: MapPin, label: 'الموقع', value: settings?.address || FALLBACK_CONTACT.address },
-    { icon: Clock, label: 'ساعات العمل', value: 'الأحد - الجمعة: 9 صباحاً - 10 مساءً' },
-  ];
+    phoneValue ? { icon: Phone, label: 'الهاتف', value: phoneValue, dir: 'ltr', href: `tel:${phoneValue.replace(/[\s()-]/g, '')}` } : null,
+    emailValue ? { icon: Mail, label: 'البريد الإلكتروني', value: emailValue, dir: 'ltr', href: `mailto:${emailValue}` } : null,
+    settings?.address ? { icon: MapPin, label: 'الموقع', value: settings.address } : null,
+    settings?.workingHours ? { icon: Clock, label: 'ساعات العمل', value: settings.workingHours } : null,
+  ].filter(Boolean) as any[];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,10 +156,13 @@ export default function ContactPage() {
                   WhatsApp falls back to the configured support phone via wa.me.
                   Networks the owner hasn't configured are not rendered as dead buttons. */}
               {(() => {
-                const phone = settings?.supportPhone || settings?.phone || FALLBACK_CONTACT.phone;
+                const phone = settings?.supportPhone || settings?.phone || '';
                 const socials = [
+                  { icon: Facebook, label: 'Facebook', color: 'hover:bg-blue-600', href: socialHref('facebook', settings?.socialFacebook) },
                   { icon: Instagram, label: 'Instagram', color: 'hover:bg-pink-500', href: socialHref('instagram', settings?.socialInstagram) },
                   { icon: Twitter, label: 'Twitter', color: 'hover:bg-sky-500', href: socialHref('twitter', settings?.socialTwitter) },
+                  { icon: Youtube, label: 'YouTube', color: 'hover:bg-red-600', href: socialHref('youtube', settings?.socialYoutube) },
+                  { icon: Linkedin, label: 'LinkedIn', color: 'hover:bg-blue-700', href: socialHref('linkedin', settings?.socialLinkedin) },
                   { icon: MessageCircle, label: 'WhatsApp', color: 'hover:bg-green-500', href: socialHref('whatsapp', settings?.socialWhatsapp, phone) },
                 ].filter((s) => !!s.href);
                 if (socials.length === 0) return null;
@@ -229,7 +238,7 @@ export default function ContactPage() {
                         type="tel"
                         value={form.phone}
                         onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                        placeholder="+966 500 000 000"
+                        placeholder="01xxxxxxxxx"
                         className="h-11"
                         dir="ltr"
                       />

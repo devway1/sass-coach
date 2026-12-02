@@ -20,6 +20,8 @@ import { toast } from 'sonner';
 import { api, PHOTO_TYPE_LABELS as PHOTO_LABELS, type ProgressPhoto } from '@/lib/api';
 import { FIELD_LABELS } from '@/components/dashboard/trainee-data-form';
 import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { CancelSubscriptionDialog, cancelledByLabel } from '@/components/dashboard/cancel-subscription-dialog';
+import { formatShortDate } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -99,6 +101,14 @@ export default function CoachCheckInsPage() {
   // Plan change requests («طلبات التعديل») of the selected trainee.
   const [changeRequests, setChangeRequests] = useState<any[]>([]);
   const [crLoading, setCrLoading] = useState(false);
+  // Subscription of the selected trainee («اشتراك المتدرب») — the coach sees
+  // its state here and can cancel it (reason mandatory; same endpoint and
+  // rules as the trainee's and the admin's cancel).
+  const [traineeSub, setTraineeSub] = useState<any | null>(null);
+  const [subLoading, setSubLoading] = useState(false);
+  const [subReloadKey, setSubReloadKey] = useState(0);
+  const [subCancelOpen, setSubCancelOpen] = useState(false);
+  const [myId, setMyId] = useState<string | null>(null);
   const [crDrafts, setCrDrafts] = useState<Record<string, string>>({});
   const [crSavingId, setCrSavingId] = useState<string | null>(null);
 
@@ -198,6 +208,32 @@ export default function CoachCheckInsPage() {
     })();
     return () => { cancelled = true; };
   }, [fromApi, filter]);
+
+  // Subscription of the selected trainee (current = ACTIVE, else PENDING,
+  // else the latest) + my own id for the cancel-button gate.
+  useEffect(() => {
+    if (!fromApi || filter === 'all') { setTraineeSub(null); return; }
+    let cancelled = false;
+    setSubLoading(true);
+    (async () => {
+      try {
+        const [data, me] = await Promise.all([
+          api.get<any>(`/subscriptions?search=${filter}`),
+          api.get<any>('/auth/me').catch(() => null),
+        ]);
+        if (cancelled) return;
+        setMyId((me?.user || me)?.id ?? null);
+        const items: any[] = Array.isArray(data) ? data : data?.items || [];
+        const current = items.find((s) => s.status === 'ACTIVE') || items.find((s) => s.status === 'PENDING') || items[0] || null;
+        setTraineeSub(current);
+      } catch {
+        if (!cancelled) setTraineeSub(null);
+      } finally {
+        if (!cancelled) setSubLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [fromApi, filter, subReloadKey]);
 
   const handleResolveChangeRequest = async (id: string, status: 'DONE' | 'DISMISSED') => {
     setCrSavingId(id);
@@ -517,6 +553,70 @@ export default function CoachCheckInsPage() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Subscription of the selected trainee («اشتراك المتدرب») — its
+            state, its cancellation record when cancelled, and the coach's
+            own cancel action (reason mandatory, recorded on the sub). */}
+        {fromApi && filter !== 'all' && selectedTrainee && (
+          <div className="bg-card border border-border rounded-2xl p-5">
+            <div className="flex items-center gap-2">
+              <ClipboardCheck className="w-5 h-5 text-orange-500" />
+              <h2 className="font-black text-foreground">اشتراك {selectedTrainee.fullName}</h2>
+              {traineeSub && (
+                <Badge className={
+                  traineeSub.status === 'ACTIVE'
+                    ? 'bg-green-500/[0.15] text-green-600 dark:text-green-400 border-none text-xs'
+                    : traineeSub.status === 'PENDING'
+                      ? 'bg-amber-500/[0.15] text-amber-600 dark:text-amber-400 border-none text-xs'
+                      : 'bg-red-500/[0.15] text-red-600 dark:text-red-400 border-none text-xs'
+                }>
+                  {traineeSub.status === 'ACTIVE' ? 'نشط' : traineeSub.status === 'PENDING' ? 'قيد التفعيل' : traineeSub.status === 'CANCELLED' ? 'ملغي' : 'منتهي'}
+                </Badge>
+              )}
+            </div>
+            {subLoading ? (
+              <LoadingNote />
+            ) : !traineeSub ? (
+              <p className="text-sm text-muted-foreground mt-3">لا يوجد اشتراك مسجل لهذا المتدرب.</p>
+            ) : (
+              <div className="mt-3 space-y-1.5 text-sm">
+                <p className="font-semibold text-foreground">
+                  {traineeSub.package?.name || 'باقة'}
+                  {traineeSub.coach?.fullName ? <span className="text-muted-foreground font-normal"> · المدرب: {traineeSub.coach.fullName}</span> : null}
+                </p>
+                {traineeSub.startDate && (
+                  <p className="text-xs text-muted-foreground">
+                    من {formatShortDate(traineeSub.startDate)}
+                    {(traineeSub.endDate || traineeSub.cancelledAt) ? ` إلى ${formatShortDate(traineeSub.endDate || traineeSub.cancelledAt)}` : ''}
+                  </p>
+                )}
+                {traineeSub.status === 'CANCELLED' && traineeSub.cancelledByRole && (
+                  <p className="text-xs text-muted-foreground">
+                    أُلغي بواسطة: {cancelledByLabel(traineeSub)}
+                    {traineeSub.cancelledAt ? ` · ${formatShortDate(traineeSub.cancelledAt)}` : ''}
+                  </p>
+                )}
+                {traineeSub.status === 'CANCELLED' && traineeSub.cancellationReason && (
+                  <p className="text-xs text-foreground">سبب الإلغاء: {traineeSub.cancellationReason}</p>
+                )}
+                {(traineeSub.status === 'ACTIVE' || traineeSub.status === 'PENDING') && traineeSub.coachId && traineeSub.coachId === myId && (
+                  <div className="pt-2">
+                    <Button size="sm" variant="outline" className="rounded-xl text-red-500 border-red-200 hover:bg-red-50" onClick={() => setSubCancelOpen(true)}>
+                      إلغاء الاشتراك
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+            <CancelSubscriptionDialog
+              open={subCancelOpen}
+              onOpenChange={setSubCancelOpen}
+              subscriptionId={traineeSub?.id ?? null}
+              packageName={traineeSub?.package?.name}
+              onCancelled={() => setSubReloadKey((k) => k + 1)}
+            />
           </div>
         )}
 

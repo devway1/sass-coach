@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
 import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { CancelSubscriptionDialog, cancelledByLabel } from '@/components/dashboard/cancel-subscription-dialog';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { GOAL_OPTIONS, ACTIVITY_OPTIONS, FIELD_LABELS } from '@/components/dashboard/trainee-data-form';
 import { Button } from '@/components/ui/button';
@@ -98,6 +99,7 @@ export default function AdminClientsPage() {
   const [conversationMessages, setConversationMessages] = useState<any[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [progressClient, setProgressClient] = useState<ClientRow | null>(null);
+  const [subCancelTarget, setSubCancelTarget] = useState<any | null>(null);
   const [progress, setProgress] = useState<any>(null);
   const [progressLoading, setProgressLoading] = useState(false);
 
@@ -718,13 +720,38 @@ export default function AdminClientsPage() {
               {(progress.subscriptions || []).length > 0 && (
                 <div>
                   <p className="font-semibold text-sm mb-2">الاشتراكات</p>
-                  <div className="space-y-1 text-sm">
-                    {progress.subscriptions.map((s: any) => (
-                      <div key={s.id} className="flex justify-between rounded-lg bg-secondary/30 px-3 py-1.5">
-                        <span>{s.package?.name || 'باقة'}</span>
-                        <span className="text-muted-foreground">{s.status}</span>
-                      </div>
-                    ))}
+                  <div className="space-y-2 text-sm">
+                    {progress.subscriptions.map((s: any) => {
+                      const statusAr: Record<string, string> = { ACTIVE: 'نشط', PENDING: 'قيد التفعيل', CANCELLED: 'ملغي', EXPIRED: 'منتهي' };
+                      return (
+                        <div key={s.id} className="rounded-lg bg-secondary/30 px-3 py-2 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold">{s.package?.name || 'باقة'}{s.coach?.fullName ? ` · المدرب: ${s.coach.fullName}` : ''}</span>
+                            <span className="flex items-center gap-2">
+                              <span className="text-muted-foreground">{statusAr[s.status] || s.status}</span>
+                              {(s.status === 'ACTIVE' || s.status === 'PENDING') && (
+                                <Button size="sm" variant="outline" className="h-7 rounded-lg text-red-500 border-red-200 hover:bg-red-50 text-xs" onClick={() => setSubCancelTarget(s)}>
+                                  إلغاء الاشتراك
+                                </Button>
+                              )}
+                            </span>
+                          </div>
+                          {s.startDate && (
+                            <p className="text-xs text-muted-foreground">
+                              من {formatShortDate(s.startDate)}{(s.endDate || s.cancelledAt) ? ` إلى ${formatShortDate(s.endDate || s.cancelledAt)}` : ''}
+                            </p>
+                          )}
+                          {s.status === 'CANCELLED' && s.cancelledByRole && (
+                            <p className="text-xs text-muted-foreground">
+                              أُلغي بواسطة: {cancelledByLabel(s)}{s.cancelledAt ? ` · ${formatShortDate(s.cancelledAt)}` : ''}
+                            </p>
+                          )}
+                          {s.status === 'CANCELLED' && s.cancellationReason && (
+                            <p className="text-xs">سبب الإلغاء: {s.cancellationReason}</p>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -737,6 +764,14 @@ export default function AdminClientsPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <CancelSubscriptionDialog
+        open={!!subCancelTarget}
+        onOpenChange={(o) => { if (!o) setSubCancelTarget(null); }}
+        subscriptionId={subCancelTarget?.id ?? null}
+        packageName={subCancelTarget?.package?.name}
+        onCancelled={() => { if (progressClient) openProgress(progressClient); }}
+      />
 
       <ConfirmDeleteDialog
         open={!!deleteTarget}

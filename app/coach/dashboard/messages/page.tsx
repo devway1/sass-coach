@@ -19,6 +19,9 @@ type ConvRow = {
   timestamp: string;
   unreadCount: number;
   lastSeenAt?: string;
+  /** Locked = no active subscription link with this trainee (e.g. the
+   *  subscription was cancelled). History readable; composer disabled. */
+  locked?: boolean;
 };
 
 /** «آخر ظهور» label from the trainee's lastSeenAt. */
@@ -72,6 +75,9 @@ function ConversationItem({ conversation, isSelected, onClick }: any) {
           <span className="text-xs text-muted-foreground">{conversation.timestamp}</span>
         </div>
         <p className="text-xs text-muted-foreground truncate">{conversation.lastMessage}</p>
+        {conversation.locked && (
+          <span className="inline-block mt-1 text-[10px] font-semibold text-red-600 dark:text-red-400 bg-red-500/[0.12] rounded-md px-1.5 py-0.5">محادثة مقفلة — لا يوجد اشتراك نشط</span>
+        )}
       </div>
 
       {conversation.unreadCount > 0 && (
@@ -176,6 +182,7 @@ export default function CoachMessagesPage() {
           timestamp: fmtTime(c.lastMessageAt || c.messages?.[0]?.createdAt),
           unreadCount: c.unreadCount || 0,
           lastSeenAt: c.trainee?.lastSeenAt || undefined,
+          locked: !!c.locked,
         }));
         setConversations(mapped);
         if (mapped.length > 0) {
@@ -209,12 +216,13 @@ export default function CoachMessagesPage() {
             timestamp: fmtTime(c.lastMessageAt || c.messages?.[0]?.createdAt),
             unreadCount: selectedConversation?.id === c.id ? 0 : (c.unreadCount || 0),
             lastSeenAt: c.trainee?.lastSeenAt || undefined,
+            locked: !!c.locked,
           } as ConvRow;
         }));
         setSelectedConversation((prev) => {
           if (!prev) return prev;
           const fresh = items.find((c: any) => c.id === prev.id);
-          return fresh ? { ...prev, lastSeenAt: fresh.trainee?.lastSeenAt || undefined } : prev;
+          return fresh ? { ...prev, lastSeenAt: fresh.trainee?.lastSeenAt || undefined, locked: !!fresh.locked } : prev;
         });
         if (selectedConversation) {
           const data2 = await api.get<any>(`/conversations/${selectedConversation.id}/messages`);
@@ -366,7 +374,17 @@ export default function CoachMessagesPage() {
                   )}
                 </div>
 
-                {/* Message Input */}
+                {/* Message Input — or the locked banner when the trainee's
+                    subscription link is inactive (cancelled): history stays
+                    readable, sending is disabled here and rejected by the
+                    API as a backstop. */}
+                {selectedConversation.locked ? (
+                  <div className="border-t border-border p-4 bg-secondary/30">
+                    <p className="text-sm text-muted-foreground text-center">
+                      هذه المحادثة مقفلة — لا يوجد اشتراك نشط مع هذا المتدرب حاليًا. يمكنك قراءة الرسائل السابقة فقط.
+                    </p>
+                  </div>
+                ) : (
                 <div className="border-t border-border p-4 bg-secondary/30">
                   <div className="flex items-center gap-3">
                     <input
@@ -396,6 +414,7 @@ export default function CoachMessagesPage() {
                     </Button>
                   </div>
                 </div>
+                )}
               </>
             ) : (
               <div className="flex-1 flex items-center justify-center p-8">
