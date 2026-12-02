@@ -34,7 +34,9 @@ import {
   ClipboardCheck,
   Clock,
   Dumbbell,
+  MessageSquare,
   Pencil,
+  XCircle,
   Ruler,
   Scale,
   Send,
@@ -55,6 +57,12 @@ const MEASUREMENT_LABELS: Record<string, string> = {
   hips: 'الأرداف',
   arm: 'الذراع',
   thigh: 'الفخذ',
+};
+
+const CHANGE_REQUEST_STATUS: Record<string, { label: string; className: string }> = {
+  PENDING: { label: 'قيد المراجعة', className: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' },
+  DONE: { label: 'تم التنفيذ', className: 'bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20' },
+  DISMISSED: { label: 'مرفوض', className: 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20' },
 };
 
 /** Only real URLs may render as images — bare filenames/demo placeholders are skipped. */
@@ -88,6 +96,11 @@ export default function CoachCheckInsPage() {
   const [traineeNutritionPlans, setTraineeNutritionPlans] = useState<any[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [planDeleteTarget, setPlanDeleteTarget] = useState<{ kind: 'workout' | 'nutrition'; id: string; title: string } | null>(null);
+  // Plan change requests («طلبات التعديل») of the selected trainee.
+  const [changeRequests, setChangeRequests] = useState<any[]>([]);
+  const [crLoading, setCrLoading] = useState(false);
+  const [crDrafts, setCrDrafts] = useState<Record<string, string>>({});
+  const [crSavingId, setCrSavingId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,6 +179,41 @@ export default function CoachCheckInsPage() {
     })();
     return () => { cancelled = true; };
   }, [fromApi, filter]);
+
+  // Plan change requests of the selected trainee (same selection as the plans
+  // section above) — the coach resolves them from here.
+  useEffect(() => {
+    if (!fromApi || filter === 'all') { setChangeRequests([]); return; }
+    let cancelled = false;
+    setCrLoading(true);
+    (async () => {
+      try {
+        const data = await api.get<any>(`/plan-change-requests?traineeId=${filter}`);
+        if (!cancelled) setChangeRequests(Array.isArray(data) ? data : data?.items || []);
+      } catch {
+        if (!cancelled) setChangeRequests([]);
+      } finally {
+        if (!cancelled) setCrLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [fromApi, filter]);
+
+  const handleResolveChangeRequest = async (id: string, status: 'DONE' | 'DISMISSED') => {
+    setCrSavingId(id);
+    try {
+      const updated = await api.patch<any>(`/plan-change-requests/${id}`, {
+        status,
+        coachResponse: crDrafts[id]?.trim() || undefined,
+      });
+      setChangeRequests((prev) => prev.map((r) => (r.id === id ? { ...r, ...updated } : r)));
+      toast.success(status === 'DONE' ? 'تم تنفيذ طلب التعديل' : 'تم رفض طلب التعديل');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر تحديث طلب التعديل');
+    } finally {
+      setCrSavingId(null);
+    }
+  };
 
   const handlePlanDelete = async () => {
     if (!planDeleteTarget) return;
@@ -351,7 +399,7 @@ export default function CoachCheckInsPage() {
                       </div>
                       {a.description && <p className="text-xs text-muted-foreground">{a.description}</p>}
                       {earnedAt ? (
-                        <Badge className="bg-green-500/15 text-green-600 dark:text-green-400 border border-green-500/30 font-semibold self-start">
+                        <Badge className="bg-green-500/[0.15] text-green-600 dark:text-green-400 border border-green-500/30 font-semibold self-start">
                           <CheckCircle2 className="w-3.5 h-3.5 ml-1" /> مُمنوح · {formatDate(earnedAt)}
                         </Badge>
                       ) : (
@@ -472,6 +520,87 @@ export default function CoachCheckInsPage() {
           </div>
         )}
 
+        {/* Plan change requests («طلبات التعديل») of the selected trainee —
+            the coach marks each as done or dismisses it, with an optional
+            note the trainee sees. Resolution also notifies the trainee. */}
+        {fromApi && filter !== 'all' && selectedTrainee && (
+          <div className="bg-card border border-border rounded-2xl p-5">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-orange-500" />
+              <h2 className="font-black text-foreground">طلبات تعديل {selectedTrainee.fullName}</h2>
+              {changeRequests.filter((r) => r.status === 'PENDING').length > 0 && (
+                <Badge className="bg-red-500/[0.15] text-red-600 dark:text-red-400 border-none text-xs">
+                  {changeRequests.filter((r) => r.status === 'PENDING').length} بانتظار الرد
+                </Badge>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground mt-0.5 mb-4">
+              طلبات تعديل الخطط التي أرسلها هذا المتدرب — نفّذها أو ارفضها مع ملاحظة اختيارية تصله.
+            </p>
+            {crLoading ? (
+              <LoadingNote />
+            ) : changeRequests.length === 0 ? (
+              <p className="text-sm text-muted-foreground">لا توجد طلبات تعديل من هذا المتدرب بعد.</p>
+            ) : (
+              <div className="space-y-3">
+                {changeRequests.map((r) => {
+                  const meta = CHANGE_REQUEST_STATUS[r.status] || CHANGE_REQUEST_STATUS.PENDING;
+                  return (
+                    <div key={r.id} className="border border-border rounded-xl p-3 space-y-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                          {r.planType === 'NUTRITION' ? (
+                            <Utensils className="w-4 h-4 text-orange-500" />
+                          ) : (
+                            <Dumbbell className="w-4 h-4 text-orange-500" />
+                          )}
+                          {r.planTitle || (r.planType === 'NUTRITION' ? 'الخطة الغذائية' : 'البرنامج التدريبي')}
+                        </span>
+                        <Badge variant="outline" className={meta.className}>{meta.label}</Badge>
+                        <span className="text-xs text-muted-foreground">{formatDate(r.createdAt)}</span>
+                      </div>
+                      <p className="text-sm text-foreground whitespace-pre-wrap">{r.message}</p>
+                      {r.status === 'PENDING' ? (
+                        <div className="space-y-2">
+                          <Textarea
+                            value={crDrafts[r.id] || ''}
+                            onChange={(e) => setCrDrafts((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                            rows={2}
+                            maxLength={1000}
+                            placeholder="ملاحظة للمتدرب (اختياري)..."
+                            className="rounded-xl resize-none text-sm"
+                          />
+                          <div className="flex items-center gap-2">
+                            <Button
+                              size="sm"
+                              className="bg-green-600 hover:bg-green-700 text-white rounded-lg h-8 text-xs"
+                              disabled={crSavingId === r.id}
+                              onClick={() => handleResolveChangeRequest(r.id, 'DONE')}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 ml-1" /> تم التنفيذ
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="rounded-lg h-8 text-xs text-destructive border-red-200 hover:bg-red-50 dark:border-red-500/30 dark:hover:bg-red-500/10"
+                              disabled={crSavingId === r.id}
+                              onClick={() => handleResolveChangeRequest(r.id, 'DISMISSED')}
+                            >
+                              <XCircle className="w-3.5 h-3.5 ml-1" /> رفض
+                            </Button>
+                          </div>
+                        </div>
+                      ) : r.coachResponse ? (
+                        <p className="text-xs text-muted-foreground">ردك: {r.coachResponse}</p>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         <ConfirmDeleteDialog
           open={!!planDeleteTarget}
           title={planDeleteTarget?.kind === 'workout' ? 'حذف البرنامج التدريبي' : 'حذف الخطة الغذائية'}
@@ -558,7 +687,7 @@ export default function CoachCheckInsPage() {
                     )}
                   </div>
                   {reviewed ? (
-                    <Badge className="bg-green-500/15 text-green-600 dark:text-green-400 border border-green-500/30 font-semibold">
+                    <Badge className="bg-green-500/[0.15] text-green-600 dark:text-green-400 border border-green-500/30 font-semibold">
                       <CheckCircle2 className="w-3.5 h-3.5 ml-1" /> تمت المراجعة
                     </Badge>
                   ) : (

@@ -571,7 +571,7 @@ export default function CoachTrainingProgramsPage() {
               {days.map((day, di) => (
                 <div key={di} className="border border-border rounded-2xl p-4 space-y-3 bg-secondary/20">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-bold bg-orange-500/15 text-orange-600 dark:text-orange-400 rounded-lg px-2 py-1.5 shrink-0">
+                    <span className="text-xs font-bold bg-orange-500/[0.15] text-orange-600 dark:text-orange-400 rounded-lg px-2 py-1.5 shrink-0">
                       اليوم {di + 1}
                     </span>
                     <Input

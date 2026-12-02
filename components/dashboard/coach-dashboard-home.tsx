@@ -49,6 +49,15 @@ type PendingReview = {
   createdAt: string;
 };
 
+type PendingChangeRequest = {
+  id: string;
+  traineeId: string;
+  traineeName: string;
+  planType: string;
+  planTitle: string | null;
+  createdAt: string;
+};
+
 type Analytics = { traineesCount: number; workoutPlans: number; nutritionPlans: number; checkInsCount: number };
 type MonthlyRevenue = { month: string; revenue: number; payments: number };
 
@@ -88,6 +97,7 @@ export function CoachDashboardHome() {
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [monthlySeries, setMonthlySeries] = useState<MonthlyRevenue[] | null>(null);
   const [pendingReviews, setPendingReviews] = useState<PendingReview[]>([]);
+  const [pendingChangeRequests, setPendingChangeRequests] = useState<PendingChangeRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -169,6 +179,22 @@ export function CoachDashboardHome() {
         );
       }
     } catch { /* chart stays in its empty state */ }
+
+    // Pending plan change requests («طلبات تعديل») across his trainees.
+    try {
+      const rows = await api.get<any>('/plan-change-requests?status=PENDING');
+      const list = Array.isArray(rows) ? rows : rows?.items || [];
+      setPendingChangeRequests(
+        list.map((r: any) => ({
+          id: r.id,
+          traineeId: r.traineeId,
+          traineeName: r.trainee?.fullName || 'متدرب',
+          planType: r.planType,
+          planTitle: r.planTitle ?? null,
+          createdAt: r.createdAt,
+        }))
+      );
+    } catch { /* widget stays in its empty state */ }
 
     setLoading(false);
   }, []);
@@ -264,7 +290,7 @@ export function CoachDashboardHome() {
             <Bell className="w-5 h-5 text-orange-500" />
             متابعات بانتظار المراجعة
             {pendingReviews.length > 0 && (
-              <Badge className="bg-red-500/15 text-red-600 dark:text-red-400 border-none text-xs">{pendingReviews.length}</Badge>
+              <Badge className="bg-red-500/[0.15] text-red-600 dark:text-red-400 border-none text-xs">{pendingReviews.length}</Badge>
             )}
           </h3>
           <div className="space-y-3">
@@ -288,6 +314,41 @@ export function CoachDashboardHome() {
               ))
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Pending plan change requests — deep-links into the trainee's review page */}
+      <div className="dashboard-section">
+        <h3 className="font-bold text-foreground mb-4 flex items-center gap-2">
+          <Bell className="w-5 h-5 text-orange-500" />
+          طلبات تعديل بانتظار الرد
+          {pendingChangeRequests.length > 0 && (
+            <Badge className="bg-red-500/[0.15] text-red-600 dark:text-red-400 border-none text-xs">{pendingChangeRequests.length}</Badge>
+          )}
+        </h3>
+        <div className="space-y-3">
+          {loading ? (
+            <p className="text-sm text-muted-foreground">جاري التحميل...</p>
+          ) : pendingChangeRequests.length === 0 ? (
+            <p className="text-sm text-muted-foreground">لا توجد طلبات تعديل بانتظار الرد.</p>
+          ) : (
+            pendingChangeRequests.slice(0, 6).map((r) => (
+              <Link
+                key={r.id}
+                href={`/coach/dashboard/check-ins?traineeId=${r.traineeId}`}
+                className="flex items-start gap-3 p-3 rounded-xl border bg-secondary/50 border-border hover:bg-secondary transition-colors"
+              >
+                <div className="w-2 h-2 rounded-full mt-1.5 shrink-0 bg-orange-500" />
+                <div className="min-w-0">
+                  <p className="text-sm text-foreground">
+                    طلب تعديل {r.planType === 'NUTRITION' ? 'خطة غذائية' : 'برنامج تدريبي'} — {r.traineeName}
+                    {r.planTitle ? ` · ${r.planTitle}` : ''}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{fmtDate(r.createdAt)}</p>
+                </div>
+              </Link>
+            ))
+          )}
         </div>
       </div>
 
@@ -326,7 +387,7 @@ export function CoachDashboardHome() {
                           <img src={client.avatar} alt={client.name} className="w-full h-full object-cover" />
                         </div>
                       ) : (
-                        <div className="w-9 h-9 rounded-xl shrink-0 bg-orange-500/15 text-orange-600 dark:text-orange-400 flex items-center justify-center font-bold text-sm">
+                        <div className="w-9 h-9 rounded-xl shrink-0 bg-orange-500/[0.15] text-orange-600 dark:text-orange-400 flex items-center justify-center font-bold text-sm">
                           {client.name.charAt(0)}
                         </div>
                       )}

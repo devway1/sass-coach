@@ -246,7 +246,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
               <NotificationsBell />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button aria-label="قائمة الحساب" className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all bg-orange-500/15 text-orange-500 font-bold text-sm flex items-center justify-center">
+                  <button aria-label="قائمة الحساب" className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-border hover:ring-orange-300 transition-all bg-orange-500/[0.15] text-orange-500 font-bold text-sm flex items-center justify-center">
                     {user?.avatar_url ? (
                       <img src={user.avatar_url} alt={user.full_name || 'المدرب'} className="w-full h-full object-cover" />
                     ) : (

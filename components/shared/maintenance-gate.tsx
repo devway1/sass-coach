@@ -38,7 +38,7 @@ export function MaintenanceGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background px-4">
         <div className="text-center max-w-md space-y-4">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-orange-500/15 flex items-center justify-center">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-orange-500/[0.15] flex items-center justify-center">
             <Wrench className="w-8 h-8 text-orange-500" />
           </div>
           <h1 className="text-2xl font-black text-foreground">المنصة في وضع الصيانة</h1>

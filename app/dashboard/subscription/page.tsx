@@ -78,7 +78,7 @@ function CoachSelectCard({ coach, selected, onSelect }: { coach: any; selected: 
   return (
     <div className={cn('rounded-2xl border p-4 space-y-3 bg-card transition-all', selected ? 'border-orange-500 ring-1 ring-orange-500' : 'border-border', !accepting && 'opacity-60')}>
       <div className="flex items-center gap-3">
-        <div className="w-12 h-12 rounded-xl overflow-hidden bg-orange-500/15 flex items-center justify-center shrink-0">
+        <div className="w-12 h-12 rounded-xl overflow-hidden bg-orange-500/[0.15] flex items-center justify-center shrink-0">
           {coach.avatarUrl ? <img src={coach.avatarUrl} alt={coach.fullName} className="w-full h-full object-cover" /> : <span className="font-black text-orange-500">{(coach.fullName || '؟').charAt(0)}</span>}
         </div>
         <div className="min-w-0">

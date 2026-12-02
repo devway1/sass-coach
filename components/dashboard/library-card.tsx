@@ -142,7 +142,7 @@ export function LibraryExerciseCard({
           {muscleLabel(ex.muscleGroup)}
         </span>
         {ex.isActive === false && (
-          <Badge className="absolute top-2 right-2 text-[11px] bg-red-500/85 text-white pointer-events-none">معطّل</Badge>
+          <Badge className="absolute top-2 right-2 text-[11px] bg-red-500/[0.85] text-white pointer-events-none">معطّل</Badge>
         )}
       </div>
 

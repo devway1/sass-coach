@@ -59,7 +59,7 @@ export default function CoachDetailsPage() {
         {!loading && !error && coach && (
           <>
             <div className="bg-card border border-border rounded-2xl p-6 flex flex-col sm:flex-row items-center gap-6">
-              <div className="w-24 h-24 rounded-2xl overflow-hidden bg-orange-500/15 flex items-center justify-center shrink-0">
+              <div className="w-24 h-24 rounded-2xl overflow-hidden bg-orange-500/[0.15] flex items-center justify-center shrink-0">
                 {coach.avatarUrl ? (
                   <img src={coach.avatarUrl} alt={coach.fullName} className="w-full h-full object-cover" />
                 ) : (

@@ -118,7 +118,7 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
                     'px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200',
                     pathname === link.href
                       ? overHero
-                        ? 'text-white bg-white/15'
+                        ? 'text-white bg-white/[0.15]'
                         : 'text-primary bg-accent'
                       : overHero
                         ? 'text-white/75 hover:text-white hover:bg-white/10'

@@ -165,7 +165,7 @@ export default function CoachSettingsPage() {
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         {items.map((item) => (
-          <span key={item} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-500/15 text-orange-700 dark:text-orange-400 rounded-lg text-sm font-medium">
+          <span key={item} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-500/[0.15] text-orange-700 dark:text-orange-400 rounded-lg text-sm font-medium">
             {item}
             <button
               type="button"
