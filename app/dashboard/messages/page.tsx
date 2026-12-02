@@ -251,9 +251,8 @@ export default function MessagesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
-  // Live-ish refresh: poll the conversation list + the open thread every
-  // 5 seconds so new messages and the partner's «آخر ظهور» stay current
-  // without a manual reload (no sockets in this stack).
+  // Conversation-list refresh (previews, unread counts, lock state and
+  // the partner's «آخر ظهور»): every 5 seconds — not latency-critical.
   useEffect(() => {
     if (!fromApi || !meId) return;
     const tick = async () => {
@@ -278,19 +277,34 @@ export default function MessagesPage() {
             } as ConvRow;
           }));
         }
-        if (selectedId) {
-          const data = await api.get<any>(`/conversations/${selectedId}/messages`);
-          const list = Array.isArray(data) ? data : data?.messages || [];
-          setMsgs((prev) => {
-            const mapped = mapMessages(list, meId, undefined);
-            // Keep locally-rendered avatars stable; only replace when changed.
-            return JSON.stringify(mapped.map((m) => m.id)) === JSON.stringify(prev.map((m) => m.id)) ? prev : mapped;
-          });
-        }
       } catch { /* silent — next tick retries */ }
     };
     const iv = setInterval(tick, 5000);
     return () => clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromApi, meId, selectedId]);
+
+  // Open-thread refresh: every 2 seconds, so a message from the other
+  // side lands well inside the 5-second delivery ceiling (worst case =
+  // the 2s poll phase + one round trip). Returning to the tab refreshes
+  // immediately instead of waiting for the next tick.
+  useEffect(() => {
+    if (!fromApi || !meId || !selectedId) return;
+    const tick = async () => {
+      try {
+        const data = await api.get<any>(`/conversations/${selectedId}/messages`);
+        const list = Array.isArray(data) ? data : data?.messages || [];
+        setMsgs((prev) => {
+          const mapped = mapMessages(list, meId, undefined);
+          // Keep locally-rendered avatars stable; only replace when changed.
+          return JSON.stringify(mapped.map((m) => m.id)) === JSON.stringify(prev.map((m) => m.id)) ? prev : mapped;
+        });
+      } catch { /* silent — next tick retries */ }
+    };
+    const iv = setInterval(tick, 2000);
+    const onVisible = () => { if (document.visibilityState === 'visible') void tick(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onVisible); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromApi, meId, selectedId]);
 

@@ -199,7 +199,8 @@ export default function CoachMessagesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Poll every 5s: conversation list (incl. trainee «آخر ظهور») + open thread.
+  // Conversation-list refresh (previews, unread counts, lock state and
+  // the trainee's «آخر ظهور»): every 5 seconds — not latency-critical.
   useEffect(() => {
     if (!myId) return;
     const tick = async () => {
@@ -224,18 +225,34 @@ export default function CoachMessagesPage() {
           const fresh = items.find((c: any) => c.id === prev.id);
           return fresh ? { ...prev, lastSeenAt: fresh.trainee?.lastSeenAt || undefined, locked: !!fresh.locked } : prev;
         });
-        if (selectedConversation) {
-          const data2 = await api.get<any>(`/conversations/${selectedConversation.id}/messages`);
-          const list = Array.isArray(data2) ? data2 : data2?.messages || [];
-          setChatMessages((prev) => {
-            const mapped = list.map((m: any) => mapMessage(m, myId));
-            return JSON.stringify(mapped.map((m: MsgRow) => m.id)) === JSON.stringify(prev.map((m) => m.id)) ? prev : mapped;
-          });
-        }
       } catch { /* silent — next tick retries */ }
     };
     const iv = setInterval(tick, 5000);
     return () => clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myId, selectedConversation?.id]);
+
+  // Open-thread refresh: every 2 seconds, so a message from the trainee
+  // lands well inside the 5-second delivery ceiling (worst case = the
+  // 2s poll phase + one round trip). Returning to the tab refreshes
+  // immediately instead of waiting for the next tick.
+  useEffect(() => {
+    const convId = selectedConversation?.id;
+    if (!myId || !convId) return;
+    const tick = async () => {
+      try {
+        const data2 = await api.get<any>(`/conversations/${convId}/messages`);
+        const list = Array.isArray(data2) ? data2 : data2?.messages || [];
+        setChatMessages((prev) => {
+          const mapped = list.map((m: any) => mapMessage(m, myId));
+          return JSON.stringify(mapped.map((m: MsgRow) => m.id)) === JSON.stringify(prev.map((m: MsgRow) => m.id)) ? prev : mapped;
+        });
+      } catch { /* silent — next tick retries */ }
+    };
+    const iv = setInterval(tick, 2000);
+    const onVisible = () => { if (document.visibilityState === 'visible') void tick(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onVisible); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myId, selectedConversation?.id]);
 
