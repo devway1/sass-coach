@@ -604,9 +604,9 @@ export default function AdminCoachesPage() {
               <Label>سنوات الخبرة</Label>
               <Input type="number" value={editForm.experienceYears ?? 0} onChange={(e) => setEditForm({ ...editForm, experienceYears: e.target.value })} className="rounded-lg" />
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-              <Label>يقبل عملاء جدد</Label>
+            <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
               <Switch checked={!!editForm.isAcceptingClients} onCheckedChange={(v) => setEditForm({ ...editForm, isAcceptingClients: v })} />
+              <Label className="flex-1">يقبل عملاء جدد</Label>
             </div>
             <div className="flex gap-3 pt-2">
               <Button onClick={saveEdit} disabled={editSaving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">{editSaving ? 'جاري الحفظ...' : 'حفظ التعديلات'}</Button>

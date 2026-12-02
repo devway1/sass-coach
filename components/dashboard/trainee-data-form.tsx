@@ -242,12 +242,12 @@ export function TraineeDataForm({ onSaved }: Props) {
       {/* Training */}
       <div className="space-y-4">
         <h3 className="font-bold text-foreground flex items-center gap-2"><Dumbbell className="w-4 h-4 text-orange-500" /> التدريب</h3>
-        <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-          <div>
+        <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+          <Switch checked={!!form.currentlyTraining} onCheckedChange={(v) => set('currentlyTraining', v)} />
+          <div className="flex-1">
             <p className="font-medium text-foreground">هل تتدرب حالياً؟</p>
             <p className="text-xs text-muted-foreground mt-1">أخبر مدربك إن كنت نشطاً تدريبياً الآن</p>
           </div>
-          <Switch checked={!!form.currentlyTraining} onCheckedChange={(v) => set('currentlyTraining', v)} />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {numberField('trainingYears', 'سنوات التدريب')}

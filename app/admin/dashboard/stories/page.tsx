@@ -369,13 +369,13 @@ export default function AdminStoriesPage() {
               <Label>نص القصة</Label>
               <textarea rows={5} value={storyForm.story} onChange={(e) => setStoryForm({ ...storyForm, story: e.target.value })} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm leading-relaxed" />
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-              <Label>منشورة في الموقع</Label>
+            <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
               <Switch checked={storyForm.isPublished} onCheckedChange={(v) => setStoryForm({ ...storyForm, isPublished: v })} />
+              <Label className="flex-1">منشورة في الموقع</Label>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-              <Label>قصة مميزة ⭐</Label>
+            <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
               <Switch checked={storyForm.isFeatured} onCheckedChange={(v) => setStoryForm({ ...storyForm, isFeatured: v })} />
+              <Label className="flex-1">قصة مميزة ⭐</Label>
             </div>
             <div className="flex gap-3 pt-2">
               <Button onClick={saveStory} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">حفظ القصة</Button>

@@ -634,9 +634,9 @@ export default function AdminClientsPage() {
               <Label>المعدات المتاحة (افصل بفاصلة)</Label>
               <Input value={editEquipment} onChange={(e) => setEditEquipment(e.target.value)} className="rounded-lg" />
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-              <Label>هل تتدرب حالياً</Label>
+            <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
               <Switch checked={!!editForm.currentlyTraining} onCheckedChange={(v) => setF('currentlyTraining', v)} />
+              <Label className="flex-1">هل تتدرب حالياً</Label>
             </div>
           </div>
           <div className="flex gap-3 pt-2">

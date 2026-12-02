@@ -407,16 +407,16 @@ export default function AdminPackagesPage() {
                     className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
                   />
                 </div>
-                <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                  <Label>باقة مميزة (الأكثر شهرة)</Label>
+                <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
                   <Switch checked={formData.isPopular} onCheckedChange={(v) => setFormData({ ...formData, isPopular: v })} />
+                  <Label className="flex-1">باقة مميزة (الأكثر شهرة)</Label>
                 </div>
-                <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                  <div>
+                <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
+                  <Switch checked={formData.weeklyFollowUp} onCheckedChange={(v) => setFormData({ ...formData, weeklyFollowUp: v })} />
+                  <div className="flex-1">
                     <Label>المتابعة الأسبوعية</Label>
                     <p className="text-[11px] text-muted-foreground mt-0.5">تسمح للمشتركين بتسجيل متابعة كل أسبوع</p>
                   </div>
-                  <Switch checked={formData.weeklyFollowUp} onCheckedChange={(v) => setFormData({ ...formData, weeklyFollowUp: v })} />
                 </div>
                 <div className="flex gap-3 pt-4">
                   <Button
@@ -527,16 +527,16 @@ export default function AdminPackagesPage() {
               </div>
 
               {/* Weekly follow-up toggle */}
-              <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30 mb-4">
-                <div>
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-secondary/30 mb-4">
+                <Switch
+                    checked={pkg.features.includes('weeklyFollowUp')}
+                    onCheckedChange={() => handleToggleWeeklyFollowUp(pkg)}
+                    aria-label="تفعيل المتابعة الأسبوعية"
+                  />
+                <div className="flex-1">
                   <p className="text-sm font-semibold text-foreground">المتابعة الأسبوعية</p>
                   <p className="text-[11px] text-muted-foreground">تسمح للمشتركين بتسجيل متابعة كل أسبوع</p>
                 </div>
-                <Switch
-                  checked={pkg.features.includes('weeklyFollowUp')}
-                  onCheckedChange={() => handleToggleWeeklyFollowUp(pkg)}
-                  aria-label="تفعيل المتابعة الأسبوعية"
-                />
               </div>
 
               {/* Stats */}
@@ -649,16 +649,16 @@ export default function AdminPackagesPage() {
               <Label>المزايا (ميزة في كل سطر)</Label>
               <textarea rows={5} value={editForm.featuresText} onChange={(e) => setEditForm({ ...editForm, featuresText: e.target.value })} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-              <Label>باقة مميزة (الأكثر شهرة)</Label>
+            <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
               <Switch checked={editForm.isPopular} onCheckedChange={(v) => setEditForm({ ...editForm, isPopular: v })} />
+              <Label className="flex-1">باقة مميزة (الأكثر شهرة)</Label>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-              <div>
+            <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
+              <Switch checked={editForm.weeklyFollowUp} onCheckedChange={(v) => setEditForm({ ...editForm, weeklyFollowUp: v })} />
+              <div className="flex-1">
                 <Label>المتابعة الأسبوعية</Label>
                 <p className="text-[11px] text-muted-foreground mt-0.5">تسمح للمشتركين بتسجيل متابعة كل أسبوع — تُحفظ مع باقي التعديلات</p>
               </div>
-              <Switch checked={editForm.weeklyFollowUp} onCheckedChange={(v) => setEditForm({ ...editForm, weeklyFollowUp: v })} />
             </div>
             <div className="flex gap-3 pt-2">
               <Button onClick={saveEdit} disabled={editSaving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">{editSaving ? 'جاري الحفظ...' : 'حفظ التعديلات'}</Button>
@@ -733,9 +733,9 @@ export default function AdminPackagesPage() {
               <Label>تاريخ الانتهاء (اختياري)</Label>
               <Input type="date" value={couponForm.expiresAt} onChange={(e) => setCouponForm({ ...couponForm, expiresAt: e.target.value })} className="rounded-lg" />
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-              <Label>الكوبون مفعّل</Label>
+            <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
               <Switch checked={couponForm.isActive} onCheckedChange={(v) => setCouponForm({ ...couponForm, isActive: v })} />
+              <Label className="flex-1">الكوبون مفعّل</Label>
             </div>
             <div className="flex gap-3 pt-2">
               <Button onClick={saveCoupon} disabled={couponSaving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">{couponSaving ? 'جاري الحفظ...' : 'حفظ الكوبون'}</Button>

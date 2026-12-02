@@ -350,12 +350,12 @@ export default function AdminSettingsPage() {
                 />
               </div>
 
-              <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                <div>
+              <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                <Switch checked={general.maintenanceMode} onCheckedChange={(v) => setGeneral({ ...general, maintenanceMode: v })} />
+                <div className="flex-1">
                   <p className="font-medium text-foreground">وضع الصيانة</p>
                   <p className="text-xs text-muted-foreground mt-1">عند التفعيل تظهر شاشة صيانة للزوار وتُرفض طلبات المتدربين والمدربين — المدراء فقط يعملون بشكل طبيعي</p>
                 </div>
-                <Switch checked={general.maintenanceMode} onCheckedChange={(v) => setGeneral({ ...general, maintenanceMode: v })} />
               </div>
 
               <Button onClick={handleSaveGeneral} disabled={saving || loading || !loaded} className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
@@ -373,37 +373,37 @@ export default function AdminSettingsPage() {
               </h2>
 
               <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
+                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                  <Switch
+                      checked={userSettings.registrationEnabled}
+                      onCheckedChange={(v) => persistToggle('registrationEnabled', v, (nv) => setUserSettings((p) => ({ ...p, registrationEnabled: nv })))}
+                    />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">السماح بتسجيل عملاء جدد</p>
                     <p className="text-xs text-muted-foreground mt-1">عند الإيقاف يُرفض إنشاء أي حساب جديد من صفحة التسجيل العامة فوراً</p>
                   </div>
-                  <Switch
-                    checked={userSettings.registrationEnabled}
-                    onCheckedChange={(v) => persistToggle('registrationEnabled', v, (nv) => setUserSettings((p) => ({ ...p, registrationEnabled: nv })))}
-                  />
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
+                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                  <Switch
+                      checked={userSettings.emailVerificationRequired}
+                      onCheckedChange={(v) => persistToggle('emailVerificationRequired', v, (nv) => setUserSettings((p) => ({ ...p, emailVerificationRequired: nv })))}
+                    />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">طلب تأكيد البريد الإلكتروني</p>
                     <p className="text-xs text-muted-foreground mt-1">عند التفعيل لا يستطيع الحساب الجديد تسجيل الدخول قبل تأكيد بريده من رابط يُرسل إليه — الحسابات الحالية لا تتأثر</p>
                   </div>
-                  <Switch
-                    checked={userSettings.emailVerificationRequired}
-                    onCheckedChange={(v) => persistToggle('emailVerificationRequired', v, (nv) => setUserSettings((p) => ({ ...p, emailVerificationRequired: nv })))}
-                  />
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
+                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                  <Switch
+                      checked={userSettings.coachCreationEnabled}
+                      onCheckedChange={(v) => persistToggle('coachCreationEnabled', v, (nv) => setUserSettings((p) => ({ ...p, coachCreationEnabled: nv })))}
+                    />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">السماح بإضافة مدربين جدد</p>
                     <p className="text-xs text-muted-foreground mt-1">عند الإيقاف لا يمكن إنشاء حسابات مدربين جديدة من لوحة التحكم</p>
                   </div>
-                  <Switch
-                    checked={userSettings.coachCreationEnabled}
-                    onCheckedChange={(v) => persistToggle('coachCreationEnabled', v, (nv) => setUserSettings((p) => ({ ...p, coachCreationEnabled: nv })))}
-                  />
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">تُحفظ هذه الإعدادات لحظياً عند التبديل وتُطبق في الخادم مباشرة.</p>
@@ -516,37 +516,37 @@ export default function AdminSettingsPage() {
               </h2>
 
               <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
+                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                  <Switch
+                      checked={security.adminTwoFactor}
+                      onCheckedChange={(v) => persistToggle('adminTwoFactor', v, (nv) => setSecurity((p) => ({ ...p, adminTwoFactor: nv })))}
+                    />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">مصادقة ثنائية للمدراء</p>
                     <p className="text-xs text-muted-foreground mt-1">عند التفعيل يُطلب من حسابات المدراء رمز تحقق من 6 أرقام يُرسل إلى بريدهم عند كل تسجيل دخول</p>
                   </div>
-                  <Switch
-                    checked={security.adminTwoFactor}
-                    onCheckedChange={(v) => persistToggle('adminTwoFactor', v, (nv) => setSecurity((p) => ({ ...p, adminTwoFactor: nv })))}
-                  />
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
+                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                  <Switch
+                      checked={security.activityLogging}
+                      onCheckedChange={(v) => persistToggle('activityLogging', v, (nv) => setSecurity((p) => ({ ...p, activityLogging: nv })))}
+                    />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">تسجيل الأنشطة</p>
                     <p className="text-xs text-muted-foreground mt-1">يسجل تسجيلات الدخول وتعديلات الإعدادات وإدارة المستخدمين وتأكيد/رفض المدفوعات — آخر الأنشطة بالأسفل</p>
                   </div>
-                  <Switch
-                    checked={security.activityLogging}
-                    onCheckedChange={(v) => persistToggle('activityLogging', v, (nv) => setSecurity((p) => ({ ...p, activityLogging: nv })))}
-                  />
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
+                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                  <Switch
+                      checked={security.dataEncryption}
+                      onCheckedChange={(v) => persistToggle('dataEncryption', v, (nv) => setSecurity((p) => ({ ...p, dataEncryption: nv })))}
+                    />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">تشفير البيانات الصحية</p>
                     <p className="text-xs text-muted-foreground mt-1">يُشفّر الحقول الصحية النصية للمتدربين (أمراض مزمنة، إصابات، عمليات، أدوية، حساسية طعام) بـ AES-256 قبل حفظها في قاعدة البيانات</p>
                   </div>
-                  <Switch
-                    checked={security.dataEncryption}
-                    onCheckedChange={(v) => persistToggle('dataEncryption', v, (nv) => setSecurity((p) => ({ ...p, dataEncryption: nv })))}
-                  />
                 </div>
               </div>
 

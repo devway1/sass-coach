@@ -319,16 +319,16 @@ export default function SettingsPage() {
               </p>
 
               {NOTIF_ITEMS.map((item) => (
-                <div key={item.key} className="flex items-center justify-between p-4 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors">
-                  <div>
+                <div key={item.key} className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors">
+                  <Switch
+                      checked={notifications[item.key]}
+                      disabled={prefsSaving}
+                      onCheckedChange={(value) => handleNotificationChange(item.key, value)}
+                    />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">{item.label}</p>
                     <p className="text-xs text-muted-foreground mt-1">{item.description}</p>
                   </div>
-                  <Switch
-                    checked={notifications[item.key]}
-                    disabled={prefsSaving}
-                    onCheckedChange={(value) => handleNotificationChange(item.key, value)}
-                  />
                 </div>
               ))}
             </div>

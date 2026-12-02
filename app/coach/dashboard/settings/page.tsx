@@ -321,12 +321,12 @@ export default function CoachSettingsPage() {
                     className="rounded-lg"
                   />
                 </div>
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30 self-end">
-                  <div>
+                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30 self-end">
+                  <Switch checked={isAcceptingClients} onCheckedChange={setIsAcceptingClients} />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">قبول عملاء جدد</p>
                     <p className="text-xs text-muted-foreground mt-1">إظهار ملفك كمتاح لاستقبال عملاء</p>
                   </div>
-                  <Switch checked={isAcceptingClients} onCheckedChange={setIsAcceptingClients} />
                 </div>
               </div>
 
@@ -350,36 +350,36 @@ export default function CoachSettingsPage() {
               <p className="text-xs text-muted-foreground">تُحفظ هذه التفضيلات على هذا الجهاز مباشرة عند التبديل.</p>
 
               <div className="space-y-3">
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
+                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                  <Switch checked={prefs.clientMessages} onCheckedChange={(v) => updatePref('clientMessages', v)} />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">رسائل العملاء</p>
                     <p className="text-xs text-muted-foreground mt-1">إخطارات عند استقبال رسائل</p>
                   </div>
-                  <Switch checked={prefs.clientMessages} onCheckedChange={(v) => updatePref('clientMessages', v)} />
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
+                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                  <Switch checked={prefs.weeklyReports} onCheckedChange={(v) => updatePref('weeklyReports', v)} />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">تقارير الأسبوع</p>
                     <p className="text-xs text-muted-foreground mt-1">ملخص أسبوعي لأداء عملائك</p>
                   </div>
-                  <Switch checked={prefs.weeklyReports} onCheckedChange={(v) => updatePref('weeklyReports', v)} />
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
+                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                  <Switch checked={prefs.newReviews} onCheckedChange={(v) => updatePref('newReviews', v)} />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">التقييمات الجديدة</p>
                     <p className="text-xs text-muted-foreground mt-1">إخطار عند استقبال تقييم</p>
                   </div>
-                  <Switch checked={prefs.newReviews} onCheckedChange={(v) => updatePref('newReviews', v)} />
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-                  <div>
+                <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary/30">
+                  <Switch checked={prefs.paymentsAvailable} onCheckedChange={(v) => updatePref('paymentsAvailable', v)} />
+                  <div className="flex-1">
                     <p className="font-medium text-foreground">الدفعات المتاحة</p>
                     <p className="text-xs text-muted-foreground mt-1">إخطار عند توفر دفعة جديدة</p>
                   </div>
-                  <Switch checked={prefs.paymentsAvailable} onCheckedChange={(v) => updatePref('paymentsAvailable', v)} />
                 </div>
               </div>
             </div>
