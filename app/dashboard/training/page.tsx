@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api, tokenStore } from '@/lib/api';
+import { toast } from 'sonner';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ import {
   RotateCcw,
   Video,
   AlertCircle,
+  Plus,
 } from 'lucide-react';
 
 type ExRow = {
@@ -154,6 +156,22 @@ export default function TrainingPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Fixes round item 3 — same gating as the nutrition page: coach-directed
+  // actions («طلب تعديل») are only offered to trainees with an ACTIVE
+  // subscription AND an existing plan.
+  const [hasActiveSub, setHasActiveSub] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<any>('/subscriptions');
+        const list = Array.isArray(data) ? data : data?.items || [];
+        if (!cancelled) setHasActiveSub(list.some((s: any) => s.status === 'ACTIVE'));
+      } catch { /* stays false — the action stays hidden */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -210,7 +228,18 @@ export default function TrainingPage() {
             <p className="text-muted-foreground text-sm mt-0.5">برنامجك التدريبي الحالي والتمارين</p>
             {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
-          {plan && <ExportPdfButton className="rounded-xl h-10 print:hidden shrink-0" />}
+          <div className="flex items-center gap-2">
+            {plan && <ExportPdfButton className="rounded-xl h-10 print:hidden shrink-0" />}
+            {plan && hasActiveSub && (
+              <Button
+                onClick={() => toast.info('لطلب تعديل على برنامجك التدريبي، راسل مدربك من صفحة الرسائل')}
+                className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-10 shadow-lg shadow-orange-500/25"
+              >
+                <Plus className="w-4 h-4 ml-2" />
+                طلب تعديل
+              </Button>
+            )}
+          </div>
         </div>
         <PlanPrintStyles />
         {plan && (
