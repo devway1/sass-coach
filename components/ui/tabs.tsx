@@ -5,7 +5,22 @@ import * as TabsPrimitive from '@radix-ui/react-tabs';
 
 import { cn } from '@/lib/utils';
 
-const Tabs = TabsPrimitive.Root;
+/**
+ * Radix Tabs resolves its direction via useDirection(), which falls back to
+ * "ltr" when no DirectionProvider is present — and Radix stamps that dir on
+ * BOTH the Tabs root and the TabsList. In this Arabic (RTL) app that silently
+ * flipped everything inside every Tabs tree to LTR flow: tab order, form
+ * grid columns, flex rows and upload groups. Default dir to "rtl" here, at
+ * the shared component, so every Tabs usage flows right-first (a caller can
+ * still pass dir explicitly).
+ */
+const Tabs = React.forwardRef<
+  React.ElementRef<typeof TabsPrimitive.Root>,
+  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>
+>(({ dir = 'rtl', ...props }, ref) => (
+  <TabsPrimitive.Root ref={ref} dir={dir} {...props} />
+));
+Tabs.displayName = TabsPrimitive.Root.displayName;
 
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
