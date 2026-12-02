@@ -432,8 +432,8 @@ export function CoachDashboardHome() {
                       variant="ghost"
                       size="sm"
                       className="h-7 w-7 p-0 rounded-lg"
-                      aria-label={`عرض متابعات ${client.name}`}
-                      onClick={() => router.push(`/coach/dashboard/check-ins?traineeId=${client.id}`)}
+                      aria-label={`عرض تفاصيل ${client.name}`}
+                      onClick={() => router.push(`/coach/dashboard/trainees/${client.id}`)}
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </Button>
