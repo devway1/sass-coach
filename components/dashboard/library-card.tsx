@@ -5,7 +5,8 @@
  * - the image appears COMPLETE inside the card (object-contain, no crop);
  *   clicking it opens it fullscreen in a lightbox dialog;
  * - below the image: the exercise name in Arabic (primary, clear bold font)
- *   and in English;
+ *   and in English — rendered ONCE when both names are the same (the ~880
+ *   wger-imported exercises whose nameAr === nameEn);
  * - the muscle-group name sits ON the image, top-left, as a badge;
  * - an eye icon appears below the image ONLY when the exercise has a
  *   videoUrl — clicking it opens the video;
@@ -42,6 +43,11 @@ export function muscleLabel(v: string): string {
   return MUSCLE_GROUPS.find((g) => g.value === v)?.label || v;
 }
 
+/** True when the "Arabic" name is just the English name (wger import state). */
+export function isSameExerciseName(nameAr: string, nameEn: string): boolean {
+  return nameAr.trim().toLowerCase() === nameEn.trim().toLowerCase();
+}
+
 export type LibraryExercise = {
   id: string;
   nameAr: string;
@@ -64,7 +70,7 @@ function ImageLightbox({ ex, open, onOpenChange }: { ex: LibraryCardExercise; op
         <DialogHeader>
           <DialogTitle className="text-right">
             {ex.nameAr}
-            {ex.nameAr !== ex.nameEn && (
+            {!isSameExerciseName(ex.nameAr, ex.nameEn) && (
               <span className="text-sm text-muted-foreground font-semibold" dir="ltr"> · {ex.nameEn}</span>
             )}
           </DialogTitle>
@@ -101,7 +107,6 @@ export function LibraryExerciseCard({
   onDelete,
   onToggleActive,
   onPick,
-  dedupeEn = false,
 }: {
   ex: LibraryCardExercise;
   canManage?: boolean;
@@ -109,9 +114,9 @@ export function LibraryExerciseCard({
   onDelete?: (ex: LibraryCardExercise) => void;
   onToggleActive?: (ex: LibraryCardExercise) => void;
   onPick?: (ex: LibraryCardExercise) => void;
-  dedupeEn?: boolean;
 }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const sameName = isSameExerciseName(ex.nameAr, ex.nameEn);
   const stop = (fn?: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn?.(); };
   return (
     <div
@@ -133,7 +138,7 @@ export function LibraryExerciseCard({
         ) : (
           <span className="text-3xl">🏋️</span>
         )}
-        <span className="absolute top-2 left-2 bg-black/65 text-white backdrop-blur-sm px-2 py-0.5 rounded-md text-[11px] font-bold pointer-events-none">
+        <span className="absolute top-2 left-2 bg-black/70 text-white backdrop-blur-sm px-2 py-0.5 rounded-md text-[11px] font-bold pointer-events-none">
           {muscleLabel(ex.muscleGroup)}
         </span>
         {ex.isActive === false && (
@@ -145,7 +150,7 @@ export function LibraryExerciseCard({
       <div className="p-3 space-y-2">
         <div>
           <p className="font-extrabold text-foreground text-[15px] leading-snug">{ex.nameAr}</p>
-          {(!dedupeEn || ex.nameAr !== ex.nameEn) && (
+          {!sameName && (
             <p className="text-xs text-muted-foreground mt-0.5" dir="ltr">{ex.nameEn}</p>
           )}
         </div>

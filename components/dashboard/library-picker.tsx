@@ -138,7 +138,6 @@ export function LibraryExercisePicker({
                 <LibraryExerciseCard
                   key={ex.id}
                   ex={ex}
-                  dedupeEn
                   canManage={canManage}
                   onPick={(picked) => { onPick(picked); onOpenChange(false); }}
                   onEdit={(target) => { setEditing(target); setEditorOpen(true); }}
