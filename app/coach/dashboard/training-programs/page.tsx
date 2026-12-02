@@ -215,6 +215,15 @@ export default function CoachTrainingProgramsPage() {
     }
   };
 
+  // Deep-link: ?edit=<planId> (from the trainee review page's «خطط المتدرب»
+  // section) opens that plan directly in this editor — same openEdit flow
+  // the list's «تعديل» button uses (it only needs the plan id).
+  useEffect(() => {
+    const editId = new URLSearchParams(window.location.search).get('edit');
+    if (editId) { void openEdit({ id: editId } as ProgramRow); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const updateDay = (idx: number, patch: Partial<DayDraft>) =>
     setDays((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
 

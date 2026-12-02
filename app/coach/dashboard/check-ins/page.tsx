@@ -19,7 +19,8 @@ import {
 import { toast } from 'sonner';
 import { api, PHOTO_TYPE_LABELS as PHOTO_LABELS, type ProgressPhoto } from '@/lib/api';
 import { FIELD_LABELS } from '@/components/dashboard/trainee-data-form';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { useRouter } from 'next/navigation';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -32,11 +33,15 @@ import {
   ChevronUp,
   ClipboardCheck,
   Clock,
+  Dumbbell,
+  Pencil,
   Ruler,
   Scale,
   Send,
+  Trash2,
   Trophy,
   Users,
+  Utensils,
 } from 'lucide-react';
 
 type ReviewCheckIn = CheckIn & { traineeName: string; traineeAvatar?: string | null };
@@ -76,6 +81,13 @@ export default function CoachCheckInsPage() {
   const [achLoading, setAchLoading] = useState(false);
   const [awardingId, setAwardingId] = useState<string | null>(null);
   const [standalonePhotos, setStandalonePhotos] = useState<ProgressPhoto[]>([]);
+  // FIX 6: the selected trainee's plans — the coach edits/deletes them from
+  // this review page too, not only from the plan builders.
+  const router = useRouter();
+  const [traineeWorkoutPlans, setTraineeWorkoutPlans] = useState<any[]>([]);
+  const [traineeNutritionPlans, setTraineeNutritionPlans] = useState<any[]>([]);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [planDeleteTarget, setPlanDeleteTarget] = useState<{ kind: 'workout' | 'nutrition'; id: string; title: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -129,6 +141,46 @@ export default function CoachCheckInsPage() {
     () => trainees.find((t) => t.id === filter),
     [trainees, filter]
   );
+
+  // FIX 6: plans of the selected trainee — loaded only when a single trainee
+  // is picked. Edit deep-links into the builders (?edit=); delete uses the
+  // same endpoints + confirmation the builders use.
+  useEffect(() => {
+    if (!fromApi || filter === 'all') { setTraineeWorkoutPlans([]); setTraineeNutritionPlans([]); return; }
+    let cancelled = false;
+    setPlansLoading(true);
+    (async () => {
+      try {
+        const [w, n] = await Promise.all([
+          api.get<any>(`/workout-plans?traineeId=${filter}`),
+          api.get<any>(`/nutrition-plans?traineeId=${filter}`),
+        ]);
+        if (cancelled) return;
+        setTraineeWorkoutPlans(Array.isArray(w) ? w : w?.items || []);
+        setTraineeNutritionPlans(Array.isArray(n) ? n : n?.items || []);
+      } catch {
+        if (!cancelled) { setTraineeWorkoutPlans([]); setTraineeNutritionPlans([]); }
+      } finally {
+        if (!cancelled) setPlansLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [fromApi, filter]);
+
+  const handlePlanDelete = async () => {
+    if (!planDeleteTarget) return;
+    const { kind, id } = planDeleteTarget;
+    try {
+      await api.delete(kind === 'workout' ? `/workout-plans/${id}` : `/nutrition-plans/${id}`);
+      if (kind === 'workout') setTraineeWorkoutPlans((prev) => prev.filter((p) => p.id !== id));
+      else setTraineeNutritionPlans((prev) => prev.filter((p) => p.id !== id));
+      toast.success(kind === 'workout' ? 'تم حذف البرنامج التدريبي' : 'تم حذف الخطة الغذائية');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حذف الخطة');
+    } finally {
+      setPlanDeleteTarget(null);
+    }
+  };
 
   // Achievements of the selected trainee — loaded only when a single trainee
   // is picked (before this fix there was no UI anywhere to award one).
@@ -333,6 +385,100 @@ export default function CoachCheckInsPage() {
             </p>
           </div>
         )}
+
+        {/* FIX 6: the selected trainee's plans — coach edit/delete from here.
+            Edit opens the plan in its builder (?edit= deep-link); delete is
+            confirmed and removes only the plan (subscriptions/payments are
+            never touched), leaving the trainee's pages in their empty state. */}
+        {fromApi && filter !== 'all' && selectedTrainee && (
+          <div className="bg-card border border-border rounded-2xl p-5">
+            <div className="flex items-center gap-2">
+              <ClipboardCheck className="w-5 h-5 text-orange-500" />
+              <h2 className="font-black text-foreground">خطط {selectedTrainee.fullName}</h2>
+            </div>
+            <p className="text-sm text-muted-foreground mt-0.5 mb-4">
+              البرامج التدريبية والخطط الغذائية المسندة لهذا المتدرب — عدّلها أو احذفها من هنا مباشرة.
+            </p>
+            {plansLoading ? (
+              <LoadingNote />
+            ) : (
+              <div className="space-y-5">
+                <div>
+                  <p className="font-bold text-foreground text-sm mb-2 flex items-center gap-1.5">
+                    <Dumbbell className="w-4 h-4 text-orange-500" /> البرامج التدريبية
+                  </p>
+                  {traineeWorkoutPlans.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      لا توجد برامج تدريبية لهذا المتدرب بعد —{' '}
+                      <button type="button" className="text-orange-500 font-semibold" onClick={() => router.push('/coach/dashboard/training-programs')}>
+                        إنشاء برنامج
+                      </button>
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {traineeWorkoutPlans.map((p) => (
+                        <div key={p.id} className="flex items-center gap-2 border border-border rounded-xl p-3">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-foreground text-sm truncate">{p.title || 'بدون عنوان'}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              {Array.isArray(p.days) ? `${p.days.length} أيام` : ''}{p.status ? ` · ${p.status === 'ACTIVE' ? 'نشط' : p.status}` : ''}
+                            </p>
+                          </div>
+                          <Button size="sm" variant="outline" className="rounded-lg h-8 text-xs shrink-0" onClick={() => router.push(`/coach/dashboard/training-programs?edit=${p.id}`)}>
+                            <Pencil className="w-3.5 h-3.5 ml-1" /> تعديل
+                          </Button>
+                          <Button size="sm" variant="outline" className="rounded-lg h-8 text-xs shrink-0 text-destructive border-red-200 hover:bg-red-50 dark:border-red-500/30 dark:hover:bg-red-500/10" onClick={() => setPlanDeleteTarget({ kind: 'workout', id: p.id, title: p.title || '' })}>
+                            <Trash2 className="w-3.5 h-3.5 ml-1" /> حذف
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <p className="font-bold text-foreground text-sm mb-2 flex items-center gap-1.5">
+                    <Utensils className="w-4 h-4 text-orange-500" /> الخطط الغذائية
+                  </p>
+                  {traineeNutritionPlans.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      لا توجد خطط غذائية لهذا المتدرب بعد —{' '}
+                      <button type="button" className="text-orange-500 font-semibold" onClick={() => router.push('/coach/dashboard/nutrition-plans')}>
+                        إنشاء خطة
+                      </button>
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {traineeNutritionPlans.map((p) => (
+                        <div key={p.id} className="flex items-center gap-2 border border-border rounded-xl p-3">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-foreground text-sm truncate">{p.title || 'بدون عنوان'}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              {p.calories ? `${p.calories} سعرة` : ''}{p.status ? ` · ${p.status === 'ACTIVE' ? 'نشطة' : p.status}` : ''}
+                            </p>
+                          </div>
+                          <Button size="sm" variant="outline" className="rounded-lg h-8 text-xs shrink-0" onClick={() => router.push(`/coach/dashboard/nutrition-plans?edit=${p.id}`)}>
+                            <Pencil className="w-3.5 h-3.5 ml-1" /> تعديل
+                          </Button>
+                          <Button size="sm" variant="outline" className="rounded-lg h-8 text-xs shrink-0 text-destructive border-red-200 hover:bg-red-50 dark:border-red-500/30 dark:hover:bg-red-500/10" onClick={() => setPlanDeleteTarget({ kind: 'nutrition', id: p.id, title: p.title || '' })}>
+                            <Trash2 className="w-3.5 h-3.5 ml-1" /> حذف
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <ConfirmDeleteDialog
+          open={!!planDeleteTarget}
+          title={planDeleteTarget?.kind === 'workout' ? 'حذف البرنامج التدريبي' : 'حذف الخطة الغذائية'}
+          description={`هل أنت متأكد من حذف «${planDeleteTarget?.title || ''}»؟ ستختفي الخطة من صفحات المتدرب، ولا يمكن التراجع عن هذا الإجراء.`}
+          onCancel={() => setPlanDeleteTarget(null)}
+          onConfirm={handlePlanDelete}
+        />
 
         {/* Standalone photos (starting/current set) of the selected trainee */}
         {fromApi && filter !== 'all' && standalonePhotos.length > 0 && (
