@@ -142,7 +142,7 @@ export function AdminDashboardHome() {
         {[
           { icon: Users, label: 'إجمالي المستخدمين', value: stats ? String(stats.totalUsers) : dash, change: stats ? `${stats.totalTrainees} متدرب` : dash, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' },
           { icon: UserCheck, label: 'الاشتراكات النشطة', value: stats ? String(stats.subscriptions?.active ?? 0) : dash, change: stats ? `${stats.subscriptions?.pending ?? 0} قيد الانتظار` : dash, color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-500/10' },
-          { icon: DollarSign, label: 'إجمالي الإيرادات المؤكدة', value: stats ? (stats.revenue?.total ?? 0).toLocaleString('ar-EG-u-nu-latn') : dash, suffix: ' ر.س', change: stats ? `${stats.revenue?.confirmedPayments ?? 0} عملية مؤكدة` : dash, color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-500/10' },
+          { icon: DollarSign, label: 'إجمالي الإيرادات المؤكدة', value: stats ? (stats.revenue?.total ?? 0).toLocaleString('ar-EG-u-nu-latn') : dash, suffix: ' ج.م', change: stats ? `${stats.revenue?.confirmedPayments ?? 0} عملية مؤكدة` : dash, color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-500/10' },
           { icon: Globe, label: 'المدربين', value: stats ? String(stats.totalCoaches) : dash, change: stats ? `${stats.totalPackages} باقة مفعّلة` : dash, color: 'text-purple-500', bg: 'bg-purple-50 dark:bg-purple-500/10' },
         ].map((stat, i) => (
           <div key={i} className={cn('rounded-2xl p-5 border border-border', stat.bg)}>
@@ -179,7 +179,7 @@ export function AdminDashboardHome() {
                     fontSize: '12px',
                   }}
                 />
-                <Line type="monotone" dataKey="revenue" stroke="#f97316" strokeWidth={2.5} dot={{ fill: '#f97316', r: 4 }} name="الإيرادات (ر.س)" isAnimationActive={false} />
+                <Line type="monotone" dataKey="revenue" stroke="#f97316" strokeWidth={2.5} dot={{ fill: '#f97316', r: 4 }} name="الإيرادات (ج.م)" isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           ) : (
@@ -263,7 +263,7 @@ export function AdminDashboardHome() {
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="font-bold text-foreground text-sm">{(coach.confirmedRevenue ?? 0).toLocaleString('ar-EG-u-nu-latn')} ر.س</div>
+                    <div className="font-bold text-foreground text-sm">{(coach.confirmedRevenue ?? 0).toLocaleString('ar-EG-u-nu-latn')} ج.م</div>
                     <div className="text-xs text-muted-foreground mt-0.5">إيرادات مؤكدة</div>
                   </div>
                 </div>

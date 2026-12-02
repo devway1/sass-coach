@@ -749,9 +749,9 @@ export default function RegisterPage() {
                   <Label className="font-semibold text-base">اختر الباقة</Label>
                   <div className="space-y-3">
                     {[
-                      { value: 'basic', name: 'الأساسية', price: '299 ر.س/شهر', features: 'نظام غذائي + برنامج تدريب' },
-                      { value: 'pro', name: 'الاحترافية', price: '499 ر.س/شهر', features: 'كل شيء + متابعة أسبوعية', popular: true },
-                      { value: 'elite', name: 'النخبة', price: '799 ر.س/شهر', features: 'تجربة VIP كاملة' },
+                      { value: 'basic', name: 'الأساسية', price: '299 ج.م/شهر', features: 'نظام غذائي + برنامج تدريب' },
+                      { value: 'pro', name: 'الاحترافية', price: '499 ج.م/شهر', features: 'كل شيء + متابعة أسبوعية', popular: true },
+                      { value: 'elite', name: 'النخبة', price: '799 ج.م/شهر', features: 'تجربة VIP كاملة' },
                     ].map((pkg) => (
                       <button
                         key={pkg.value}

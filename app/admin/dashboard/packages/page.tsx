@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { currencyLabel } from '@/lib/utils';
 import { toast } from 'sonner';
 import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
@@ -46,7 +47,7 @@ function mapPackage(pkg: any): PackageRow {
     id: pkg.id,
     name: pkg.name,
     price: pkg.price,
-    currency: pkg.currency === 'SAR' || !pkg.currency ? 'ر.س' : pkg.currency,
+    currency: currencyLabel(pkg.currency),
     duration: pkg.durationMonths ?? 1,
     description: pkg.description || '',
     features: Array.isArray(pkg.features) ? pkg.features : [],
@@ -363,7 +364,7 @@ export default function AdminPackagesPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="pkg-price" className="text-sm font-medium">السعر (ر.س)</Label>
+                  <Label htmlFor="pkg-price" className="text-sm font-medium">السعر (ج.م)</Label>
                   <Input
                     id="pkg-price"
                     type="number"
@@ -459,7 +460,7 @@ export default function AdminPackagesPage() {
             <p className="text-muted-foreground text-xs mb-1">متوسط السعر</p>
             <p className="text-2xl font-black text-orange-600 dark:text-orange-400">
               {packages.length > 0
-                ? `${Math.round(packages.reduce((sum, p) => sum + p.price, 0) / packages.length).toLocaleString('ar-EG-u-nu-latn')} ر.س`
+                ? `${Math.round(packages.reduce((sum, p) => sum + p.price, 0) / packages.length).toLocaleString('ar-EG-u-nu-latn')} ج.م`
                 : '—'}
             </p>
           </div>
@@ -592,8 +593,8 @@ export default function AdminPackagesPage() {
                 {coupons.map((c) => (
                   <tr key={c.id} className="hover:bg-secondary/20">
                     <td className="px-6 py-3 font-bold" dir="ltr">{c.code}</td>
-                    <td className="px-6 py-3">{c.type === 'PERCENTAGE' ? `${c.value}%` : `${c.value} ر.س`}</td>
-                    <td className="px-6 py-3 text-muted-foreground">{c.minAmount != null ? `${c.minAmount} ر.س` : '—'}</td>
+                    <td className="px-6 py-3">{c.type === 'PERCENTAGE' ? `${c.value}%` : `${c.value} ج.م`}</td>
+                    <td className="px-6 py-3 text-muted-foreground">{c.minAmount != null ? `${c.minAmount} ج.م` : '—'}</td>
                     <td className="px-6 py-3 text-muted-foreground">{c.usedCount}{c.maxUses != null ? ` / ${c.maxUses}` : ''}</td>
                     <td className="px-6 py-3 text-muted-foreground">{c.expiresAt ? String(c.expiresAt).slice(0, 10) : 'بدون انتهاء'}</td>
                     <td className="px-6 py-3">
@@ -628,7 +629,7 @@ export default function AdminPackagesPage() {
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-2">
-                <Label>السعر (ر.س)</Label>
+                <Label>السعر (ج.م)</Label>
                 <Input type="number" value={editForm.price} onChange={(e) => setEditForm({ ...editForm, price: e.target.value })} className="rounded-lg" />
               </div>
               <div className="space-y-2">
@@ -712,7 +713,7 @@ export default function AdminPackagesPage() {
                 <Label>نوع الخصم</Label>
                 <select value={couponForm.type} onChange={(e) => setCouponForm({ ...couponForm, type: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-border bg-card text-foreground">
                   <option value="PERCENTAGE">نسبة مئوية %</option>
-                  <option value="FIXED">مبلغ ثابت (ر.س)</option>
+                  <option value="FIXED">مبلغ ثابت (ج.م)</option>
                 </select>
               </div>
               <div className="space-y-2">

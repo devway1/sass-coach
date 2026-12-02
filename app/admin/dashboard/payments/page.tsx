@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { CreditCard, Search, Download, CheckCircle2, XCircle, ImageIcon } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { getPaymentMethodLabel, formatShortDate } from '@/lib/utils';
+import { getPaymentMethodLabel, formatShortDate, currencyLabel } from '@/lib/utils';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -84,7 +84,7 @@ export default function AdminPaymentsPage() {
             proofImageUrl: p.proofImageUrl || '',
             rejectionReason: p.rejectionReason || '',
             amount: Number(p.amount) || 0,
-            currency: p.currency === 'SAR' || !p.currency ? 'ر.س' : p.currency,
+            currency: currencyLabel(p.currency),
             status: normalizeStatus(p.status),
             method: getPaymentMethodLabel(p.method || ''),
             date: formatShortDate(p.createdAt || ''),
@@ -155,7 +155,7 @@ export default function AdminPaymentsPage() {
   const pendingPayments = payments.filter(p => p.status === 'PENDING');
   const pendingAmount = pendingPayments.reduce((sum, p) => sum + p.amount, 0);
   const failedCount = payments.filter(p => p.status === 'FAILED').length;
-  const mainCurrency = payments[0]?.currency || 'ر.س';
+  const mainCurrency = payments[0]?.currency || 'ج.م';
 
   /** «تحميل التقرير» — exports the CURRENTLY FILTERED payments as a CSV the
    *  owner can open in Excel/Sheets (UTF-8 BOM so Arabic renders correctly). */

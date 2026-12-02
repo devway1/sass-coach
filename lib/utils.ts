@@ -12,8 +12,16 @@ export function formatNumber(num: number): string {
   return num.toString();
 }
 
-export function formatCurrency(amount: number, currency = 'SAR'): string {
-  return new Intl.NumberFormat('ar-SA', {
+/** Platform currency display label (Egyptian Pound). The platform switched
+ * currency platform-wide from SAR to EGP — amounts were NOT converted, only
+ * the unit. Legacy 'SAR' codes stored on historical packages/payments (and
+ * the old Arabic label) therefore render as ج.م like everything else. */
+export function currencyLabel(code?: string | null): string {
+  return !code || code === 'SAR' || code === 'EGP' || code === 'ر.س' ? 'ج.م' : code;
+}
+
+export function formatCurrency(amount: number, currency = 'EGP'): string {
+  return new Intl.NumberFormat('ar-EG', {
     style: 'currency',
     currency,
   }).format(amount);

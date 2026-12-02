@@ -145,7 +145,7 @@ export default function CoachAnalyticsPage() {
                 <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '12px', color: 'hsl(var(--card-foreground))' }} />
                 <Legend wrapperStyle={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }} />
                 <Bar dataKey="clients" fill="#f97316" name="العملاء" />
-                <Bar dataKey="revenue" fill="#3b82f6" name="الإيرادات (ر.س)" />
+                <Bar dataKey="revenue" fill="#3b82f6" name="الإيرادات (ج.م)" />
               </BarChart>
             </ResponsiveContainer>
           ) : (

@@ -101,7 +101,7 @@ export function PricingSection() {
               apiId: pkg.id,
               name: pkg.name,
               price: pkg.price,
-              currencyLabel: !pkg.currency || pkg.currency === 'SAR' ? 'ر.س' : pkg.currency,
+              currencyLabel: !pkg.currency || pkg.currency === 'SAR' || pkg.currency === 'EGP' ? 'ج.م' : pkg.currency,
               duration:
                 pkg.durationMonths && pkg.durationMonths > 1 ? `${pkg.durationMonths} شهور` : 'شهر',
               description: pkg.description,

@@ -246,7 +246,7 @@ export function CoachDashboardHome() {
                     borderRadius: '12px',
                     fontSize: '12px',
                   }}
-                  formatter={(value) => [`${value} ر.س`, 'الإيرادات']}
+                  formatter={(value) => [`${value} ج.م`, 'الإيرادات']}
                 />
                 <Bar dataKey="revenue" fill="#f97316" radius={[6, 6, 0, 0]} />
               </BarChart>

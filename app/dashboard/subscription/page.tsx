@@ -9,7 +9,7 @@ import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { FIELD_LABELS } from '@/components/dashboard/trainee-data-form';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { cn, formatShortDate, getPaymentMethodLabel } from '@/lib/utils';
+import { cn, formatShortDate, getPaymentMethodLabel, currencyLabel } from '@/lib/utils';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogHeader, AlertDialogTitle,
@@ -58,7 +58,7 @@ function PackageSelectCard({ pkg, selected, onSelect }: { pkg: any; selected: bo
         <h3 className="font-black text-foreground">{pkg.name}</h3>
         {pkg.isPopular && <Badge className="bg-orange-500 text-white">الأكثر شيوعاً</Badge>}
       </div>
-      <p className="text-2xl font-black text-foreground">{pkg.price} <span className="text-sm font-semibold text-muted-foreground">{pkg.currency || 'ر.س'} / {pkg.durationMonths} شهر</span></p>
+      <p className="text-2xl font-black text-foreground">{pkg.price} <span className="text-sm font-semibold text-muted-foreground">{currencyLabel(pkg.currency)} / {pkg.durationMonths} شهر</span></p>
       {pkg.description && <p className="text-xs text-muted-foreground leading-relaxed">{pkg.description}</p>}
       <ul className="space-y-1.5">
         {displayFeatures(pkg).map((f: string) => (
@@ -361,7 +361,7 @@ function SubscriptionPageInner() {
                         <h3 className="font-bold text-foreground text-lg">{pendingSub.package?.name || 'باقة'} — بانتظار الدفع</h3>
                         <p className="text-sm text-muted-foreground">
                           {pendingSub.coach ? `المدرب المختار: ${pendingSub.coach.fullName} · ` : ''}
-                          المبلغ: {pay ? `${pay.amount} ${pay.currency || 'ر.س'}` : '—'}
+                          المبلغ: {pay ? `${pay.amount} ${currencyLabel(pay.currency)}` : '—'}
                         </p>
                       </div>
                     </div>
@@ -444,7 +444,7 @@ function SubscriptionPageInner() {
                         ))}
                       </div>
                       <div className="rounded-lg bg-secondary/40 px-4 py-3 text-sm">
-                        <p className="text-muted-foreground">حوّل <b className="text-foreground">{pay.amount} {pay.currency || 'ر.س'}</b> إلى رقم الإدارة:</p>
+                        <p className="text-muted-foreground">حوّل <b className="text-foreground">{pay.amount} {currencyLabel(pay.currency)}</b> إلى رقم الإدارة:</p>
                         {number ? (
                           <p className="font-black text-lg text-foreground mt-1" dir="ltr">{String(number)}</p>
                         ) : (
@@ -603,7 +603,7 @@ function SubscriptionPageInner() {
             <AlertDialogDescription>
               هل أنت متأكد من الاشتراك في خطة «{selectedPkgObj?.name || ''}»
               {selectedCoachObj ? ` مع المدرب ${selectedCoachObj.fullName}` : ''}
-              {selectedPkgObj ? ` مقابل ${selectedPkgObj.price} ${selectedPkgObj.currency || 'ر.س'}` : ''}؟
+              {selectedPkgObj ? ` مقابل ${selectedPkgObj.price} ${currencyLabel(selectedPkgObj.currency)}` : ''}؟
               بعد التأكيد هتلاقي تعليمات الدفع هنا في نفس الصفحة.
             </AlertDialogDescription>
           </AlertDialogHeader>
