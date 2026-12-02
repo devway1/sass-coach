@@ -62,9 +62,11 @@ export default function ContactPage() {
     return () => { cancelled = true; };
   }, []);
 
+  const phoneValue = settings?.supportPhone || settings?.phone || FALLBACK_CONTACT.phone;
+  const emailValue = settings?.supportEmail || FALLBACK_CONTACT.email;
   const contactInfo = [
-    { icon: Phone, label: 'الهاتف', value: settings?.supportPhone || settings?.phone || FALLBACK_CONTACT.phone, dir: 'ltr' },
-    { icon: Mail, label: 'البريد الإلكتروني', value: settings?.supportEmail || FALLBACK_CONTACT.email, dir: 'ltr' },
+    { icon: Phone, label: 'الهاتف', value: phoneValue, dir: 'ltr', href: `tel:${phoneValue.replace(/[\s()-]/g, '')}` },
+    { icon: Mail, label: 'البريد الإلكتروني', value: emailValue, dir: 'ltr', href: `mailto:${emailValue}` },
     { icon: MapPin, label: 'الموقع', value: settings?.address || FALLBACK_CONTACT.address },
     { icon: Clock, label: 'ساعات العمل', value: 'الأحد - الجمعة: 9 صباحاً - 10 مساءً' },
   ];
@@ -122,12 +124,22 @@ export default function ContactPage() {
                       </div>
                       <div>
                         <div className="text-xs text-muted-foreground font-medium">{item.label}</div>
-                        <div
-                          className="text-foreground font-semibold text-sm mt-0.5"
-                          dir={(item as any).dir || 'rtl'}
-                        >
-                          {item.value}
-                        </div>
+                        {(item as any).href ? (
+                          <a
+                            href={(item as any).href}
+                            className="block text-foreground font-semibold text-sm mt-0.5 hover:text-orange-500 transition-colors"
+                            dir={(item as any).dir || 'rtl'}
+                          >
+                            {item.value}
+                          </a>
+                        ) : (
+                          <div
+                            className="text-foreground font-semibold text-sm mt-0.5"
+                            dir={(item as any).dir || 'rtl'}
+                          >
+                            {item.value}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
