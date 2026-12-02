@@ -41,6 +41,73 @@ function latestPayment(sub: any) {
   return pays[0] || null;
 }
 
+/**
+ * Shared selection cards (fixes round item 4): the SAME rich package cards
+ * and coach cards are used in the fresh-subscribe wizard AND in the
+ * pending/switch view — no more plain name dropdowns in the switch view,
+ * and coach choice is mandatory in both flows.
+ */
+function PackageSelectCard({ pkg, selected, onSelect }: { pkg: any; selected: boolean; onSelect: (id: string) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(pkg.id)}
+      className={cn('text-right rounded-2xl border p-5 space-y-3 transition-all w-full', selected ? 'border-orange-500 bg-orange-500/5 ring-1 ring-orange-500' : 'border-border bg-card hover:border-orange-300')}
+    >
+      <div className="flex items-center justify-between">
+        <h3 className="font-black text-foreground">{pkg.name}</h3>
+        {pkg.isPopular && <Badge className="bg-orange-500 text-white">الأكثر شيوعاً</Badge>}
+      </div>
+      <p className="text-2xl font-black text-foreground">{pkg.price} <span className="text-sm font-semibold text-muted-foreground">{pkg.currency || 'ر.س'} / {pkg.durationMonths} شهر</span></p>
+      {pkg.description && <p className="text-xs text-muted-foreground leading-relaxed">{pkg.description}</p>}
+      <ul className="space-y-1.5">
+        {displayFeatures(pkg).map((f: string) => (
+          <li key={f} className="text-xs text-muted-foreground flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0" /> {f}
+          </li>
+        ))}
+      </ul>
+    </button>
+  );
+}
+
+function CoachSelectCard({ coach, selected, onSelect }: { coach: any; selected: boolean; onSelect: (id: string) => void }) {
+  const cp = coach.coachProfile || {};
+  const specs: string[] = Array.isArray(cp.specializations) ? cp.specializations : [];
+  const accepting = cp.isAcceptingClients !== false;
+  return (
+    <div className={cn('rounded-2xl border p-4 space-y-3 bg-card transition-all', selected ? 'border-orange-500 ring-1 ring-orange-500' : 'border-border', !accepting && 'opacity-60')}>
+      <div className="flex items-center gap-3">
+        <div className="w-12 h-12 rounded-xl overflow-hidden bg-orange-500/15 flex items-center justify-center shrink-0">
+          {coach.avatarUrl ? <img src={coach.avatarUrl} alt={coach.fullName} className="w-full h-full object-cover" /> : <span className="font-black text-orange-500">{(coach.fullName || '؟').charAt(0)}</span>}
+        </div>
+        <div className="min-w-0">
+          <p className="font-bold text-foreground truncate">{coach.fullName}</p>
+          <p className="text-xs text-muted-foreground">خبرة {cp.experienceYears || 0} سنوات{specs.length ? ` · ${specs.slice(0, 2).join('، ')}` : ''}</p>
+        </div>
+      </div>
+      {!accepting && <p className="text-xs text-red-500 font-semibold">لا يستقبل عملاء جدد حالياً</p>}
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          disabled={!accepting}
+          onClick={() => onSelect(coach.id)}
+          className={cn('rounded-lg flex-1 font-bold', selected ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-orange-500 hover:bg-orange-600 text-white')}
+        >
+          <UserCheck className="w-4 h-4 ml-1" />
+          {selected ? 'تم الاختيار' : 'اختيار'}
+        </Button>
+        <Link href={`/dashboard/coaches/${coach.id}`}>
+          <Button size="sm" variant="outline" className="rounded-lg">
+            <Eye className="w-4 h-4 ml-1" />
+            عرض تفاصيل
+          </Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function SubscriptionPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -142,11 +209,12 @@ function SubscriptionPageInner() {
 
   const doSubscribe = async () => {
     if (!selectedPackage) { toast.error('اختر الباقة أولاً'); return; }
+    if (!selectedCoach) { toast.error('اختيار المدرب إلزامي — اختر مدربك أولاً'); return; }
     setSubscribing(true);
     try {
       await api.post('/subscriptions', {
         packageId: selectedPackage,
-        coachId: selectedCoach || undefined,
+        coachId: selectedCoach,
         method,
       });
       setConfirmOpen(false);
@@ -161,11 +229,14 @@ function SubscriptionPageInner() {
 
   const doSwitch = async () => {
     if (!pendingSub) return;
+    // Coach choice is mandatory (fixes round item 4) — the old
+    // «بدون اختيار مدرب الآن» path no longer exists, in UI or payload.
+    if (!switchCoach) { toast.error('اختيار المدرب إلزامي — اختر مدربك أولاً'); return; }
     setSwitching(true);
     try {
       await api.patch(`/subscriptions/${pendingSub.id}/switch`, {
         packageId: switchPkg || undefined,
-        coachId: switchCoach || null,
+        coachId: switchCoach,
       });
       toast.success('تم تحديث الخطة والمدرب');
       setReloadKey((k) => k + 1);
@@ -320,22 +391,40 @@ function SubscriptionPageInner() {
                     </div>
                   )}
 
-                  {/* Switch plan/coach — free until a proof is under review */}
+                  {/* Switch plan/coach — free until a proof is under review.
+                      Fixes round item 4: rich package cards + coach cards
+                      (same as the subscribe wizard), coach choice mandatory. */}
                   {switchable && (
-                    <div className="rounded-xl border border-border p-4 space-y-3">
+                    <div className="rounded-xl border border-border p-4 space-y-4">
                       <p className="font-bold text-foreground text-sm flex items-center gap-2"><RefreshCw className="w-4 h-4 text-orange-500" /> تغيير الخطة أو المدرب (متاح قبل اعتماد الدفع)</p>
-                      <div className="grid sm:grid-cols-2 gap-3">
-                        <select value={switchPkg} onChange={(e) => setSwitchPkg(e.target.value)} className="h-10 rounded-lg border border-input bg-background px-3 text-sm w-full">
-                          {packages.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.price} {p.currency || 'ر.س'}</option>)}
-                        </select>
-                        <select value={switchCoach} onChange={(e) => setSwitchCoach(e.target.value)} className="h-10 rounded-lg border border-input bg-background px-3 text-sm w-full">
-                          <option value="">بدون اختيار مدرب الآن</option>
-                          {coaches.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
-                        </select>
+                      <div>
+                        <p className="text-xs font-bold text-muted-foreground mb-2">الباقة</p>
+                        <div className="grid md:grid-cols-3 gap-3">
+                          {packages.map((pkg) => (
+                            <PackageSelectCard key={pkg.id} pkg={pkg} selected={switchPkg === pkg.id} onSelect={setSwitchPkg} />
+                          ))}
+                        </div>
                       </div>
-                      <Button size="sm" onClick={doSwitch} disabled={switching} className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold">
-                        {switching ? 'جاري الحفظ...' : 'حفظ التغيير'}
-                      </Button>
+                      <div>
+                        <p className="text-xs font-bold text-muted-foreground mb-2">المدرب <span className="text-orange-500">(الاختيار إلزامي)</span></p>
+                        {coaches.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">لا يوجد مدربون متاحون حالياً.</p>
+                        ) : (
+                          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            {coaches.map((c) => (
+                              <CoachSelectCard key={c.id} coach={c} selected={switchCoach === c.id} onSelect={setSwitchCoach} />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <Button size="sm" onClick={doSwitch} disabled={switching || !switchCoach} className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold">
+                          {switching ? 'جاري الحفظ...' : 'حفظ التغيير'}
+                        </Button>
+                        {!switchCoach && (
+                          <span className="text-xs text-amber-500 font-semibold">اختر مدربك أولاً — لا يمكن الحفظ بدون مدرب</span>
+                        )}
+                      </div>
                     </div>
                   )}
 
@@ -441,25 +530,7 @@ function SubscriptionPageInner() {
                       ) : (
                         <div className="grid md:grid-cols-3 gap-4">
                           {packages.map((pkg) => (
-                            <button
-                              key={pkg.id}
-                              onClick={() => setSelectedPackage(pkg.id)}
-                              className={cn('text-right rounded-2xl border p-5 space-y-3 transition-all', selectedPackage === pkg.id ? 'border-orange-500 bg-orange-500/5 ring-1 ring-orange-500' : 'border-border bg-card hover:border-orange-300')}
-                            >
-                              <div className="flex items-center justify-between">
-                                <h3 className="font-black text-foreground">{pkg.name}</h3>
-                                {pkg.isPopular && <Badge className="bg-orange-500 text-white">الأكثر شيوعاً</Badge>}
-                              </div>
-                              <p className="text-2xl font-black text-foreground">{pkg.price} <span className="text-sm font-semibold text-muted-foreground">{pkg.currency || 'ر.س'} / {pkg.durationMonths} شهر</span></p>
-                              {pkg.description && <p className="text-xs text-muted-foreground">{pkg.description}</p>}
-                              <ul className="space-y-1.5">
-                                {displayFeatures(pkg).map((f: string) => (
-                                  <li key={f} className="text-xs text-muted-foreground flex items-center gap-1.5">
-                                    <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0" /> {f}
-                                  </li>
-                                ))}
-                              </ul>
-                            </button>
+                            <PackageSelectCard key={pkg.id} pkg={pkg} selected={selectedPackage === pkg.id} onSelect={setSelectedPackage} />
                           ))}
                         </div>
                       )}
@@ -467,60 +538,32 @@ function SubscriptionPageInner() {
 
                     {/* Coaches */}
                     <div>
-                      <h2 className="font-black text-foreground text-lg mb-1">٢) اختر مدربك</h2>
-                      <p className="text-xs text-muted-foreground mb-3">تقدر تختار على طول، أو تفتح تفاصيل أي مدرب الأول. التواصل مع المدرب بيفتح بعد تأكيد الدفع.</p>
+                      <h2 className="font-black text-foreground text-lg mb-1">٢) اختر مدربك <span className="text-sm text-orange-500">(إلزامي)</span></h2>
+                      <p className="text-xs text-muted-foreground mb-3">اختيار المدرب إلزامي لإتمام الاشتراك. تقدر تختار على طول، أو تفتح تفاصيل أي مدرب الأول. التواصل مع المدرب بيفتح بعد تأكيد الدفع.</p>
                       {coaches.length === 0 ? (
                         <p className="text-sm text-muted-foreground">لا يوجد مدربون متاحون حالياً.</p>
                       ) : (
                         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                          {coaches.map((c) => {
-                            const cp = c.coachProfile || {};
-                            const specs: string[] = Array.isArray(cp.specializations) ? cp.specializations : [];
-                            const accepting = cp.isAcceptingClients !== false;
-                            return (
-                              <div key={c.id} className={cn('rounded-2xl border p-4 space-y-3 bg-card transition-all', selectedCoach === c.id ? 'border-orange-500 ring-1 ring-orange-500' : 'border-border', !accepting && 'opacity-60')}>
-                                <div className="flex items-center gap-3">
-                                  <div className="w-12 h-12 rounded-xl overflow-hidden bg-orange-500/15 flex items-center justify-center shrink-0">
-                                    {c.avatarUrl ? <img src={c.avatarUrl} alt={c.fullName} className="w-full h-full object-cover" /> : <span className="font-black text-orange-500">{(c.fullName || '؟').charAt(0)}</span>}
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="font-bold text-foreground truncate">{c.fullName}</p>
-                                    <p className="text-xs text-muted-foreground">خبرة {cp.experienceYears || 0} سنوات{specs.length ? ` · ${specs.slice(0, 2).join('، ')}` : ''}</p>
-                                  </div>
-                                </div>
-                                {!accepting && <p className="text-xs text-red-500 font-semibold">لا يستقبل عملاء جدد حالياً</p>}
-                                <div className="flex gap-2">
-                                  <Button
-                                    size="sm"
-                                    disabled={!accepting}
-                                    onClick={() => setSelectedCoach(c.id)}
-                                    className={cn('rounded-lg flex-1 font-bold', selectedCoach === c.id ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-orange-500 hover:bg-orange-600 text-white')}
-                                  >
-                                    <UserCheck className="w-4 h-4 ml-1" />
-                                    {selectedCoach === c.id ? 'تم الاختيار' : 'اختيار'}
-                                  </Button>
-                                  <Link href={`/dashboard/coaches/${c.id}`}>
-                                    <Button size="sm" variant="outline" className="rounded-lg">
-                                      <Eye className="w-4 h-4 ml-1" />
-                                      عرض تفاصيل
-                                    </Button>
-                                  </Link>
-                                </div>
-                              </div>
-                            );
-                          })}
+                          {coaches.map((c) => (
+                            <CoachSelectCard key={c.id} coach={c} selected={selectedCoach === c.id} onSelect={setSelectedCoach} />
+                          ))}
                         </div>
                       )}
                     </div>
 
-                    <Button
-                      disabled={!selectedPackage}
-                      onClick={() => setConfirmOpen(true)}
-                      className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black text-base py-6"
-                    >
-                      <CreditCard className="w-5 h-5 ml-2" />
-                      اشترك الآن{selectedPkgObj ? ` في ${selectedPkgObj.name}` : ''}
-                    </Button>
+                    <div className="space-y-2">
+                      <Button
+                        disabled={!selectedPackage || !selectedCoach}
+                        onClick={() => setConfirmOpen(true)}
+                        className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black text-base py-6"
+                      >
+                        <CreditCard className="w-5 h-5 ml-2" />
+                        اشترك الآن{selectedPkgObj ? ` في ${selectedPkgObj.name}` : ''}
+                      </Button>
+                      {selectedPackage && !selectedCoach && (
+                        <p className="text-xs text-amber-500 font-semibold text-center">اختر مدربك أولاً — اختيار المدرب إلزامي لإتمام الاشتراك</p>
+                      )}
+                    </div>
                   </div>
                 )}
               </>

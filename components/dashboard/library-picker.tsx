@@ -9,8 +9,8 @@
  * - PdfPlanField: attach/replace/remove a PDF version of a plan
  *   (POST /uploads/document → pdfUrl on the plan).
  */
-import { useEffect, useRef, useState } from 'react';
-import { api, uploadDocument } from '@/lib/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError, uploadDocument } from '@/lib/api';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,29 +22,17 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { BookOpen, FileText, Loader2, Search, Trash2, Upload } from 'lucide-react';
+import { ConfirmDeleteDialog } from '@/components/dashboard/api-feedback';
+import {
+  LibraryExerciseCard,
+  LibraryExerciseEditorDialog,
+  type LibraryCardExercise,
+} from '@/components/dashboard/library-card';
 
-export const MUSCLE_GROUPS: { value: string; label: string }[] = [
-  { value: 'chest', label: 'الصدر' },
-  { value: 'back', label: 'الظهر' },
-  { value: 'arms', label: 'الذراعان' },
-  { value: 'legs', label: 'الأرجل' },
-  { value: 'shoulders', label: 'الأكتاف' },
-  { value: 'abs', label: 'البطن' },
-];
-
-export function muscleLabel(v: string): string {
-  return MUSCLE_GROUPS.find((g) => g.value === v)?.label || v;
-}
-
-export type LibraryExercise = {
-  id: string;
-  nameAr: string;
-  nameEn: string;
-  muscleGroup: string;
-  imageStartUrl: string | null;
-  imageEndUrl: string | null;
-  videoUrl: string | null;
-};
+// Shared library constants/type now live in library-card (the card spec
+// component); re-exported here so existing imports keep working.
+export { MUSCLE_GROUPS, muscleLabel, type LibraryExercise } from '@/components/dashboard/library-card';
+import { MUSCLE_GROUPS, type LibraryExercise } from '@/components/dashboard/library-card';
 
 export function LibraryExercisePicker({
   open,
@@ -57,30 +45,52 @@ export function LibraryExercisePicker({
 }) {
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
-  const [items, setItems] = useState<LibraryExercise[]>([]);
+  const [items, setItems] = useState<LibraryCardExercise[]>([]);
   const [loading, setLoading] = useState(false);
+  // Library-write permission of the CURRENT user (admin, or coach with
+  // «تطوير المكتبة») as reported by the list endpoint. Only then do the
+  // cards offer edit/delete — the picker otherwise stays select-only.
+  const [canManage, setCanManage] = useState(false);
+  const [editing, setEditing] = useState<LibraryCardExercise | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<LibraryCardExercise | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const runSearch = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.set('search', search.trim());
+      if (group) params.set('muscleGroup', group);
+      const res = await api.get<any>(`/exercises-library?${params.toString()}`);
+      const rows = Array.isArray(res?.items) ? res.items : Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+      setItems(rows.slice(0, 60));
+      setCanManage(!!res?.canManage);
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [search, group]);
 
   useEffect(() => {
     if (!open) return;
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
-      setLoading(true);
-      try {
-        const params = new URLSearchParams();
-        if (search.trim()) params.set('search', search.trim());
-        if (group) params.set('muscleGroup', group);
-        const res = await api.get<any>(`/exercises-library?${params.toString()}`);
-        const rows = Array.isArray(res?.items) ? res.items : Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
-        setItems(rows.slice(0, 60));
-      } catch {
-        setItems([]);
-      } finally {
-        setLoading(false);
-      }
-    }, 300);
+    timer.current = setTimeout(runSearch, 300);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [open, search, group]);
+  }, [open, runSearch]);
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await api.delete(`/exercises-library/${deleteTarget.id}`);
+      setItems((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+      toast.success('تم حذف التمرين من المكتبة');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حذف التمرين');
+    }
+    setDeleteTarget(null);
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -125,33 +135,36 @@ export function LibraryExercisePicker({
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {items.map((ex) => (
-                <button
+                <LibraryExerciseCard
                   key={ex.id}
-                  type="button"
-                  onClick={() => { onPick(ex); onOpenChange(false); }}
-                  className="text-right border border-border rounded-xl overflow-hidden bg-secondary/20 hover:border-orange-500/60 hover:ring-1 hover:ring-orange-500/30 transition-all"
-                >
-                  <div className="aspect-[4/3] bg-secondary flex items-center justify-center overflow-hidden">
-                    {ex.imageStartUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={ex.imageStartUrl} alt={ex.nameAr} className="w-full h-full object-cover" loading="lazy" />
-                    ) : (
-                      <span className="text-2xl">🏋️</span>
-                    )}
-                  </div>
-                  <div className="p-2.5">
-                    <p className="text-sm font-bold text-foreground leading-tight">{ex.nameAr}</p>
-                    {ex.nameAr !== ex.nameEn && (
-                      <p className="text-[11px] text-muted-foreground" dir="ltr">{ex.nameEn}</p>
-                    )}
-                    <p className="text-[11px] text-orange-600 dark:text-orange-400 font-semibold mt-1">{muscleLabel(ex.muscleGroup)}</p>
-                  </div>
-                </button>
+                  ex={ex}
+                  dedupeEn
+                  canManage={canManage}
+                  onPick={(picked) => { onPick(picked); onOpenChange(false); }}
+                  onEdit={(target) => { setEditing(target); setEditorOpen(true); }}
+                  onDelete={(target) => setDeleteTarget(target)}
+                />
               ))}
             </div>
           )}
         </div>
       </DialogContent>
+      <LibraryExerciseEditorDialog
+        open={editorOpen}
+        onOpenChange={setEditorOpen}
+        initial={editing}
+        onSaved={(saved) => {
+          setItems((prev) => prev.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)));
+          setEditing(null);
+        }}
+      />
+      <ConfirmDeleteDialog
+        open={!!deleteTarget}
+        title="حذف التمرين من المكتبة"
+        description={`هل أنت متأكد من حذف «${deleteTarget?.nameAr || ''}» من المكتبة المرجعية؟ (حذف ناعم: سيُعطَّل ولن يظهر للمدربين)`}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+      />
     </Dialog>
   );
 }

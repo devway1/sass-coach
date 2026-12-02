@@ -10,23 +10,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
-import { MUSCLE_GROUPS, muscleLabel, type LibraryExercise } from '@/components/dashboard/library-picker';
+import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { MUSCLE_GROUPS, type LibraryExercise } from '@/components/dashboard/library-picker';
+import {
+  LibraryExerciseCard,
+  LibraryExerciseEditorDialog,
+  type LibraryCardExercise,
+} from '@/components/dashboard/library-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { BookOpen, Pencil, Plus, Search } from 'lucide-react';
+import { BookOpen, Plus, Search } from 'lucide-react';
 
 type Row = LibraryExercise & { isActive?: boolean };
-
-const EMPTY_FORM = { nameAr: '', nameEn: '', muscleGroup: 'chest', imageStartUrl: '', imageEndUrl: '', videoUrl: '' };
 
 export default function AdminExerciseLibraryPage() {
   const [items, setItems] = useState<Row[]>([]);
@@ -39,9 +34,8 @@ export default function AdminExerciseLibraryPage() {
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
+  const [editingEx, setEditingEx] = useState<Row | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const PAGE_SIZE = 100;
@@ -83,47 +77,31 @@ export default function AdminExerciseLibraryPage() {
     load(search, group, next);
   };
 
-  const openCreate = () => { setEditingId(null); setForm(EMPTY_FORM); setEditorOpen(true); };
-  const openEdit = (ex: Row) => {
-    setEditingId(ex.id);
-    setForm({
-      nameAr: ex.nameAr || '', nameEn: ex.nameEn || '', muscleGroup: ex.muscleGroup || 'chest',
-      imageStartUrl: ex.imageStartUrl || '', imageEndUrl: ex.imageEndUrl || '', videoUrl: ex.videoUrl || '',
-    });
-    setEditorOpen(true);
+  const openCreate = () => { setEditingEx(null); setEditorOpen(true); };
+  const openEdit = (ex: Row) => { setEditingEx(ex); setEditorOpen(true); };
+
+  const handleSaved = (saved: LibraryCardExercise, isNew: boolean) => {
+    if (isNew) {
+      setItems((prev) => [saved as Row, ...prev]);
+      setTotal((t) => t + 1);
+    } else {
+      setItems((prev) => prev.map((x) => (x.id === saved.id ? { ...x, ...saved } : x)));
+    }
+    setEditingEx(null);
   };
 
-  const handleSave = async () => {
-    if (form.nameAr.trim().length < 2 || form.nameEn.trim().length < 2) {
-      toast.error('أدخل اسم التمرين بالعربي والإنجليزي');
-      return;
-    }
-    setSaving(true);
+  // The backend DELETE is a soft delete (isActive=false): the row stays
+  // listed here with its «معطّل» badge and can be re-activated.
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      const payload = {
-        nameAr: form.nameAr.trim(),
-        nameEn: form.nameEn.trim(),
-        muscleGroup: form.muscleGroup,
-        imageStartUrl: form.imageStartUrl.trim() || null,
-        imageEndUrl: form.imageEndUrl.trim() || null,
-        videoUrl: form.videoUrl.trim() || null,
-      };
-      if (editingId) {
-        const updated = await api.patch<Row>(`/exercises-library/${editingId}`, payload);
-        setItems((prev) => prev.map((x) => (x.id === editingId ? { ...x, ...updated } : x)));
-        toast.success('تم حفظ تعديلات التمرين');
-      } else {
-        const created = await api.post<Row>('/exercises-library', payload);
-        setItems((prev) => [created, ...prev]);
-        setTotal((t) => t + 1);
-        toast.success('تمت إضافة التمرين إلى المكتبة');
-      }
-      setEditorOpen(false);
+      await api.delete(`/exercises-library/${deleteTarget.id}`);
+      setItems((prev) => prev.map((x) => (x.id === deleteTarget.id ? { ...x, isActive: false } : x)));
+      toast.success('تم حذف التمرين من المكتبة (تعطيله)');
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'تعذر حفظ التمرين');
-    } finally {
-      setSaving(false);
+      toast.error(e instanceof ApiError ? e.message : 'تعذر حذف التمرين');
     }
+    setDeleteTarget(null);
   };
 
   const handleToggleActive = async (ex: Row) => {
@@ -196,38 +174,14 @@ export default function AdminExerciseLibraryPage() {
 
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
           {items.map((ex) => (
-            <div key={ex.id} className={`bg-card border border-border rounded-2xl overflow-hidden ${ex.isActive === false ? 'opacity-60' : ''}`}>
-              <div className="aspect-[4/3] bg-secondary/40 flex items-center justify-center overflow-hidden">
-                {ex.imageStartUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={ex.imageStartUrl} alt={ex.nameAr} className="w-full h-full object-cover" loading="lazy" />
-                ) : (
-                  <span className="text-3xl">🏋️</span>
-                )}
-              </div>
-              <div className="p-3 space-y-2">
-                <div>
-                  <p className="font-bold text-foreground text-sm leading-tight">{ex.nameAr}</p>
-                  <p className="text-[11px] text-muted-foreground" dir="ltr">{ex.nameEn}</p>
-                </div>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <Badge variant="secondary" className="text-[11px]">{muscleLabel(ex.muscleGroup)}</Badge>
-                  {ex.isActive === false && <Badge className="text-[11px] bg-red-500/15 text-red-600 dark:text-red-400">معطّل</Badge>}
-                  {ex.videoUrl && <Badge variant="outline" className="text-[11px]">فيديو</Badge>}
-                </div>
-                {canManage && (
-                  <div className="flex gap-2 pt-1">
-                    <Button size="sm" variant="outline" className="rounded-lg h-8 text-xs flex-1" onClick={() => openEdit(ex)}>
-                      <Pencil className="w-3.5 h-3.5 ml-1" />
-                      تعديل
-                    </Button>
-                    <Button size="sm" variant="ghost" className="rounded-lg h-8 text-xs" onClick={() => handleToggleActive(ex)}>
-                      {ex.isActive === false ? 'تفعيل' : 'تعطيل'}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </div>
+            <LibraryExerciseCard
+              key={ex.id}
+              ex={ex}
+              canManage={canManage}
+              onEdit={openEdit}
+              onDelete={(target) => setDeleteTarget(target)}
+              onToggleActive={handleToggleActive}
+            />
           ))}
         </div>
 
@@ -250,57 +204,19 @@ export default function AdminExerciseLibraryPage() {
         )}
       </div>
 
-      <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-        <DialogContent className="rounded-2xl">
-          <DialogHeader>
-            <DialogTitle>{editingId ? 'تعديل تمرين' : 'إضافة تمرين للمكتبة'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="font-semibold">الاسم بالعربي *</Label>
-                <Input value={form.nameAr} onChange={(e) => setForm({ ...form, nameAr: e.target.value })} className="h-10 rounded-lg" placeholder="ضغط صدر بالبار" />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="font-semibold">الاسم بالإنجليزي *</Label>
-                <Input value={form.nameEn} onChange={(e) => setForm({ ...form, nameEn: e.target.value })} className="h-10 rounded-lg" dir="ltr" placeholder="Barbell Bench Press" />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="font-semibold">مجموعة العضلات</Label>
-              <select
-                value={form.muscleGroup}
-                onChange={(e) => setForm({ ...form, muscleGroup: e.target.value })}
-                className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
-              >
-                {MUSCLE_GROUPS.map((g) => (
-                  <option key={g.value} value={g.value}>{g.label}</option>
-                ))}
-              </select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="font-semibold">صورة وضع البداية</Label>
-                <Input value={form.imageStartUrl} onChange={(e) => setForm({ ...form, imageStartUrl: e.target.value })} className="h-10 rounded-lg" dir="ltr" placeholder="https://…" />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="font-semibold">صورة وضع النهاية</Label>
-                <Input value={form.imageEndUrl} onChange={(e) => setForm({ ...form, imageEndUrl: e.target.value })} className="h-10 rounded-lg" dir="ltr" placeholder="https://…" />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="font-semibold">رابط فيديو الشرح (اختياري)</Label>
-              <Input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} className="h-10 rounded-lg" dir="ltr" placeholder="https://…" />
-            </div>
-            <div className="flex gap-3 pt-1">
-              <Button onClick={handleSave} disabled={saving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
-                {saving ? 'جاري الحفظ...' : editingId ? 'حفظ التعديلات' : 'إضافة التمرين'}
-              </Button>
-              <Button onClick={() => setEditorOpen(false)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <LibraryExerciseEditorDialog
+        open={editorOpen}
+        onOpenChange={setEditorOpen}
+        initial={editingEx}
+        onSaved={handleSaved}
+      />
+      <ConfirmDeleteDialog
+        open={!!deleteTarget}
+        title="حذف التمرين من المكتبة"
+        description={`هل أنت متأكد من حذف «${deleteTarget?.nameAr || ''}»؟ (حذف ناعم: سيُعطَّل التمرين ويمكن إعادة تفعيله لاحقاً)`}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+      />
     </AdminLayout>
   );
 }

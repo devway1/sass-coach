@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
-import { ExportPdfButton, PlanPdfViewer, PlanPrintStyles } from '@/components/dashboard/plan-pdf';
+import { ExportPdfButton, NutritionPlanPrintView, PlanPdfViewer, PlanPrintStyles, PrintPortal } from '@/components/dashboard/plan-pdf';
 import {
   Utensils,
   Plus,
@@ -118,6 +118,21 @@ export default function NutritionPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Fixes round item 3: coach-directed actions («طلب تعديل») are only offered
+  // to trainees with an ACTIVE subscription AND an existing plan.
+  const [hasActiveSub, setHasActiveSub] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.get<any>('/subscriptions');
+        const list = Array.isArray(data) ? data : data?.items || [];
+        if (!cancelled) setHasActiveSub(list.some((s: any) => s.status === 'ACTIVE'));
+      } catch { /* stays false — the action stays hidden */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -196,16 +211,23 @@ export default function NutritionPage() {
           </div>
           <div className="flex items-center gap-2">
             {plan && <ExportPdfButton className="rounded-xl h-11 print:hidden" />}
-            <Button
-              onClick={() => toast.info('لطلب تعديل على خطتك الغذائية، راسل مدربك من صفحة الرسائل')}
-              className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25"
-            >
-              <Plus className="w-4 h-4 ml-2" />
-              طلب تعديل
-            </Button>
+            {plan && hasActiveSub && (
+              <Button
+                onClick={() => toast.info('لطلب تعديل على خطتك الغذائية، راسل مدربك من صفحة الرسائل')}
+                className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25"
+              >
+                <Plus className="w-4 h-4 ml-2" />
+                طلب تعديل
+              </Button>
+            )}
           </div>
         </div>
         <PlanPrintStyles />
+        {plan && (
+          <PrintPortal>
+            <NutritionPlanPrintView plan={plan} />
+          </PrintPortal>
+        )}
 
         {loadError ? (
           <div className="bg-card border border-border rounded-2xl p-8 text-center space-y-3">
@@ -233,7 +255,7 @@ export default function NutritionPage() {
             </TabsList>
 
             {/* Current Plan Tab */}
-            <TabsContent value="current-plan" className="space-y-6 mt-6" data-print-area>
+            <TabsContent value="current-plan" className="space-y-6 mt-6">
               {plan.pdfUrl && <PlanPdfViewer pdfUrl={plan.pdfUrl} title="نسخة PDF من خطتك الغذائية" />}
               <div className="bg-card border border-border rounded-2xl p-6">
                 <div className="flex items-start justify-between mb-6">

@@ -17,6 +17,7 @@ import {
   Bell,
   Mail,
   BookOpen,
+  Star,
   Settings,
   LogOut,
   Menu,
@@ -46,6 +47,7 @@ const navItems = [
   { href: '/admin/dashboard/payments', label: 'المدفوعات', icon: DollarSign },
   { href: '/admin/dashboard/exercise-library', label: 'مكتبة التمارين', icon: BookOpen },
   { href: '/admin/dashboard/blog', label: 'المدونة', icon: FileText },
+  { href: '/admin/dashboard/stories', label: 'قصص النجاح', icon: Star },
   { href: '/admin/dashboard/notifications', label: 'الإشعارات', icon: Bell },
   { href: '/admin/dashboard/contact-messages', label: 'رسائل التواصل', icon: Mail },
 ];

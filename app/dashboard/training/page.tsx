@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn, formatShortDate } from '@/lib/utils';
-import { ExportPdfButton, PlanPdfViewer, PlanPrintStyles } from '@/components/dashboard/plan-pdf';
+import { ExportPdfButton, PlanPdfViewer, PlanPrintStyles, PrintPortal, WorkoutPlanPrintView } from '@/components/dashboard/plan-pdf';
 import {
   Dumbbell,
   Clock,
@@ -50,8 +50,11 @@ function mapApiExercise(e: any, idx: number): ExRow {
     reps: String(e.reps ?? '10'),
     restSeconds: e.restSeconds ?? 0,
     notes: e.notes || '',
-    video: e.videoUrl || undefined,
-    imageUrl: e.imageUrl || undefined,
+    video: e.videoUrl || e.libraryExercise?.videoUrl || undefined,
+    // Fixes round 2a: fall back to the linked library exercise's image when
+    // the plan exercise itself carries none (legacy plans). The backend also
+    // resolves name-matched library images into imageUrl on read.
+    imageUrl: e.imageUrl || e.libraryExercise?.imageStartUrl || undefined,
     muscleGroups: groups,
   };
 }
@@ -210,6 +213,20 @@ export default function TrainingPage() {
           {plan && <ExportPdfButton className="rounded-xl h-10 print:hidden shrink-0" />}
         </div>
         <PlanPrintStyles />
+        {plan && (
+          <PrintPortal>
+            <WorkoutPlanPrintView
+              plan={{
+                title: plan.title || '',
+                description: plan.description || '',
+                coachName: plan.coach?.fullName || '',
+                startDate: plan.startDate ? formatShortDate(plan.startDate) : '',
+                daysPerWeek: plan.daysPerWeek ?? days.length,
+              }}
+              days={days}
+            />
+          </PrintPortal>
+        )}
 
         {loadError ? (
           <div className="bg-card border border-border rounded-2xl p-8 text-center space-y-3">
@@ -226,7 +243,7 @@ export default function TrainingPage() {
             <p className="text-sm text-muted-foreground">لم يضف مدربك خطة تدريبية لحسابك حتى الآن — ستظهر هنا فور إضافتها.</p>
           </div>
         ) : plan ? (
-          <div data-print-area className="space-y-6">
+          <div className="space-y-6">
             {plan.pdfUrl && <PlanPdfViewer pdfUrl={plan.pdfUrl} title="نسخة PDF من برنامجك التدريبي" />}
             {/* Program Info */}
             <div className="bg-card border border-border rounded-2xl p-6">
