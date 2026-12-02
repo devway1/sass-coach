@@ -87,6 +87,8 @@ export default function CoachTraineeDetailsPage() {
   }, [id]);
 
   const p = data?.traineeProfile || {};
+  const completenessPct: number =
+    typeof data?.dataCompleteness === 'number' ? data.dataCompleteness : data?.dataCompleteness?.percent ?? 100;
   const equipment = Array.isArray(p.availableEquipment)
     ? p.availableEquipment.join('، ')
     : p.availableEquipment
@@ -138,10 +140,10 @@ export default function CoachTraineeDetailsPage() {
                     ) : (
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">لا يوجد اشتراك</span>
                     )}
-                    {(data.dataCompleteness ?? 100) < 100 && (
+                    {completenessPct < 100 && (
                       <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
                         <AlertTriangle className="w-3 h-3" />
-                        البيانات مكتملة بنسبة {data.dataCompleteness}% فقط
+                        البيانات مكتملة بنسبة {completenessPct}% فقط
                       </span>
                     )}
                   </div>

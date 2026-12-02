@@ -30,7 +30,7 @@ type TraineeRow = {
   phone?: string | null;
   avatarUrl?: string | null;
   avatar?: string | null;
-  dataCompleteness: number;
+  dataCompleteness: number | { percent: number };
   traineeProfile?: { goal?: string | null } | null;
   currentSubscription: { id: string; status: string; packageName: string | null; endDate: string | null } | null;
   workoutPlan: PlanRef;
@@ -71,6 +71,11 @@ const FILTERS: Array<{ key: FilterKey; label: string }> = [
   { key: 'incomplete-data', label: 'بيانات ناقصة' },
 ];
 
+// profileCompleteness() returns an object server-side; older cached
+// shapes may carry a bare number — normalize to a percent.
+const pctOf = (t: TraineeRow): number =>
+  typeof t.dataCompleteness === 'number' ? t.dataCompleteness : t.dataCompleteness?.percent ?? 100;
+
 function matches(t: TraineeRow, f: FilterKey): boolean {
   switch (f) {
     case 'active': return t.currentSubscription?.status === 'ACTIVE';
@@ -78,7 +83,7 @@ function matches(t: TraineeRow, f: FilterKey): boolean {
     case 'complete': return !!t.workoutPlan && !!t.nutritionPlan;
     case 'no-workout': return !t.workoutPlan;
     case 'no-nutrition': return !t.nutritionPlan;
-    case 'incomplete-data': return (t.dataCompleteness ?? 100) < 100;
+    case 'incomplete-data': return pctOf(t) < 100;
     default: return true;
   }
 }
@@ -225,7 +230,7 @@ export default function CoachTraineesPage() {
           {visible.map((t) => {
             const sub = t.currentSubscription;
             const subChip = sub ? SUB_CHIP[sub.status] : null;
-            const incomplete = (t.dataCompleteness ?? 100) < 100;
+            const incomplete = pctOf(t) < 100;
             return (
               <div key={t.id} className="bg-card border border-border rounded-2xl p-4 space-y-3 flex flex-col">
                 <div className="flex items-start justify-between gap-2">
@@ -247,9 +252,9 @@ export default function CoachTraineesPage() {
                     </div>
                   </div>
                   {incomplete && (
-                    <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0" title={`اكتمال البيانات ${t.dataCompleteness}%`}>
+                    <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0" title={`اكتمال البيانات ${pctOf(t)}%`}>
                       <AlertTriangle className="w-3 h-3" />
-                      بيانات ناقصة {t.dataCompleteness}%
+                      بيانات ناقصة {pctOf(t)}%
                     </span>
                   )}
                 </div>
