@@ -37,6 +37,7 @@ export const MUSCLE_GROUPS: { value: string; label: string }[] = [
   { value: 'legs', label: 'الأرجل' },
   { value: 'shoulders', label: 'الأكتاف' },
   { value: 'abs', label: 'البطن' },
+  { value: 'full-body', label: 'الجسم الكامل' },
 ];
 
 export function muscleLabel(v: string): string {
