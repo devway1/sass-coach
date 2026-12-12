@@ -56,7 +56,7 @@ export function AboutSection() {
               {/* Main Coach Image */}
               <div className="rounded-3xl overflow-hidden shadow-2xl">
                 <img
-                  src="https://images.pexels.com/photos/1552242/pexels-photo-1552242.jpeg?w=500"
+                  src="/about-coach.webp"
                   alt="المدرب"
                   className="w-full h-[500px] object-cover"
                 />
