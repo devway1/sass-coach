@@ -137,14 +137,14 @@ export function HeroSection() {
           </div>
 
           {/* Right Content - Coach Image & Stats */}
-          <div className="relative hidden lg:block">
-            <div className="relative">
+          <div className="relative">
+            <div className="relative w-full max-w-[420px] mx-auto lg:max-w-none">
               {/* Main Image */}
-              <div className="relative z-10 rounded-3xl overflow-hidden w-[420px] mx-auto">
+              <div className="relative z-10 rounded-3xl overflow-hidden w-full max-w-[420px] mx-auto">
                 <img
                   src="/hero-coach.webp"
                   alt="مدرب رياضي"
-                  className="w-full h-[560px] object-cover"
+                  className="w-full h-[460px] lg:h-[560px] object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
               </div>
