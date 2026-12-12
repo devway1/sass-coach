@@ -142,7 +142,7 @@ export function HeroSection() {
               {/* Main Image */}
               <div className="relative z-10 rounded-3xl overflow-hidden w-[420px] mx-auto">
                 <img
-                  src="https://images.pexels.com/photos/1229356/pexels-photo-1229356.jpeg?w=500"
+                  src="/hero-coach.webp"
                   alt="مدرب رياضي"
                   className="w-full h-[560px] object-cover"
                 />
