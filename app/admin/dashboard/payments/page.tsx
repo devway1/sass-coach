@@ -210,10 +210,10 @@ export default function AdminPaymentsPage() {
         {loadError && <ErrorBanner message="تعذر تحميل المدفوعات من الخادم — تحقق من الاتصال وحاول مجدداً." onRetry={() => { setLoading(true); setLoadError(false); setReloadKey((k) => k + 1); }} />}
 
         {/* Stats — revenue from confirmed payments only */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+          <div className="col-span-2 min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm sm:col-span-1">
             <p className="text-muted-foreground text-xs mb-1">إجمالي الإيرادات (المؤكدة فقط)</p>
-            <p className="text-2xl font-black text-green-600 dark:text-green-400">{totalRevenue.toLocaleString('ar-EG-u-nu-latn')} {mainCurrency}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{totalRevenue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 0 })} {mainCurrency}</p>
           </div>
           <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">المعاملات المؤكدة</p>
@@ -222,7 +222,7 @@ export default function AdminPaymentsPage() {
           <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">قيد الانتظار</p>
             <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{loading ? '—' : (pendingPayments.length)}</p>
-            <p className="text-xs text-muted-foreground mt-1">بمبلغ {pendingAmount.toLocaleString('ar-EG-u-nu-latn')} {mainCurrency}</p>
+            <p className="text-xs text-muted-foreground mt-1">بمبلغ {pendingAmount.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 0 })} {mainCurrency}</p>
           </div>
           <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">فشلت</p>

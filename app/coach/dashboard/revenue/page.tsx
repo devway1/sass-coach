@@ -114,7 +114,7 @@ export default function CoachRevenuePage() {
           <div className="bg-card border border-border rounded-2xl p-6">
             <p className="text-muted-foreground text-xs mb-2">إجمالي الإيرادات</p>
             <p className="text-3xl font-black text-green-600 dark:text-green-400">
-              {totalRevenue !== null ? `${totalRevenue.toLocaleString('ar-EG-u-nu-latn')} ج.م` : '—'}
+              {totalRevenue !== null ? `${totalRevenue.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 0 })} ج.م` : '—'}
             </p>
             <p className="text-xs text-green-600 dark:text-green-400 mt-2">مدفوعات مؤكدة فقط</p>
           </div>
@@ -127,7 +127,7 @@ export default function CoachRevenuePage() {
 
           <div className="bg-card border border-border rounded-2xl p-6">
             <p className="text-muted-foreground text-xs mb-2">قيد الانتظار</p>
-            <p className="text-3xl font-black text-blue-600 dark:text-blue-400">{pendingAmount.toLocaleString('ar-EG-u-nu-latn')} ج.م</p>
+            <p className="text-3xl font-black text-blue-600 dark:text-blue-400">{pendingAmount.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 0 })} ج.م</p>
             <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">مجموع المدفوعات المعلّقة في السجل</p>
           </div>
 

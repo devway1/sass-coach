@@ -30,7 +30,7 @@ import {
   LabelList,
 } from 'recharts';
 
-const fmtEGP = (v: number) => `${v.toLocaleString('en-US')} ج.م`;
+const fmtEGP = (v: number) => `${v.toLocaleString('en-US', { maximumFractionDigits: 0 })} ج.م`;
 
 /** Revenue chart tooltip — platform-styled card instead of the default box. */
 function RevenueTooltip({ active, payload, label }: any) {

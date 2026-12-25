@@ -393,7 +393,7 @@ export function ClientDashboardHome() {
           <SectionError onRetry={retry} />
         ) : goalPct != null ? (
           <>
-            <div className="relative h-4 bg-secondary rounded-full overflow-hidden">
+            <div className="relative h-3.5 rounded-full bg-muted shadow-[inset_0_1px_3px_hsl(0_0%_0%/0.25)] ring-1 ring-inset ring-border overflow-hidden">
               <div
                 className="absolute inset-y-0 right-0 bg-gradient-to-l from-orange-500 to-orange-400 rounded-full transition-all duration-1000"
                 style={{ width: `${goalPct}%` }}

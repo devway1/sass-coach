@@ -107,7 +107,7 @@ export default function CoachAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-muted-foreground text-xs mb-1">الخطط التدريبية</p>
-                <p className="text-2xl font-black text-green-600 dark:text-green-400">{stats ? stats.workoutPlans : '—'}</p>
+                <p className="text-2xl font-black tabular-nums text-foreground">{stats ? stats.workoutPlans : '—'}</p>
               </div>
               <div className="w-12 h-12 rounded-lg bg-green-500/10 flex items-center justify-center">
                 <Dumbbell className="w-6 h-6 text-green-500" />
@@ -119,7 +119,7 @@ export default function CoachAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-muted-foreground text-xs mb-1">الخطط الغذائية</p>
-                <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{stats ? stats.nutritionPlans : '—'}</p>
+                <p className="text-2xl font-black tabular-nums text-foreground">{stats ? stats.nutritionPlans : '—'}</p>
               </div>
               <div className="w-12 h-12 rounded-lg bg-orange-500/10 flex items-center justify-center">
                 <Utensils className="w-6 h-6 text-orange-500" />
@@ -131,7 +131,7 @@ export default function CoachAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-muted-foreground text-xs mb-1">المتابعات المسجلة</p>
-                <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{stats ? stats.checkInsCount : '—'}</p>
+                <p className="text-2xl font-black tabular-nums text-foreground">{stats ? stats.checkInsCount : '—'}</p>
               </div>
               <div className="w-12 h-12 rounded-lg bg-orange-500/10 flex items-center justify-center">
                 <CheckCircle className="w-6 h-6 text-orange-500" />

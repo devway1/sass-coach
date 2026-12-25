@@ -472,10 +472,10 @@ export default function AdminPackagesPage() {
         )}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {packages.map((pkg) => (
-            <div key={pkg.id} className="relative bg-card border border-border rounded-2xl p-6 overflow-hidden">
+            <div key={pkg.id} className="relative flex h-full flex-col bg-card border border-border rounded-2xl p-6 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-primary/30 hover:shadow-md">
               {/* Popular Badge */}
               {pkg.isPopular && (
-                <div className="absolute top-0 right-0 bg-gradient-to-r from-orange-500 to-orange-600 text-white px-4 py-1 text-xs font-bold rounded-bl-lg">
+                <div className="absolute -top-3 right-6 bg-gradient-to-l from-orange-500 to-orange-600 text-white px-3.5 py-1 text-xs font-bold rounded-full shadow-glow">
                   الأكثر شهرة
                 </div>
               )}
@@ -525,7 +525,7 @@ export default function AdminPackagesPage() {
               </div>
 
               {/* Weekly follow-up toggle */}
-              <div className="flex items-center gap-3 p-3 rounded-lg bg-secondary/30 mb-4">
+              <div className="mt-auto flex items-center gap-3 p-3 rounded-lg bg-secondary/30 mb-4">
                 <Switch
                     checked={pkg.features.includes('weeklyFollowUp')}
                     onCheckedChange={() => handleToggleWeeklyFollowUp(pkg)}

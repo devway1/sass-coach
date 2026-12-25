@@ -6,7 +6,7 @@ import { CardGridSkeleton, StatCardsSkeleton } from '@/components/dashboard/skel
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { cn, formatShortDate } from '@/lib/utils';
-import { Trophy, Zap, AlertCircle, Lock } from 'lucide-react';
+import { Trophy, Zap, AlertCircle, Lock, Star, TrendingUp } from 'lucide-react';
 
 type AchievementRow = {
   id: string;
@@ -172,9 +172,9 @@ export default function AchievementsPage() {
   const completionPct = list.length > 0 ? Math.round((earnedCount / list.length) * 100) : 0;
 
   const displayStats = [
-    { label: 'النقاط الإجمالية', value: String(totalPoints), icon: '⭐' },
-    { label: 'الإنجازات المكتملة', value: `${earnedCount} من ${list.length}`, icon: '🏆' },
-    { label: 'نسبة الإكمال', value: `${completionPct}%`, icon: '📈' },
+    { label: 'النقاط الإجمالية', value: String(totalPoints), icon: Star, tone: 'bg-amber-500/10 text-amber-600 dark:text-amber-400' },
+    { label: 'الإنجازات المكتملة', value: `${earnedCount} من ${list.length}`, icon: Trophy, tone: 'bg-orange-500/10 text-orange-600 dark:text-orange-400' },
+    { label: 'نسبة الإكمال', value: `${completionPct}%`, icon: TrendingUp, tone: 'bg-green-500/10 text-green-600 dark:text-green-400' },
   ];
 
   return (
@@ -208,10 +208,14 @@ export default function AchievementsPage() {
             {/* Stats Grid — derived from real API data only */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {displayStats.map((stat, i) => (
-                <div key={i} className="bg-card border border-border rounded-2xl p-4 text-center">
-                  <div className="text-3xl mb-2">{stat.icon}</div>
-                  <div className="text-xs text-muted-foreground mb-1">{stat.label}</div>
-                  <div className="text-xl font-black text-foreground">{stat.value}</div>
+                <div key={i} className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-primary/30 hover:shadow-md">
+                  <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', stat.tone)}>
+                    <stat.icon className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold text-muted-foreground">{stat.label}</div>
+                    <div className="mt-0.5 text-2xl font-black tabular-nums text-foreground">{stat.value}</div>
+                  </div>
                 </div>
               ))}
             </div>

@@ -426,16 +426,16 @@ export default function AdminClientsPage() {
         {/* Clients Table */}
         <div className="bg-card border border-border rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[880px] text-sm">
               <thead className="bg-secondary/50 border-b border-border">
                 <tr>
-                  <th className="px-6 py-3 text-right font-semibold text-foreground">العميل</th>
-                  <th className="px-6 py-3 text-right font-semibold text-foreground">البريد الإلكتروني</th>
-                  <th className="px-6 py-3 text-right font-semibold text-foreground">تاريخ الانضمام</th>
-                  <th className="px-6 py-3 text-right font-semibold text-foreground">المدرب</th>
-                  <th className="px-6 py-3 text-right font-semibold text-foreground">الوزن</th>
-                  <th className="px-6 py-3 text-right font-semibold text-foreground">الحالة</th>
-                  <th className="px-6 py-3 text-center font-semibold text-foreground">الإجراء</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right text-[13px] font-bold text-muted-foreground">العميل</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right text-[13px] font-bold text-muted-foreground">البريد الإلكتروني</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right text-[13px] font-bold text-muted-foreground">تاريخ الانضمام</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right text-[13px] font-bold text-muted-foreground">المدرب</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right text-[13px] font-bold text-muted-foreground">الوزن</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right text-[13px] font-bold text-muted-foreground">الحالة</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-center text-[13px] font-bold text-muted-foreground">الإجراء</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -450,7 +450,7 @@ export default function AdminClientsPage() {
                 )}
                 {filteredClients.map((client) => (
                   <tr key={client.id} className="hover:bg-secondary/20 transition-colors">
-                    <td className="px-6 py-4">
+                    <td className="whitespace-nowrap px-4 py-3.5">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-8 w-8">
                           <AvatarImage src={client.avatarUrl || undefined} />
@@ -459,25 +459,25 @@ export default function AdminClientsPage() {
                         <span className="font-medium text-foreground">{client.name}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-muted-foreground">{client.email}</td>
-                    <td className="px-6 py-4 text-muted-foreground">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground" dir="ltr" style={{textAlign:'right'}}>{client.email}</td>
+                    <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
                       <span className="flex items-center gap-2">
                         <Calendar className="w-3.5 h-3.5" />
                         {formatShortDate(client.joinDate)}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-muted-foreground">{coachName(client.coachId)}</td>
-                    <td className="px-6 py-4 text-muted-foreground">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">{coachName(client.coachId)}</td>
+                    <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
                       {client.currentWeight != null || client.targetWeight != null
                         ? `${client.currentWeight ?? '—'} → ${client.targetWeight ?? '—'} كجم`
                         : '—'}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="whitespace-nowrap px-4 py-3.5">
                       <Badge className={client.status === 'active' ? 'bg-green-500/20 text-green-700 dark:text-green-400 border-green-200' : 'bg-orange-500/20 text-orange-700 dark:text-orange-400 border-orange-200'}>
                         {client.status === 'active' ? 'نشط' : 'غير نشط'}
                       </Badge>
                     </td>
-                    <td className="px-6 py-4 text-center">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-center">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="sm" className="rounded-lg">

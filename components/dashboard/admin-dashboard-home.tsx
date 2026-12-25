@@ -133,7 +133,7 @@ export function AdminDashboardHome() {
         {[
           { icon: Users, label: 'إجمالي المستخدمين', value: stats ? String(stats.totalUsers) : dash, change: stats ? `${stats.totalTrainees} متدرب` : dash, tone: 'blue' as StatTone },
           { icon: UserCheck, label: 'الاشتراكات النشطة', value: stats ? String(stats.subscriptions?.active ?? 0) : dash, change: stats ? `${stats.subscriptions?.pending ?? 0} قيد الانتظار` : dash, tone: 'green' as StatTone },
-          { icon: DollarSign, label: 'الإيرادات المؤكدة', value: stats ? (stats.revenue?.total ?? 0).toLocaleString('ar-EG-u-nu-latn') : dash, suffix: ' ج.م', change: stats ? `${stats.revenue?.confirmedPayments ?? 0} عملية مؤكدة` : dash, tone: 'orange' as StatTone },
+          { icon: DollarSign, label: 'الإيرادات المؤكدة', value: stats ? (stats.revenue?.total ?? 0).toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 0 }) : dash, suffix: ' ج.م', change: stats ? `${stats.revenue?.confirmedPayments ?? 0} عملية مؤكدة` : dash, tone: 'orange' as StatTone },
           { icon: Dumbbell, label: 'المدربين', value: stats ? String(stats.totalCoaches) : dash, change: stats ? 'مدرب معتمد على المنصة' : dash, tone: 'purple' as StatTone },
         ].map((stat, i) => (
           <StatCard key={i} icon={stat.icon} label={stat.label} value={stat.value} suffix={stat.suffix} context={stat.change} tone={stat.tone} />
@@ -198,7 +198,7 @@ export function AdminDashboardHome() {
                       <div className="w-3 h-3 rounded-full" style={{ background: pkg.color }} />
                       <span className="text-foreground font-medium">{pkg.name}</span>
                     </div>
-                    <span className="font-bold text-foreground">
+                    <span className="font-bold tabular-nums text-foreground" dir="ltr">
                       {pkg.value} ({Math.round((pkg.value / distributionTotal) * 100)}%)
                     </span>
                   </div>
@@ -247,7 +247,7 @@ export function AdminDashboardHome() {
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="font-bold text-foreground text-sm">{(coach.confirmedRevenue ?? 0).toLocaleString('ar-EG-u-nu-latn')} ج.م</div>
+                    <div className="font-bold text-foreground text-sm">{(coach.confirmedRevenue ?? 0).toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 0 })} ج.م</div>
                     <div className="text-xs text-muted-foreground mt-0.5">إيرادات مؤكدة</div>
                   </div>
                 </div>
