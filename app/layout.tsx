@@ -13,6 +13,15 @@ const cairo = Cairo({
   display: 'swap',
 });
 
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#0a0d16' },
+    { media: '(prefers-color-scheme: light)', color: '#faf7f2' },
+  ],
+};
+
 export const metadata: Metadata = {
   title: {
     default: 'SASS-Coach | منصة التدريب الرياضي المتخصصة',
@@ -58,7 +67,7 @@ export default function RootLayout({
       <body className={`${cairo.variable} font-sans antialiased`} suppressHydrationWarning>
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
+          defaultTheme="dark"
           enableSystem
         >
           <AuthProvider><MaintenanceGate>{children}</MaintenanceGate></AuthProvider>
