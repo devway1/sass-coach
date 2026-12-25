@@ -99,7 +99,7 @@ export function TransformationsSection() {
                     <div className="grid grid-cols-2 h-full">
                       <div className="relative overflow-hidden bg-secondary">
                         {beforeImg && (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={beforeImg}
                             alt="قبل"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -112,7 +112,7 @@ export function TransformationsSection() {
                       </div>
                       <div className="relative overflow-hidden bg-secondary">
                         {afterImg && (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={afterImg}
                             alt="بعد"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

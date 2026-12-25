@@ -91,7 +91,43 @@ async function fetchOrNetworkError<T>(doFetch: () => Promise<T>): Promise<T> {
   }
 }
 
+// --- GET deduplication + short cache (redesign Phase 4) -------------------
+// Concurrent identical GETs share one request; successful GETs are cached
+// briefly (public catalog data longer). Any mutation clears the cache, and
+// realtime surfaces (chat/notifications/auth) are never cached.
+const getCache = new Map<string, { at: number; value: unknown }>();
+const getInflight = new Map<string, Promise<unknown>>();
+const NO_CACHE = ['/conversations', '/notifications', '/auth/'];
+function cacheTtl(path: string): number {
+  if (NO_CACHE.some((p) => path.startsWith(p))) return 0;
+  if (/^\/(stats|packages|coaches|stories|blog|settings\/public)/.test(path)) return 60_000;
+  return 10_000;
+}
+export function clearApiCache() { getCache.clear(); }
+
 export async function apiRequest<T = any>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase();
+  if (method === 'GET') {
+    const ttl = cacheTtl(path);
+    if (ttl > 0) {
+      const key = `${options.auth === false ? 'public' : tokenStore.access || 'anon'}:${path}`;
+      const hit = getCache.get(key);
+      if (hit && Date.now() - hit.at < ttl) return hit.value as T;
+      const pending = getInflight.get(key);
+      if (pending) return pending as Promise<T>;
+      const promise = apiRequestInner<T>(path, options)
+        .then((value) => { getCache.set(key, { at: Date.now(), value }); return value; })
+        .finally(() => { getInflight.delete(key); });
+      getInflight.set(key, promise);
+      return promise;
+    }
+  }
+  const result = await apiRequestInner<T>(path, options);
+  if (method !== 'GET') clearApiCache();
+  return result;
+}
+
+async function apiRequestInner<T = any>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, auth = true, headers, ...rest } = options;
 
   const doFetch = () =>
@@ -151,6 +187,7 @@ export async function apiUpload<T = any>(path: string, formData: FormData): Prom
   if (!res.ok) {
     throw new ApiError(res.status, json?.error || 'حدث خطأ في الاتصال بالخادم', json?.code);
   }
+  clearApiCache();
   return (json?.data !== undefined ? json.data : json) as T;
 }
 

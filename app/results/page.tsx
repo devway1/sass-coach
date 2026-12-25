@@ -214,7 +214,7 @@ function StoryCard({ story, large = false }: { story: SuccessStory; large?: bool
           <div className="relative h-72">
             <div className="grid grid-cols-2 h-full">
               <div className="relative bg-secondary">
-                {beforeImg && <img src={beforeImg} alt="قبل" className="w-full h-full object-cover" />}
+                {beforeImg && <img loading="lazy" decoding="async" src={beforeImg} alt="قبل" className="w-full h-full object-cover" />}
                 <div className="absolute inset-0 bg-black/40" />
                 <span className="absolute top-4 right-4 bg-black/70 text-white text-xs font-bold px-3 py-1.5 rounded-xl">قبل</span>
                 {story.beforeWeight != null && (
@@ -227,7 +227,7 @@ function StoryCard({ story, large = false }: { story: SuccessStory; large?: bool
                 )}
               </div>
               <div className="relative bg-secondary">
-                {afterImg && <img src={afterImg} alt="بعد" className="w-full h-full object-cover" />}
+                {afterImg && <img loading="lazy" decoding="async" src={afterImg} alt="بعد" className="w-full h-full object-cover" />}
                 <div className="absolute inset-0 bg-black/20" />
                 <span className="absolute top-4 left-4 bg-orange-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl">بعد</span>
                 {story.afterWeight != null && (
@@ -295,12 +295,12 @@ function StoryCard({ story, large = false }: { story: SuccessStory; large?: bool
         <div className="relative h-52">
           <div className="grid grid-cols-2 h-full">
             <div className="relative bg-secondary">
-              {beforeImg && <img src={beforeImg} alt="قبل" className="w-full h-full object-cover" />}
+              {beforeImg && <img loading="lazy" decoding="async" src={beforeImg} alt="قبل" className="w-full h-full object-cover" />}
               <div className="absolute inset-0 bg-black/40" />
               <span className="absolute top-3 right-3 bg-black/60 text-white text-xs font-bold px-2 py-0.5 rounded-lg">قبل</span>
             </div>
             <div className="relative bg-secondary">
-              {afterImg && <img src={afterImg} alt="بعد" className="w-full h-full object-cover" />}
+              {afterImg && <img loading="lazy" decoding="async" src={afterImg} alt="بعد" className="w-full h-full object-cover" />}
               <span className="absolute top-3 left-3 bg-orange-500 text-white text-xs font-bold px-2 py-0.5 rounded-lg">بعد</span>
             </div>
             <div className="absolute inset-y-0 left-1/2 w-0.5 bg-white/50 z-10" />

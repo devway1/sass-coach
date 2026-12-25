@@ -55,7 +55,7 @@ export function AboutSection() {
             <div className="relative w-full max-w-[420px] mx-auto">
               {/* Main Coach Image */}
               <div className="rounded-3xl overflow-hidden shadow-2xl">
-                <img
+                <img loading="lazy" decoding="async"
                   src="/about-coach.webp"
                   alt="المدرب"
                   className="w-full h-[500px] object-cover"

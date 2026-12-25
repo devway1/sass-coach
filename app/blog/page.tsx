@@ -192,7 +192,7 @@ export default function BlogPage() {
               <div className="grid md:grid-cols-2 gap-8 bg-card border border-border rounded-3xl overflow-hidden hover:shadow-xl transition-all duration-300">
                 <div className="h-64 md:h-auto overflow-hidden bg-gradient-to-br from-orange-500/25 via-background to-orange-600/10">
                   {featured.image ? (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={featured.image}
                       alt={featured.title}
                       className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
@@ -233,7 +233,7 @@ export default function BlogPage() {
                 <article className="bg-card border border-border rounded-2xl overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1 h-full flex flex-col">
                   <div className="h-48 overflow-hidden bg-gradient-to-br from-orange-500/25 via-background to-orange-600/10">
                     {post.image ? (
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={post.image}
                         alt={post.title}
                         className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
