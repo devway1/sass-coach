@@ -4,7 +4,8 @@ import { LightboxImage } from '@/components/dashboard/image-lightbox';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, ErrorBanner } from '@/components/dashboard/api-feedback';
+import { CardGridSkeleton } from '@/components/dashboard/skeletons';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -381,11 +382,6 @@ export default function CoachTrainingProgramsPage() {
               البرامج التدريبية
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد البرامج: {programs.length}</p>
-            <div className="mt-2">
-              {loading ? <LoadingNote /> : loadError ? (
-                <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>
-              ) : null}
-            </div>
           </div>
           <Button onClick={openCreate} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
             <Plus className="w-4 h-4 ml-2" />
@@ -397,19 +393,19 @@ export default function CoachTrainingProgramsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي البرامج</p>
-            <p className="text-2xl font-black text-foreground">{programs.length}</p>
+            <p className="text-2xl font-black text-foreground">{loading ? '—' : (programs.length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">برامج نشطة</p>
-            <p className="text-2xl font-black text-green-600 dark:text-green-400">{programs.filter(p => p.status === 'ACTIVE').length}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{loading ? '—' : (programs.filter(p => p.status === 'ACTIVE').length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">عملاء لديهم برامج</p>
-            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{new Set(programs.map((p) => p.traineeId).filter(Boolean)).size}</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{loading ? '—' : (new Set(programs.map((p) => p.traineeId).filter(Boolean)).size)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي التمارين</p>
-            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{programs.reduce((sum, p) => sum + p.exercises, 0)}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{loading ? '—' : (programs.reduce((sum, p) => sum + p.exercises, 0))}</p>
           </div>
         </div>
 

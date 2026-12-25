@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { api, ApiError, tokenStore, uploadDocument } from '@/lib/api';
 import { toast } from 'sonner';
 import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ListSkeleton } from '@/components/dashboard/skeletons';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -443,7 +444,6 @@ export default function MessagesPage() {
             الرسائل
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">تواصل مع مدربك</p>
-          {loading && <div className="mt-2"><LoadingNote /></div>}
           {loadError && !loading && (
             <div className="mt-2 flex items-center gap-2 text-sm text-destructive">
               <span>تعذر تحميل محادثاتك من الخادم</span>
@@ -469,6 +469,7 @@ export default function MessagesPage() {
             </div>
 
             <div className="space-y-3 overflow-y-auto max-h-[500px] pr-2">
+              {loading && <ListSkeleton rows={4} />}
               {visibleConvs.map((conversation) => (
                 <ConversationItem
                   key={conversation.id}

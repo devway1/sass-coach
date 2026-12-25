@@ -6,7 +6,8 @@ import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { TraineeDataForm } from '@/components/dashboard/trainee-data-form';
 import { StartingPhotos } from '@/components/dashboard/starting-photos';
 import { AvatarUpload } from '@/components/dashboard/avatar-upload';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ErrorState } from '@/components/dashboard/api-feedback';
+import { FormSkeleton } from '@/components/dashboard/skeletons';
 import { CalendarDays, Mail, Phone, User } from 'lucide-react';
 
 /**
@@ -45,8 +46,8 @@ export default function TraineeProfilePage() {
           <p className="text-muted-foreground text-sm mt-0.5">بياناتك الشخصية وبيانات التغذية والجيم وصور البداية</p>
         </div>
 
-        {loading && <LoadingNote />}
-        {error && !loading && <p className="text-sm text-destructive">تعذر تحميل ملفك الشخصي من الخادم</p>}
+        {loading && <FormSkeleton fields={4} />}
+        {error && !loading && <ErrorState title="تعذّر تحميل ملفك الشخصي" onRetry={() => window.location.reload()} />}
 
         {!loading && !error && (
           <>

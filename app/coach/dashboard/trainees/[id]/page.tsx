@@ -14,7 +14,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { api, ApiError, PHOTO_TYPE_LABELS, type ProgressPhoto } from '@/lib/api';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ErrorState } from '@/components/dashboard/api-feedback';
+import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/utils';
 import {
@@ -71,6 +72,8 @@ export default function CoachTraineeDetailsPage() {
   const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!id) return;
@@ -84,14 +87,15 @@ export default function CoachTraineeDetailsPage() {
           .then((list) => setPhotos(Array.isArray(list) ? list : []))
           .catch(() => setPhotos([]));
       } catch (e) {
+        // Only a real 404 means "not your trainee"; a dead server must not
+        // masquerade as a deleted trainee.
         if (e instanceof ApiError && e.status === 404) setNotFound(true);
-        else toast.error(e instanceof ApiError ? e.message : 'تعذر تحميل بيانات المتدرب');
-        setNotFound(true);
+        else setLoadFailed(true);
       } finally {
         setLoading(false);
       }
     })();
-  }, [id]);
+  }, [id, reloadKey]);
 
   const p = data?.traineeProfile || {};
   const completenessPct: number =
@@ -111,7 +115,15 @@ export default function CoachTraineeDetailsPage() {
           عودة إلى المتدربين
         </Link>
 
-        {loading && <LoadingNote />}
+        {loading && <DashboardPageSkeleton variant="home" />}
+
+        {!loading && loadFailed && (
+          <ErrorState
+            title="تعذّر تحميل بيانات المتدرب"
+            description="حدثت مشكلة أثناء الاتصال بالخادم. جرّب مرة أخرى بعد لحظات."
+            onRetry={() => { setLoading(true); setLoadFailed(false); setReloadKey((k) => k + 1); }}
+          />
+        )}
 
         {!loading && notFound && (
           <div className="bg-card border border-dashed border-border rounded-2xl p-10 text-center space-y-2">

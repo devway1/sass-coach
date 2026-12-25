@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { FormSkeleton } from '@/components/dashboard/skeletons';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { AvatarUpload } from '@/components/dashboard/avatar-upload';
 import { Button } from '@/components/ui/button';
@@ -304,7 +304,6 @@ export default function AdminSettingsPage() {
             إعدادات النظام
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">إدارة إعدادات المنصة الشاملة</p>
-          {loading && <div className="mt-2"><LoadingNote /></div>}
           {loadError && (
             <div className="mt-3 rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
               تعذر تحميل الإعدادات من الخادم — تحقق من الاتصال وحاول مجدداً.
@@ -313,6 +312,9 @@ export default function AdminSettingsPage() {
         </div>
 
         {/* Tabs */}
+        {loading ? (
+          <FormSkeleton fields={6} />
+        ) : (
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-5 rounded-xl h-11 p-1 bg-secondary">
             <TabsTrigger value="general" className="rounded-lg font-semibold text-xs sm:text-sm">
@@ -683,6 +685,7 @@ export default function AdminSettingsPage() {
             </div>
           </TabsContent>
         </Tabs>
+        )}
       </div>
     </AdminLayout>
   );

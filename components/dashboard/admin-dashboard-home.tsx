@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn, formatShortDate } from '@/lib/utils';
@@ -102,6 +102,8 @@ export function AdminDashboardHome() {
 
   const dash = '—';
 
+  if (loading && !stats) return <DashboardPageSkeleton variant="home" />;
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -111,9 +113,7 @@ export function AdminDashboardHome() {
           <p className="text-muted-foreground text-sm mt-0.5">نظرة شاملة على المنصة</p>
         </div>
         <div className="flex items-center gap-2">
-          {loading ? (
-            <LoadingNote />
-          ) : loadError ? (
+          {loadError ? (
             <Badge variant="outline" className="border-red-300 text-red-600 dark:text-red-400 font-semibold">
               تعذر تحميل البيانات من الخادم
             </Badge>

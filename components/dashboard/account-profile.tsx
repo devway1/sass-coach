@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { api, ApiError, mapApiUser } from '@/lib/api';
 import { useAuthStore } from '@/store';
 import { AvatarUpload } from '@/components/dashboard/avatar-upload';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ErrorState } from '@/components/dashboard/api-feedback';
+import { FormSkeleton } from '@/components/dashboard/skeletons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -68,8 +69,8 @@ export function AccountProfile({ roleLabel, children }: { roleLabel: string; chi
     }
   };
 
-  if (loading) return <LoadingNote />;
-  if (error) return <p className="text-sm text-destructive">تعذر تحميل ملفك الشخصي من الخادم</p>;
+  if (loading) return <FormSkeleton fields={4} />;
+  if (error) return <ErrorState title="تعذّر تحميل ملفك الشخصي" onRetry={() => window.location.reload()} />;
 
   return (
     <div className="space-y-6">

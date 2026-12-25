@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, tokenStore } from '@/lib/api';
 import { useAuthStore } from '@/store';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -251,6 +251,8 @@ export function ClientDashboardHome() {
   const todayPick = pickTodayDay(workoutPlan);
   const nutritionMeals: any[] = Array.isArray(nutritionPlan?.meals) ? nutritionPlan.meals : [];
 
+  if (loading) return <DashboardPageSkeleton variant="home" />;
+
   if (!loading && allFailed) {
     return (
       <div className="dashboard-section">
@@ -261,7 +263,6 @@ export function ClientDashboardHome() {
 
   return (
     <div className="space-y-6">
-      {loading && <LoadingNote />}
 
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

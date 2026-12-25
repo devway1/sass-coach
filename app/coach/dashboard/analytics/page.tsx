@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Card } from '@/components/ui/card';
@@ -57,6 +57,14 @@ export default function CoachAnalyticsPage() {
 
   const series = stats?.monthlySeries ?? [];
 
+  if (loading && !stats) {
+    return (
+      <CoachLayout>
+        <DashboardPageSkeleton variant="home" />
+      </CoachLayout>
+    );
+  }
+
   return (
     <CoachLayout>
       <div className="space-y-6">
@@ -67,7 +75,6 @@ export default function CoachAnalyticsPage() {
             التحليلات
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">نظرة عامة على أداؤك وعملائك</p>
-          <div className="mt-2">{loading && <LoadingNote />}</div>
         </div>
 
         {error && (

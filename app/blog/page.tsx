@@ -6,6 +6,8 @@ import { api } from '@/lib/api';
 import { Footer } from '@/components/shared/footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorState } from '@/components/dashboard/api-feedback';
 import { formatShortDate } from '@/lib/utils';
 import { Calendar, User, Tag, ArrowLeft, Search } from 'lucide-react';
 import Link from 'next/link';
@@ -51,6 +53,7 @@ export default function BlogPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [category, setCategory] = useState('الكل');
   const [allCategories, setAllCategories] = useState<string[]>(['الكل']);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const filtering = category !== 'الكل' || debouncedSearch.trim() !== '';
 
@@ -105,7 +108,7 @@ export default function BlogPage() {
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch, category]);
+  }, [debouncedSearch, category, reloadKey]);
 
   const loadMore = async () => {
     if (loadingMore || page >= pages) return;
@@ -154,19 +157,16 @@ export default function BlogPage() {
         </section>
 
         <div className="container-custom py-12">
-          {loading && (
-            <p className="text-sm text-muted-foreground mb-6 flex items-center gap-2">
-              <span className="w-4 h-4 border-2 border-orange-500/30 border-t-orange-500 rounded-full animate-spin inline-block" />
-              جاري تحميل أحدث المقالات...
-            </p>
+          {loading && posts.length === 0 && (
+            <div className="mb-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="جاري تحميل المقالات" aria-hidden="true">
+              {[0,1,2,3,4,5].map((i)=>(<div key={i} className="overflow-hidden rounded-2xl border border-border bg-card"><Skeleton className="h-48 w-full rounded-none" /><div className="space-y-3 p-5"><Skeleton className="h-4 w-24" /><Skeleton className="h-6 w-full" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-2/3" /></div></div>))}
+            </div>
           )}
-          {!loading && loadError && (
-            <p className="text-sm text-destructive mb-6">تعذر تحميل المقالات من الخادم — حاول تحديث الصفحة.</p>
+          {!loading && loadError && posts.length === 0 && (
+            <div className="mb-8"><ErrorState title="تعذّر تحميل المقالات" description="حدثت مشكلة أثناء الاتصال بالخادم." onRetry={() => setReloadKey((k) => k + 1)} /></div>
           )}
           {!loading && !loadError && posts.length === 0 && (
-            <p className="text-sm text-muted-foreground mb-6">
-              {filtering ? 'لا توجد مقالات مطابقة لبحثك أو للتصنيف المختار — جرّب كلمة أخرى أو اختر «الكل».' : 'لا توجد مقالات منشورة بعد.'}
-            </p>
+            <div className="mb-8"><EmptyState title={filtering ? 'لا توجد مقالات مطابقة' : 'لا توجد مقالات منشورة بعد'} description={filtering ? 'جرّب كلمة أخرى أو اختر «الكل».' : 'ستظهر المقالات هنا فور نشرها.'} /></div>
           )}
           {/* Categories */}
           <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-8">

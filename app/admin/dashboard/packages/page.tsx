@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { currencyLabel } from '@/lib/utils';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, LoadingNote, ErrorBanner, EmptyState } from '@/components/dashboard/api-feedback';
+import { CardGridSkeleton, TableSkeletonRows } from '@/components/dashboard/skeletons';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -72,6 +73,7 @@ type CouponRow = {
 export default function AdminPackagesPage() {
   const [packages, setPackages] = useState<PackageRow[]>([]);
   const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<PackageRow | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -97,6 +99,7 @@ export default function AdminPackagesPage() {
 
   // Coupons
   const [coupons, setCoupons] = useState<CouponRow[]>([]);
+  const [couponsLoaded, setCouponsLoaded] = useState(false);
   const [couponDialogOpen, setCouponDialogOpen] = useState(false);
   const [couponEdit, setCouponEdit] = useState<CouponRow | null>(null);
   const [couponForm, setCouponForm] = useState({ code: '', type: 'PERCENTAGE', value: '', minAmount: '', maxUses: '', expiresAt: '', isActive: true });
@@ -118,13 +121,13 @@ export default function AdminPackagesPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   const loadCoupons = async () => {
     try {
       const data = await api.get<any[]>('/coupons');
       if (Array.isArray(data)) setCoupons(data as CouponRow[]);
-    } catch { /* coupons section degrades silently; packages still work */ }
+    } catch { /* coupons section degrades silently; packages still work */ } finally { setCouponsLoaded(true); }
   };
 
   useEffect(() => { loadCoupons(); }, []);
@@ -336,7 +339,6 @@ export default function AdminPackagesPage() {
               إدارة الباقات
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد الباقات: {packages.length}</p>
-            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -438,17 +440,13 @@ export default function AdminPackagesPage() {
           </Dialog>
         </div>
 
-        {loadError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-            تعذر تحميل الباقات من الخادم — تحقق من الاتصال وحاول مجدداً.
-          </div>
-        )}
+        {loadError && <ErrorBanner message="تعذر تحميل الباقات من الخادم — تحقق من الاتصال وحاول مجدداً." onRetry={() => { setLoading(true); setLoadError(false); setReloadKey((k) => k + 1); }} />}
 
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي الباقات</p>
-            <p className="text-2xl font-black text-foreground">{packages.length}</p>
+            <p className="text-2xl font-black text-foreground">{loading ? '—' : (packages.length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">الباقات المفعّلة</p>
@@ -467,10 +465,10 @@ export default function AdminPackagesPage() {
         </div>
 
         {/* Packages Grid */}
-        {packages.length === 0 && (
-          <div className="bg-card border border-border rounded-2xl px-6 py-10 text-center text-muted-foreground">
-            {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا توجد باقات لعرضها'}
-          </div>
+        {loading ? (
+          <CardGridSkeleton count={6} />
+        ) : packages.length === 0 && !loadError && (
+          <EmptyState title="لا توجد باقات لعرضها" description="عند إضافة عناصر جديدة ستظهر هنا." />
         )}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {packages.map((pkg) => (
@@ -587,7 +585,9 @@ export default function AdminPackagesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {coupons.length === 0 && (
+                {!couponsLoaded ? (
+                  <TableSkeletonRows rows={3} cols={7} />
+                ) : coupons.length === 0 && (
                   <tr><td colSpan={7} className="px-6 py-8 text-center text-muted-foreground">لا توجد كوبونات بعد</td></tr>
                 )}
                 {coupons.map((c) => (

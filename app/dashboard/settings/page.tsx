@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, tokenStore } from '@/lib/api';
 import { toast } from 'sonner';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { FormSkeleton } from '@/components/dashboard/skeletons';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { TraineeDataForm } from '@/components/dashboard/trainee-data-form';
 import { Button } from '@/components/ui/button';
@@ -209,7 +209,6 @@ export default function SettingsPage() {
               الإعدادات
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">إدارة حسابك وتفضيلاتك</p>
-            {loading && <div className="mt-2"><LoadingNote /></div>}
             {loadError && !loading && (
               <div className="mt-2 flex items-center gap-2 text-sm text-destructive">
                 <span>تعذر تحميل بيانات حسابك من الخادم — الحقول فارغة حتى ينجح التحميل</span>
@@ -221,6 +220,9 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        {loading ? (
+          <FormSkeleton fields={6} />
+        ) : (
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <div className="sticky top-[8.5rem] z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 pb-2 bg-secondary/30 backdrop-blur-sm">
             <TabsList className="grid w-full grid-cols-4 rounded-xl h-11 p-1 bg-secondary">
@@ -426,6 +428,7 @@ export default function SettingsPage() {
             </div>
           </TabsContent>
         </Tabs>
+        )}
       </div>
 
       {/* Delete Account Confirmation Dialog */}

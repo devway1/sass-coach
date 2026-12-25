@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, LoadingNote, ErrorBanner, EmptyState } from '@/components/dashboard/api-feedback';
+import { CardGridSkeleton } from '@/components/dashboard/skeletons';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -68,6 +69,7 @@ function mapCoach(u: any): CoachRow {
 export default function AdminCoachesPage() {
   const [coaches, setCoaches] = useState<CoachRow[]>([]);
   const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<CoachRow | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -105,7 +107,7 @@ export default function AdminCoachesPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   const handleToggleStatus = async (coach: CoachRow) => {
     const next = coach.status === 'active' ? 'inactive' : 'active';
@@ -297,7 +299,6 @@ export default function AdminCoachesPage() {
               إدارة المدربين
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد المدربين: {coaches.length}</p>
-            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -376,29 +377,25 @@ export default function AdminCoachesPage() {
           </Dialog>
         </div>
 
-        {loadError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-            تعذر تحميل المدربين من الخادم — تحقق من الاتصال وحاول مجدداً.
-          </div>
-        )}
+        {loadError && <ErrorBanner message="تعذر تحميل المدربين من الخادم — تحقق من الاتصال وحاول مجدداً." onRetry={() => { setLoading(true); setLoadError(false); setReloadKey((k) => k + 1); }} />}
 
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي المدربين</p>
-            <p className="text-2xl font-black text-foreground">{coaches.length}</p>
+            <p className="text-2xl font-black text-foreground">{loading ? '—' : (coaches.length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">المدربين النشطين</p>
-            <p className="text-2xl font-black text-green-600 dark:text-green-400">{coaches.filter(c => c.status === 'active').length}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{loading ? '—' : (coaches.filter(c => c.status === 'active').length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">يقبلون عملاء جدد</p>
-            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{coaches.filter(c => c.isAcceptingClients).length}</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{loading ? '—' : (coaches.filter(c => c.isAcceptingClients).length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">متوسط التقييم</p>
-            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{avgRating}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{loading ? '—' : (avgRating)}</p>
           </div>
         </div>
 
@@ -414,10 +411,10 @@ export default function AdminCoachesPage() {
         </div>
 
         {/* Coaches Grid */}
-        {filteredCoaches.length === 0 && (
-          <div className="bg-card border border-border rounded-2xl px-6 py-10 text-center text-muted-foreground">
-            {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا يوجد مدربون لعرضهم'}
-          </div>
+        {loading ? (
+          <CardGridSkeleton count={6} />
+        ) : filteredCoaches.length === 0 && !loadError && (
+          <EmptyState title="لا يوجد مدربون لعرضهم" description="عند إضافة عناصر جديدة ستظهر هنا." />
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredCoaches.map((coach) => (

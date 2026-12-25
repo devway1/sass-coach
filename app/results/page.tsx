@@ -5,6 +5,8 @@ import { Navbar } from '@/components/shared/navbar';
 import { Footer } from '@/components/shared/footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyState, ErrorState } from '@/components/dashboard/api-feedback';
 import { cn } from '@/lib/utils';
 import { Search, Filter, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
@@ -15,19 +17,23 @@ export default function ResultsPage() {
   const [stories, setStories] = useState<SuccessStory[] | null>(null);
   const [activeFilter, setActiveFilter] = useState('الكل');
   const [searchQuery, setSearchQuery] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setStories(null);
+    setFailed(false);
     (async () => {
       try {
         const data = await api.get<SuccessStory[]>('/stories', { auth: false });
         if (!cancelled) setStories(Array.isArray(data) ? data : []);
       } catch {
-        if (!cancelled) setStories([]);
+        if (!cancelled) { setStories([]); setFailed(true); }
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   const all = stories ?? [];
 
@@ -102,16 +108,20 @@ export default function ResultsPage() {
 
         <div className="container-custom py-12">
           {loading && (
-            <p className="text-center text-muted-foreground py-16">جارٍ تحميل قصص النجاح...</p>
-          )}
-
-          {!loading && all.length === 0 && (
-            <div className="text-center py-16">
-              <p className="text-muted-foreground">لا توجد قصص نجاح منشورة بعد</p>
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3" role="status" aria-label="جاري تحميل قصص النجاح" aria-hidden="true">
+              {[0,1,2,3,4,5].map((i)=>(<div key={i} className="overflow-hidden rounded-2xl border border-border bg-card"><Skeleton className="h-56 w-full rounded-none" /><div className="space-y-3 p-5"><Skeleton className="h-5 w-36" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-2/3" /></div></div>))}
             </div>
           )}
 
-          {!loading && all.length > 0 && (
+          {!loading && failed && (
+            <ErrorState title="تعذّر تحميل قصص النجاح" description="حدثت مشكلة أثناء الاتصال بالخادم." onRetry={() => setReloadKey((k) => k + 1)} />
+          )}
+
+          {!loading && !failed && all.length === 0 && (
+            <EmptyState title="لا توجد قصص نجاح منشورة بعد" description="ستظهر قصص النجاح هنا فور نشرها." />
+          )}
+
+          {!loading && !failed && all.length > 0 && (
             <>
               {/* Search & Filter */}
               <div className="flex flex-col sm:flex-row gap-4 mb-8">

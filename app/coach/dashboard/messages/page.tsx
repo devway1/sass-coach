@@ -336,7 +336,6 @@ export default function CoachMessagesPage() {
             الرسائل
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">التواصل مع عملائك</p>
-          <div className="mt-2">{loading && <LoadingNote />}</div>
         </div>
 
         {error && (

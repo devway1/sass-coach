@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, TrendingDown, TrendingUp, Calendar } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { api, API_URL } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export interface SuccessStory {
   id: string;
@@ -46,7 +47,19 @@ export function TransformationsSection() {
   }, []);
 
   // Honest empty state: no published stories (or API down) → no invented transformations.
-  if (stories === null || stories.length === 0) return null;
+  if (stories === null) {
+    return (
+      <section className="section-padding bg-background" role="status" aria-label="جاري تحميل التحولات">
+        <div className="container-custom" aria-hidden="true">
+          <div className="mb-12 space-y-3"><Skeleton className="h-4 w-24" /><Skeleton className="h-9 w-80 max-w-full rounded-xl" /></div>
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+            {[0,1,2].map((i)=>(<div key={i} className="overflow-hidden rounded-2xl border border-border bg-card"><Skeleton className="h-64 w-full rounded-none" /><div className="space-y-3 p-6"><Skeleton className="h-5 w-36" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-2/3" /></div></div>))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+  if (stories.length === 0) return null;
 
   return (
     <section className="section-padding bg-background">

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Card } from '@/components/ui/card';
@@ -74,6 +74,14 @@ export default function CoachRevenuePage() {
 
   useEffect(() => { load(); }, [load]);
 
+  if (loading && totalRevenue === null) {
+    return (
+      <CoachLayout>
+        <DashboardPageSkeleton variant="home" />
+      </CoachLayout>
+    );
+  }
+
   // Real sums computed from the payments the API actually returned.
   const pendingAmount = payments.filter((p) => p.status === 'PENDING').reduce((s, p) => s + p.amount, 0);
 
@@ -87,7 +95,6 @@ export default function CoachRevenuePage() {
             الإيرادات والأرباح
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">تتبع إيراداتك والمدفوعات</p>
-          <div className="mt-2">{loading && <LoadingNote />}</div>
         </div>
 
         {error && (

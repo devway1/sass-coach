@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, tokenStore } from '@/lib/api';
 import { useAuthStore } from '@/store';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -442,7 +441,6 @@ export default function AICoachPage() {
           <p className="text-muted-foreground text-sm mt-0.5">
             يجيب من خططك وبيانات تقدمك المسجلة في المنصة — ليس نموذج ذكاء اصطناعي
           </p>
-          {loadingData && <div className="mt-2"><LoadingNote /></div>}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[650px]">

@@ -10,11 +10,14 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { ExerciseLibraryManager } from '@/components/dashboard/exercise-library-manager';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ErrorState } from '@/components/dashboard/api-feedback';
+import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
 import { Lock } from 'lucide-react';
 
 export default function CoachExerciseLibraryPage() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -23,16 +26,23 @@ export default function CoachExerciseLibraryPage() {
         const me = await api.get<any>('/auth/me');
         if (!cancelled) setAllowed(!!me?.profile?.canDevelopLibrary);
       } catch {
-        if (!cancelled) setAllowed(false);
+        // A failed request is NOT the same as "no grant" — say so honestly.
+        if (!cancelled) setLoadFailed(true);
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   return (
     <CoachLayout>
-      {allowed === null ? (
-        <LoadingNote />
+      {loadFailed ? (
+        <ErrorState
+          title="تعذّر التحقق من صلاحيتك"
+          description="حدثت مشكلة أثناء الاتصال بالخادم، فلا نعرف بعد إن كانت الصفحة مفعّلة لحسابك."
+          onRetry={() => { setLoadFailed(false); setReloadKey((k) => k + 1); }}
+        />
+      ) : allowed === null ? (
+        <DashboardPageSkeleton variant="cards" />
       ) : allowed ? (
         <ExerciseLibraryManager />
       ) : (

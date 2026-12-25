@@ -4,7 +4,8 @@ import { LightboxImage } from '@/components/dashboard/image-lightbox';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ErrorBanner } from '@/components/dashboard/api-feedback';
+import { TableSkeletonRows } from '@/components/dashboard/skeletons';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -63,6 +64,7 @@ function normalizeStatus(s: string): PaymentStatus {
 export default function AdminPaymentsPage() {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -105,7 +107,7 @@ export default function AdminPaymentsPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   const handleConfirmPayment = async () => {
     if (!confirmTarget) return;
@@ -198,7 +200,6 @@ export default function AdminPaymentsPage() {
               إدارة المدفوعات
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد المعاملات: {payments.length}</p>
-            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <button onClick={exportCsv} className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg font-medium transition-colors">
             <Download className="w-4 h-4" />
@@ -206,11 +207,7 @@ export default function AdminPaymentsPage() {
           </button>
         </div>
 
-        {loadError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-            تعذر تحميل المدفوعات من الخادم — تحقق من الاتصال وحاول مجدداً.
-          </div>
-        )}
+        {loadError && <ErrorBanner message="تعذر تحميل المدفوعات من الخادم — تحقق من الاتصال وحاول مجدداً." onRetry={() => { setLoading(true); setLoadError(false); setReloadKey((k) => k + 1); }} />}
 
         {/* Stats — revenue from confirmed payments only */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -220,16 +217,16 @@ export default function AdminPaymentsPage() {
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">المعاملات المؤكدة</p>
-            <p className="text-2xl font-black text-foreground">{confirmedCount}</p>
+            <p className="text-2xl font-black text-foreground">{loading ? '—' : (confirmedCount)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">قيد الانتظار</p>
-            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{pendingPayments.length}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{loading ? '—' : (pendingPayments.length)}</p>
             <p className="text-xs text-muted-foreground mt-1">بمبلغ {pendingAmount.toLocaleString('ar-EG-u-nu-latn')} {mainCurrency}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">فشلت</p>
-            <p className="text-2xl font-black text-red-600 dark:text-red-400">{failedCount}</p>
+            <p className="text-2xl font-black text-red-600 dark:text-red-400">{loading ? '—' : (failedCount)}</p>
           </div>
         </div>
 
@@ -277,10 +274,12 @@ export default function AdminPaymentsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredPayments.length === 0 && (
+                {loading ? (
+                  <TableSkeletonRows cols={10} />
+                ) : filteredPayments.length === 0 && (
                   <tr>
-                    <td colSpan={10} className="px-6 py-10 text-center text-muted-foreground">
-                      {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا توجد معاملات لعرضها'}
+                    <td colSpan={10} className="px-6 py-12 text-center text-muted-foreground">
+                      لا توجد معاملات لعرضها
                     </td>
                   </tr>
                 )}

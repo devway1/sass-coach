@@ -7,7 +7,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store';
 import { logoutFromApi } from '@/components/shared/auth-provider';
 import { useRequireRole } from '@/components/shared/require-auth';
-import { LoadingNote, ServerUnreachableNote } from '@/components/dashboard/api-feedback';
+import { ServerUnreachableNote } from '@/components/dashboard/api-feedback';
+import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard,
@@ -92,9 +93,12 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     );
   }
   if (!ready) {
+    // Session hydration: show the dashboard's shape, not a spinner on a void.
     return (
-      <div className="min-h-screen bg-secondary/30 flex items-center justify-center">
-        <LoadingNote />
+      <div className="min-h-screen bg-background" dir="rtl">
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+          <DashboardPageSkeleton variant="home" />
+        </div>
       </div>
     );
   }

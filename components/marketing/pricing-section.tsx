@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
 interface ApiPackage {
@@ -58,6 +59,7 @@ export function PricingSection() {
   const isTrainee = isAuthenticated && user?.role === 'client';
   const [plans, setPlans] = useState<PlanCard[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [mySubs, setMySubs] = useState<any[]>([]);
   const [subscribingId, setSubscribingId] = useState<string | null>(null);
 
@@ -90,6 +92,7 @@ export function PricingSection() {
 
   useEffect(() => {
     let cancelled = false;
+    setFailed(false);
     (async () => {
       try {
         const data = await api.get<ApiPackage[]>('/packages', { auth: false });
@@ -119,7 +122,7 @@ export function PricingSection() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   const loading = plans === null && !failed;
 
@@ -141,15 +144,16 @@ export function PricingSection() {
         {loading && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-6" aria-hidden>
             {[0, 1, 2].map((i) => (
-              <div key={i} className="rounded-3xl border-2 border-border bg-card p-7 animate-pulse">
-                <div className="h-12 w-12 rounded-xl bg-secondary mb-4" />
-                <div className="h-6 w-24 bg-secondary rounded mb-2" />
-                <div className="h-10 w-20 bg-secondary rounded mb-6" />
+              <div key={i} className="rounded-3xl border-2 border-border bg-card p-7">
+                <Skeleton className="mb-4 h-12 w-12 rounded-xl" />
+                <Skeleton className="mb-2 h-6 w-24" />
+                <Skeleton className="mb-6 h-10 w-20 rounded-lg" />
                 <div className="space-y-3">
-                  <div className="h-4 bg-secondary rounded" />
-                  <div className="h-4 bg-secondary rounded" />
-                  <div className="h-4 bg-secondary rounded w-2/3" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-2/3" />
                 </div>
+                <Skeleton className="mt-7 h-12 w-full rounded-xl" />
               </div>
             ))}
           </div>
@@ -159,8 +163,9 @@ export function PricingSection() {
           <div className="max-w-xl mx-auto mb-6 flex items-center justify-center gap-3 rounded-2xl border border-border bg-card px-6 py-5 text-center">
             <AlertCircle className="w-5 h-5 text-orange-500 shrink-0" />
             <p className="text-muted-foreground text-sm font-medium">
-              تعذر تحميل الباقات حالياً — يرجى المحاولة مرة أخرى لاحقاً
+              تعذر تحميل الباقات حالياً — تحقق من الاتصال وحاول مرة أخرى
             </p>
+            <Button variant="outline" className="rounded-xl" onClick={() => setReloadKey((k) => k + 1)}>إعادة المحاولة</Button>
           </div>
         )}
 

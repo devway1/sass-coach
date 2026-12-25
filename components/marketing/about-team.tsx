@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { api } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface CoachProfile {
   bio?: string | null;
@@ -23,6 +24,7 @@ interface Coach {
 // platform stores no coach photos (never a stock photo of a real person).
 export function AboutTeam() {
   const [coaches, setCoaches] = useState<Coach[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,13 +33,21 @@ export function AboutTeam() {
         const data = await api.get<Coach[]>('/coaches', { auth: false });
         if (!cancelled && Array.isArray(data)) setCoaches(data);
       } catch {
-        if (!cancelled) setCoaches(null);
+        if (!cancelled) setFailed(true);
       }
     })();
     return () => { cancelled = true; };
   }, []);
 
-  if (!coaches || coaches.length === 0) return null;
+  if (!coaches) {
+    if (failed) return null;
+    return (
+      <div className="grid md:grid-cols-2 gap-8 max-w-3xl mx-auto" role="status" aria-label="جاري تحميل المدربين" aria-hidden="true">
+        {[0,1].map((i)=>(<div key={i} className="space-y-4 rounded-3xl border border-border bg-card p-6 text-center"><Skeleton className="mx-auto h-28 w-28 rounded-2xl" /><Skeleton className="mx-auto h-5 w-36" /><Skeleton className="mx-auto h-4 w-48" /><Skeleton className="h-3.5 w-full" /><Skeleton className="mx-auto h-3.5 w-4/5" /></div>))}
+      </div>
+    );
+  }
+  if (coaches.length === 0) return null;
 
   return (
     <div className="grid md:grid-cols-2 gap-8 max-w-3xl mx-auto">

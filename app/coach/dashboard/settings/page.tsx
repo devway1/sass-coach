@@ -6,7 +6,7 @@ import { useAuthStore } from '@/store';
 import { toast } from 'sonner';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { AvatarUpload } from '@/components/dashboard/avatar-upload';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { FormSkeleton } from '@/components/dashboard/skeletons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -254,13 +254,16 @@ export default function CoachSettingsPage() {
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">إدارة حسابك وتفضيلاتك</p>
           <div className="mt-2">
-            {loading ? <LoadingNote /> : loadError ? (
+            {!loading && loadError ? (
               <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>
             ) : null}
           </div>
         </div>
 
         {/* Tabs */}
+        {loading ? (
+          <FormSkeleton fields={6} />
+        ) : (
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-4 rounded-xl h-11 p-1 bg-secondary">
             <TabsTrigger value="profile" className="rounded-lg font-semibold text-xs sm:text-sm">
@@ -434,6 +437,7 @@ export default function CoachSettingsPage() {
             </div>
           </TabsContent>
         </Tabs>
+        )}
       </div>
     </CoachLayout>
   );

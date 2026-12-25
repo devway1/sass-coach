@@ -4,7 +4,8 @@ import { LightboxImage } from '@/components/dashboard/image-lightbox';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, PHOTO_TYPE_LABELS, ProgressPhoto, ProgressPhotoType, tokenStore, uploadProgressPhoto } from '@/lib/api';
 import { toast } from 'sonner';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ChartSkeleton, ListSkeleton } from '@/components/dashboard/skeletons';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -306,7 +307,6 @@ export default function ProgressPage() {
               التقدم والقياسات
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">متابعة تقدمك والقياسات الأسبوعية</p>
-            {loading && <div className="mt-2"><LoadingNote /></div>}
             {loadError && !loading && (
               <div className="mt-2 flex items-center gap-2 text-sm text-destructive">
                 <span>تعذر تحميل بيانات التقدم من الخادم</span>
@@ -363,7 +363,7 @@ export default function ProgressPage() {
               <TrendingDown className="w-5 h-5 text-green-500" />
             </div>
             {loading ? (
-              <div className="mt-2"><LoadingNote /></div>
+              <div className="space-y-2.5" aria-hidden="true"><Skeleton className="h-9 w-28 rounded-lg" /><Skeleton className="h-3.5 w-40" /><Skeleton className="h-2.5 w-full rounded-full" /></div>
             ) : currentWeight != null ? (
               <>
                 <div className="space-y-3">
@@ -408,7 +408,7 @@ export default function ProgressPage() {
               <TrendingDown className="w-5 h-5 text-red-500" />
             </div>
             {loading ? (
-              <div className="mt-2"><LoadingNote /></div>
+              <div className="space-y-2.5" aria-hidden="true"><Skeleton className="h-9 w-28 rounded-lg" /><Skeleton className="h-3.5 w-40" /><Skeleton className="h-2.5 w-full rounded-full" /></div>
             ) : currentFat != null ? (
               <>
                 <div className="space-y-3">
@@ -442,7 +442,7 @@ export default function ProgressPage() {
             </div>
             <div className="space-y-3">
               {loading ? (
-                <LoadingNote />
+                <ListSkeleton rows={2} />
               ) : (
                 <>
                   <div className="text-3xl font-black text-foreground">
@@ -478,7 +478,7 @@ export default function ProgressPage() {
             <div className="bg-card border border-border rounded-2xl p-6">
               <h3 className="font-bold text-foreground mb-4">تطور الوزن الأسبوعي</h3>
               {loading ? (
-                <div className="py-10"><LoadingNote /></div>
+                <ChartSkeleton />
               ) : displayWeightData.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-10">لا توجد بيانات وزن بعد — أضف متابعتك الأولى ليظهر المنحنى هنا.</p>
               ) : (
@@ -521,7 +521,7 @@ export default function ProgressPage() {
             <div className="bg-card border border-border rounded-2xl p-6">
               <h3 className="font-bold text-foreground mb-4">تطور القياسات (بالسنتيمتر)</h3>
               {loading ? (
-                <div className="py-10"><LoadingNote /></div>
+                <ChartSkeleton />
               ) : displayMeasurementsData.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-10">لا توجد قياسات مسجلة بعد — أضف قياساتك (الصدر، الخصر...) في متابعاتك ليظهر تطورها هنا.</p>
               ) : (

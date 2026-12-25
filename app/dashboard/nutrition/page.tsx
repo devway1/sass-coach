@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, tokenStore } from '@/lib/api';
 import { toast } from 'sonner';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ListSkeleton } from '@/components/dashboard/skeletons';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -210,7 +210,6 @@ export default function NutritionPage() {
               النظام الغذائي
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">خطتك الغذائية الحالية والوجبات</p>
-            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <div className="flex items-center gap-2">
             {plan && <ExportPdfButton className="rounded-xl h-11 print:hidden" />}
@@ -230,7 +229,9 @@ export default function NutritionPage() {
           </PrintPortal>
         )}
 
-        {loadError ? (
+        {loading && !plan ? (
+          <ListSkeleton rows={4} />
+        ) : loadError ? (
           <div className="bg-card border border-border rounded-2xl p-8 text-center space-y-3">
             <AlertCircle className="w-8 h-8 text-destructive mx-auto" />
             <p className="font-bold text-foreground">تعذر تحميل خطتك الغذائية من الخادم</p>

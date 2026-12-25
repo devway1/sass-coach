@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Quote } from 'lucide-react';
 import { api } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { SuccessStory } from './transformations-section';
 
 /**
@@ -28,7 +29,19 @@ export function TestimonialsSection() {
   }, []);
 
   // No real stories → no invented testimonials.
-  if (stories === null || stories.length === 0) return null;
+  if (stories === null) {
+    return (
+      <section className="section-padding bg-secondary/20" role="status" aria-label="جاري تحميل قصص النجاح">
+        <div className="container-custom" aria-hidden="true">
+          <div className="mx-auto mb-14 max-w-md space-y-3"><Skeleton className="mx-auto h-4 w-24" /><Skeleton className="mx-auto h-9 w-64 max-w-full rounded-xl" /><Skeleton className="mx-auto h-4 w-80 max-w-full" /></div>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {[0,1,2].map((i)=>(<div key={i} className="space-y-4 rounded-2xl border border-border bg-card p-6"><Skeleton className="h-8 w-8 rounded-lg" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-3/4" /><div className="flex items-center gap-3 border-t border-border pt-4"><Skeleton className="h-10 w-10 rounded-full" /><div className="space-y-2"><Skeleton className="h-4 w-28" /><Skeleton className="h-3 w-20" /></div></div></div>))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+  if (stories.length === 0) return null;
 
   return (
     <section className="section-padding bg-secondary/20">

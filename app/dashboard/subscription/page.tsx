@@ -5,7 +5,8 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError, uploadPaymentProof } from '@/lib/api';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ErrorBanner } from '@/components/dashboard/api-feedback';
+import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { FIELD_LABELS } from '@/components/dashboard/trainee-data-form';
 import { CancelSubscriptionDialog, cancelledByLabel } from '@/components/dashboard/cancel-subscription-dialog';
@@ -176,6 +177,7 @@ function SubscriptionPageInner() {
   const [packages, setPackages] = useState<any[]>([]);
   const [coaches, setCoaches] = useState<any[]>([]);
   const [completeness, setCompleteness] = useState<any>(null);
+  const [catalogFailed, setCatalogFailed] = useState(false);
   const [payNumbers, setPayNumbers] = useState<any>({});
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -227,14 +229,17 @@ function SubscriptionPageInner() {
     try {
       const [subsData, pkgs, coachList, comp, pub] = await Promise.all([
         api.get<any>('/subscriptions'),
-        api.get<any[]>('/packages', { auth: false }).catch(() => []),
-        api.get<any[]>('/coaches', { auth: false }).catch(() => []),
+        api.get<any[]>('/packages', { auth: false }).catch(() => null),
+        api.get<any[]>('/coaches', { auth: false }).catch(() => null),
         api.get<any>('/trainees/me/completeness').catch(() => null),
         api.get<any>('/settings/public', { auth: false }).catch(() => ({})),
       ]);
       setSubs(Array.isArray(subsData) ? subsData : subsData?.items || []);
+      // null = the fetch failed (vs. a genuinely empty list) — the UI must
+      // not claim «لا توجد باقات» when the server is simply unreachable.
       setPackages(Array.isArray(pkgs) ? pkgs : []);
       setCoaches(Array.isArray(coachList) ? coachList : []);
+      setCatalogFailed(pkgs === null || coachList === null);
       setCompleteness(comp);
       setPayNumbers(pub || {});
     } catch {
@@ -461,7 +466,7 @@ function SubscriptionPageInner() {
           </div>
         )}
 
-        {loading && <LoadingNote />}
+        {loading && <DashboardPageSkeleton variant="cards" />}
 
         {!loading && failed && (
           <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
@@ -786,7 +791,18 @@ function SubscriptionPageInner() {
             {/* ---------- SUBSCRIBE WIZARD ---------- */}
             {!activeSub && !pendingSub && (
               <>
-                {completeness === null && <LoadingNote />}
+                {completeness === null && (
+                  <ErrorBanner
+                    message="تعذّر التحقق من اكتمال بياناتك — لا يمكن بدء الاشتراك قبل التحقق."
+                    onRetry={() => setReloadKey((k) => k + 1)}
+                  />
+                )}
+                {catalogFailed && (
+                  <ErrorBanner
+                    message="تعذّر تحميل الباقات أو المدربين من الخادم."
+                    onRetry={() => setReloadKey((k) => k + 1)}
+                  />
+                )}
 
                 {gateBlocked && (
                   <div className="rounded-2xl border border-red-500/30 bg-red-500/5 p-6 space-y-3">
@@ -1017,7 +1033,7 @@ function SubscriptionPageInner() {
 
 export default function SubscriptionPage() {
   return (
-    <Suspense fallback={<DashboardLayout><LoadingNote /></DashboardLayout>}>
+    <Suspense fallback={<DashboardLayout><DashboardPageSkeleton variant="cards" /></DashboardLayout>}>
       <SubscriptionPageInner />
     </Suspense>
   );

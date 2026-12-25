@@ -116,17 +116,14 @@ export default function CalculatorPage() {
     activityLevel: 'moderate',
   });
   const [result, setResult] = useState<CalorieCalculation | null>(null);
-  const [isCalculating, setIsCalculating] = useState(false);
 
   const update = (field: string, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setResult(null);
   };
 
-  const calculate = async () => {
+  const calculate = () => {
     if (!form.age || !form.weight || !form.height) return;
-    setIsCalculating(true);
-    await new Promise((r) => setTimeout(r, 600));
     const res = calculateFullMacros(
       parseFloat(form.weight),
       parseFloat(form.height),
@@ -135,7 +132,6 @@ export default function CalculatorPage() {
       form.activityLevel
     );
     setResult(res);
-    setIsCalculating(false);
   };
 
   const bmi = form.weight && form.height
@@ -297,20 +293,13 @@ export default function CalculatorPage() {
 
                 <Button
                   onClick={calculate}
-                  disabled={!isFormValid || isCalculating}
+                  disabled={!isFormValid}
                   className="w-full h-12 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-500/25"
                 >
-                  {isCalculating ? (
-                    <div className="flex items-center gap-2">
-                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      جاري الحساب...
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <Calculator className="w-4 h-4" />
-                      احسب الآن
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <Calculator className="w-4 h-4" />
+                    احسب الآن
+                  </div>
                 </Button>
               </div>
             </div>

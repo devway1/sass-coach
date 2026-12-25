@@ -11,7 +11,8 @@ import { LightboxImage } from '@/components/dashboard/image-lightbox';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, uploadImage } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, ErrorBanner, EmptyState } from '@/components/dashboard/api-feedback';
+import { CardGridSkeleton } from '@/components/dashboard/skeletons';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -213,18 +214,13 @@ export default function AdminStoriesPage() {
             <p className="text-muted-foreground text-sm mt-0.5">
               {stories.length} قصة — {featuredCount} مميزة — {publishedCount} منشورة. القصص المنشورة تظهر في الموقع العام وتلهم العملاء الجدد.
             </p>
-            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <Button onClick={() => openStoryDialog()} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
             <Plus className="w-4 h-4 ml-2" /> قصة نجاح جديدة
           </Button>
         </div>
 
-        {loadError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-            تعذر تحميل قصص النجاح من الخادم — تحقق من الاتصال وحاول مجدداً.
-          </div>
-        )}
+        {loadError && <ErrorBanner message="تعذر تحميل قصص النجاح من الخادم — تحقق من الاتصال وحاول مجدداً." onRetry={loadStories} />}
 
         {/* Search + featured filter */}
         <div className="flex flex-col sm:flex-row gap-3">
@@ -257,10 +253,10 @@ export default function AdminStoriesPage() {
         </div>
 
         {/* Stories grid */}
-        {filteredStories.length === 0 ? (
-          <div className="bg-card border border-border rounded-2xl px-6 py-10 text-center text-muted-foreground">
-            {loading ? 'جاري تحميل البيانات...' : stories.length === 0 ? 'لا توجد قصص نجاح بعد — أضف أول قصة.' : 'لا توجد قصص مطابقة للبحث أو الفلتر الحالي.'}
-          </div>
+        {loading ? (
+          <CardGridSkeleton count={4} className="md:grid-cols-2 xl:grid-cols-2" />
+        ) : filteredStories.length === 0 ? (
+          <EmptyState title={stories.length === 0 ? 'لا توجد قصص نجاح بعد' : 'لا توجد قصص مطابقة'} description={stories.length === 0 ? 'أضف أول قصة نجاح لتظهر هنا وفي صفحة النتائج.' : 'جرّب كلمة بحث أو فلتر آخر.'} />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredStories.map((s) => (

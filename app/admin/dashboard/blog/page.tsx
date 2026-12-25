@@ -4,7 +4,8 @@ import { LightboxImage } from '@/components/dashboard/image-lightbox';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, uploadImage } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, ErrorBanner } from '@/components/dashboard/api-feedback';
+import { TableSkeletonRows } from '@/components/dashboard/skeletons';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,6 +47,7 @@ type BlogRow = {
 export default function AdminBlogPage() {
   const [blogPosts, setBlogPosts] = useState<BlogRow[]>([]);
   const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<BlogRow | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -118,7 +120,7 @@ export default function AdminBlogPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -214,7 +216,6 @@ export default function AdminBlogPage() {
               إدارة المدونة
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد المقالات: {blogPosts.length}</p>
-            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -332,29 +333,25 @@ export default function AdminBlogPage() {
           </Dialog>
         </div>
 
-        {loadError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-            تعذر تحميل المقالات من الخادم — تحقق من الاتصال وحاول مجدداً.
-          </div>
-        )}
+        {loadError && <ErrorBanner message="تعذر تحميل المقالات من الخادم — تحقق من الاتصال وحاول مجدداً." onRetry={() => { setLoading(true); setLoadError(false); setReloadKey((k) => k + 1); }} />}
 
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي المقالات</p>
-            <p className="text-2xl font-black text-foreground">{blogPosts.length}</p>
+            <p className="text-2xl font-black text-foreground">{loading ? '—' : (blogPosts.length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">منشورة</p>
-            <p className="text-2xl font-black text-green-600 dark:text-green-400">{publishedCount}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{loading ? '—' : (publishedCount)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">مسودات</p>
-            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{draftCount}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{loading ? '—' : (draftCount)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي المشاهدات</p>
-            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{totalViews.toLocaleString('ar-EG-u-nu-latn')}</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{loading ? '—' : (totalViews.toLocaleString('ar-EG-u-nu-latn'))}</p>
           </div>
         </div>
 
@@ -396,10 +393,12 @@ export default function AdminBlogPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredPosts.length === 0 && (
+                {loading ? (
+                  <TableSkeletonRows cols={7} />
+                ) : filteredPosts.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-6 py-10 text-center text-muted-foreground">
-                      {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا توجد مقالات لعرضها'}
+                    <td colSpan={7} className="px-6 py-12 text-center text-muted-foreground">
+                      لا توجد مقالات لعرضها
                     </td>
                   </tr>
                 )}

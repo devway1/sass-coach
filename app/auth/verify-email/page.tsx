@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { CheckCircle2, XCircle, Loader2, Flame } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function VerifyEmailInner() {
   const searchParams = useSearchParams();
@@ -79,7 +80,18 @@ function VerifyEmailInner() {
 
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={(
+      <div className="min-h-screen bg-background flex items-center justify-center px-4" role="status" aria-label="جاري تحميل صفحة تأكيد البريد">
+        <div className="w-full max-w-md space-y-5" aria-hidden="true">
+          <Skeleton className="mx-auto h-10 w-44 rounded-xl" />
+          <div className="space-y-4 rounded-2xl border border-border bg-card p-8">
+            <Skeleton className="mx-auto h-10 w-10 rounded-full" />
+            <Skeleton className="mx-auto h-5 w-64 max-w-full" />
+            <Skeleton className="mx-auto h-4 w-48 max-w-full" />
+          </div>
+        </div>
+      </div>
+    )}>
       <VerifyEmailInner />
     </Suspense>
   );

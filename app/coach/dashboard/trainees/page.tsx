@@ -13,7 +13,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { api, ApiError } from '@/lib/api';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ErrorBanner } from '@/components/dashboard/api-feedback';
+import { CardGridSkeleton } from '@/components/dashboard/skeletons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDate } from '@/lib/utils';
@@ -132,6 +133,7 @@ export default function CoachTraineesPage() {
   const [rows, setRows] = useState<TraineeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterKey>('all');
 
@@ -147,7 +149,7 @@ export default function CoachTraineesPage() {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [reloadKey]);
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -173,14 +175,9 @@ export default function CoachTraineesPage() {
           <p className="text-muted-foreground text-sm mt-0.5">
             كل متدربيك في مكان واحد — اشتراكاتهم وخططهم وبياناتهم، ومن هنا توصل لأي متدرب وتفاصيله.
           </p>
-          {loading && <div className="mt-2"><LoadingNote /></div>}
         </div>
 
-        {loadError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-            تعذر تحميل المتدربين من الخادم — تحقق من الاتصال وحاول مجدداً.
-          </div>
-        )}
+        {loadError && <ErrorBanner message="تعذر تحميل المتدربين من الخادم — تحقق من الاتصال وحاول مجدداً." onRetry={() => { setLoading(true); setLoadError(false); setReloadKey((k) => k + 1); }} />}
 
         <div className="flex gap-2 flex-wrap items-center">
           <div className="relative flex-1 min-w-[220px]">
@@ -214,6 +211,8 @@ export default function CoachTraineesPage() {
             </button>
           ))}
         </div>
+
+        {loading && <CardGridSkeleton count={6} />}
 
         {!loading && !loadError && visible.length === 0 && (
           <div className="bg-card border border-dashed border-border rounded-2xl p-8 text-center">

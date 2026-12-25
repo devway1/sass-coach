@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, ErrorBanner } from '@/components/dashboard/api-feedback';
+import { CardGridSkeleton } from '@/components/dashboard/skeletons';
 import { CoachLayout } from '@/components/dashboard/coach-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -433,11 +434,6 @@ export default function CoachNutritionPlansPage() {
               الأنظمة الغذائية
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد الخطط: {plans.length}</p>
-            <div className="mt-2">
-              {loading ? <LoadingNote /> : loadError ? (
-                <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>
-              ) : null}
-            </div>
           </div>
           <Button onClick={openCreate} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
             <Plus className="w-4 h-4 ml-2" />
@@ -449,11 +445,11 @@ export default function CoachNutritionPlansPage() {
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي الخطط</p>
-            <p className="text-2xl font-black text-foreground">{plans.length}</p>
+            <p className="text-2xl font-black text-foreground">{loading ? '—' : (plans.length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">خطط نشطة</p>
-            <p className="text-2xl font-black text-green-600 dark:text-green-400">{plans.filter(p => p.status === 'ACTIVE').length}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{loading ? '—' : (plans.filter(p => p.status === 'ACTIVE').length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">متوسط السعرات</p>
@@ -481,7 +477,9 @@ export default function CoachNutritionPlansPage() {
         </div>
 
         {/* Plans Grid */}
-        {!loading && filteredPlans.length === 0 && (
+        {loadError && !loading && <ErrorBanner message={loadError} onRetry={loadPlans} />}
+        {loading && <CardGridSkeleton count={6} />}
+        {!loading && !loadError && filteredPlans.length === 0 && (
           <div className="border border-dashed border-border rounded-2xl py-12 text-center text-sm text-muted-foreground">
             {plans.length === 0 ? 'لا توجد خطط غذائية بعد — أنشئ أول خطة من زر «خطة جديدة»' : 'لا توجد نتائج مطابقة للبحث'}
           </div>

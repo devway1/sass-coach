@@ -8,6 +8,7 @@ import { Footer } from '@/components/shared/footer';
 import { api, ApiError } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { formatShortDate } from '@/lib/utils';
 import { Calendar, User, Tag, ArrowRight, Eye, FileQuestion, RefreshCw } from 'lucide-react';
 
@@ -85,18 +86,15 @@ export default function BlogPostPage() {
 
           {state.kind === 'loading' && (
             <div className="space-y-6" aria-busy="true">
-              <div className="h-8 w-2/3 bg-secondary rounded-xl animate-pulse" />
-              <div className="h-4 w-1/3 bg-secondary rounded-xl animate-pulse" />
-              <div className="h-72 bg-secondary rounded-3xl animate-pulse" />
+              <Skeleton className="h-8 w-2/3 rounded-xl" />
+              <Skeleton className="h-4 w-1/3 rounded-xl" />
+              <Skeleton className="h-72 w-full rounded-3xl" />
               <div className="space-y-3">
-                <div className="h-4 bg-secondary rounded animate-pulse" />
-                <div className="h-4 bg-secondary rounded animate-pulse" />
-                <div className="h-4 w-5/6 bg-secondary rounded animate-pulse" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-5/6" />
               </div>
-              <p className="text-sm text-muted-foreground flex items-center gap-2">
-                <span className="w-4 h-4 border-2 border-orange-500/30 border-t-orange-500 rounded-full animate-spin inline-block" />
-                جاري تحميل المقال...
-              </p>
+<span className="sr-only" role="status">جاري تحميل المقال…</span>
             </div>
           )}
 

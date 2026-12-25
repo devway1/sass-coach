@@ -20,7 +20,8 @@ import {
 import { toast } from 'sonner';
 import { api, PHOTO_TYPE_LABELS as PHOTO_LABELS, type ProgressPhoto } from '@/lib/api';
 import { FIELD_LABELS } from '@/components/dashboard/trainee-data-form';
-import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog } from '@/components/dashboard/api-feedback';
+import { ListSkeleton } from '@/components/dashboard/skeletons';
 import { CancelSubscriptionDialog, cancelledByLabel } from '@/components/dashboard/cancel-subscription-dialog';
 import { formatShortDate } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
@@ -349,9 +350,11 @@ export default function CoachCheckInsPage() {
           <p className="text-muted-foreground text-sm mt-0.5">
             راجع المتابعات الأسبوعية وصور التقدم لمتدربيك ورد عليهم من مكان واحد
           </p>
-          <div className="mt-2">{loading ? <LoadingNote /> : !fromApi && (
-            <Badge variant="outline" className="border-amber-400 text-amber-600 dark:text-amber-400 font-semibold">الخادم غير متصل — لا تُعرض أي بيانات</Badge>
-          )}</div>
+          {!loading && !fromApi && (
+            <div className="mt-2">
+              <Badge variant="warning" className="font-bold">تعذّر الاتصال بالخادم — لا تُعرض أي بيانات حالياً</Badge>
+            </div>
+          )}
         </div>
 
         {/* Stats */}
@@ -385,6 +388,8 @@ export default function CoachCheckInsPage() {
           </div>
         </div>
 
+        {loading && <ListSkeleton rows={4} />}
+
         {/* Trainee filter */}
         {fromApi && trainees.length > 0 && (
           <div className="flex items-center gap-3">
@@ -416,7 +421,7 @@ export default function CoachCheckInsPage() {
               امنح إنجازاً تقديراً لتقدم المتدرب — يظهر له فوراً في صفحة إنجازاته.
             </p>
             {achLoading ? (
-              <LoadingNote />
+              <ListSkeleton rows={3} />
             ) : achDefs.length === 0 ? (
               <p className="text-sm text-muted-foreground">لا توجد إنجازات معرّفة بعد.</p>
             ) : (
@@ -485,7 +490,7 @@ export default function CoachCheckInsPage() {
               البرامج التدريبية والخطط الغذائية المسندة لهذا المتدرب — عدّلها أو احذفها من هنا مباشرة.
             </p>
             {plansLoading ? (
-              <LoadingNote />
+              <ListSkeleton rows={3} />
             ) : (
               <div className="space-y-5">
                 <div>
@@ -578,7 +583,7 @@ export default function CoachCheckInsPage() {
               )}
             </div>
             {subLoading ? (
-              <LoadingNote />
+              <ListSkeleton rows={3} />
             ) : !traineeSub ? (
               <p className="text-sm text-muted-foreground mt-3">لا يوجد اشتراك مسجل لهذا المتدرب.</p>
             ) : (
@@ -639,7 +644,7 @@ export default function CoachCheckInsPage() {
               طلبات تعديل الخطط التي أرسلها هذا المتدرب — نفّذها أو ارفضها مع ملاحظة اختيارية تصله.
             </p>
             {crLoading ? (
-              <LoadingNote />
+              <ListSkeleton rows={3} />
             ) : changeRequests.length === 0 ? (
               <p className="text-sm text-muted-foreground">لا توجد طلبات تعديل من هذا المتدرب بعد.</p>
             ) : (

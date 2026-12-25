@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, LoadingNote, ErrorBanner } from '@/components/dashboard/api-feedback';
+import { TableSkeletonRows } from '@/components/dashboard/skeletons';
 import { CancelSubscriptionDialog, cancelledByLabel } from '@/components/dashboard/cancel-subscription-dialog';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { GOAL_OPTIONS, ACTIVITY_OPTIONS, FIELD_LABELS } from '@/components/dashboard/trainee-data-form';
@@ -340,7 +341,6 @@ export default function AdminClientsPage() {
               إدارة العملاء
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد العملاء: {clients.length}</p>
-            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -383,34 +383,30 @@ export default function AdminClientsPage() {
           </Dialog>
         </div>
 
-        {loadError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-            تعذر تحميل العملاء من الخادم — تحقق من الاتصال وحاول مجدداً.
-          </div>
-        )}
+        {loadError && <ErrorBanner message="تعذر تحميل العملاء من الخادم — تحقق من الاتصال وحاول مجدداً." onRetry={loadClients} />}
 
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي العملاء</p>
-            <p className="text-2xl font-black text-foreground">{clients.length}</p>
+            <p className="text-2xl font-black text-foreground">{loading ? '—' : (clients.length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">العملاء النشطون</p>
-            <p className="text-2xl font-black text-green-600 dark:text-green-400">{clients.filter(c => c.status === 'active').length}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{loading ? '—' : (clients.filter(c => c.status === 'active').length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">العملاء غير النشطين</p>
-            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{clients.filter(c => c.status === 'inactive').length}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{loading ? '—' : (clients.filter(c => c.status === 'inactive').length)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">انضموا هذا الشهر</p>
-            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{joinedThisMonth}</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{loading ? '—' : (joinedThisMonth)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">غير مُسند</p>
             {/* Same predicate as the coach column: «غير مُسند» ⇔ no coachId. */}
-            <p className="text-2xl font-black text-purple-600 dark:text-purple-400">{clients.filter(c => !c.coachId).length}</p>
+            <p className="text-2xl font-black text-purple-600 dark:text-purple-400">{loading ? '—' : (clients.filter(c => !c.coachId).length)}</p>
           </div>
         </div>
 
@@ -443,10 +439,12 @@ export default function AdminClientsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredClients.length === 0 && (
+                {loading ? (
+                  <TableSkeletonRows cols={7} />
+                ) : filteredClients.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-6 py-10 text-center text-muted-foreground">
-                      {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا يوجد عملاء لعرضهم'}
+                    <td colSpan={7} className="px-6 py-12 text-center text-muted-foreground">
+                      لا يوجد عملاء لعرضهم
                     </td>
                   </tr>
                 )}

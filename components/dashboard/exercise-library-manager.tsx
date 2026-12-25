@@ -10,7 +10,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { ConfirmDeleteDialog, LoadingNote } from '@/components/dashboard/api-feedback';
+import { ConfirmDeleteDialog, ErrorBanner } from '@/components/dashboard/api-feedback';
+import { CardGridSkeleton } from '@/components/dashboard/skeletons';
 import { MUSCLE_GROUPS, type LibraryExercise } from '@/components/dashboard/library-picker';
 import {
   LibraryExerciseCard,
@@ -64,7 +65,11 @@ export function ExerciseLibraryManager() {
   useEffect(() => { load('', '', 1); }, [load]);
 
   // A new search/filter always restarts from the first page.
+  // Skip the mount run — the initial load above already fetched page 1
+  // (running both fired the same request twice).
+  const firstFilterRun = useRef(true);
   useEffect(() => {
+    if (firstFilterRun.current) { firstFilterRun.current = false; return; }
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { setPage(1); load(search, group, 1); }, 350);
     return () => { if (timer.current) clearTimeout(timer.current); };
@@ -126,7 +131,6 @@ export function ExerciseLibraryManager() {
             <p className="text-muted-foreground text-sm mt-0.5">
               مكتبة واحدة مشتركة لكل المدربين — {total} تمرين. التعديل هنا ينعكس على الجميع فوراً.
             </p>
-            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
           {canManage && (
             <Button onClick={openCreate} className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl">
@@ -137,9 +141,7 @@ export function ExerciseLibraryManager() {
         </div>
 
         {loadError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-            تعذر تحميل المكتبة من الخادم — تحقق من الاتصال وحاول مجدداً.
-          </div>
+          <ErrorBanner message="تعذر تحميل المكتبة من الخادم — تحقق من الاتصال وحاول مجدداً." onRetry={() => load(search, group, page)} />
         )}
 
         <div className="flex gap-2 flex-wrap">
@@ -170,6 +172,10 @@ export function ExerciseLibraryManager() {
             <p className="font-bold text-foreground mb-1">لا توجد تمارين مطابقة</p>
             <p className="text-sm text-muted-foreground">جرّب بحثاً آخر أو أضف تمريناً جديداً للمكتبة.</p>
           </div>
+        )}
+
+        {loading && items.length === 0 && (
+          <CardGridSkeleton count={8} className="grid-cols-2 md:grid-cols-3 xl:grid-cols-4" />
         )}
 
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">

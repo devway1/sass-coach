@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api, tokenStore } from '@/lib/api';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { CardGridSkeleton, StatCardsSkeleton } from '@/components/dashboard/skeletons';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { cn, formatShortDate } from '@/lib/utils';
@@ -187,10 +187,14 @@ export default function AchievementsPage() {
             الإنجازات
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">تابع إنجازاتك وحقق الأهداف</p>
-          {loading && <div className="mt-2"><LoadingNote /></div>}
         </div>
 
-        {loadError ? (
+        {loading ? (
+          <div className="space-y-6">
+            <StatCardsSkeleton count={3} />
+            <CardGridSkeleton count={8} className="sm:grid-cols-2 xl:grid-cols-4" />
+          </div>
+        ) : loadError ? (
           <div className="bg-card border border-border rounded-2xl p-8 text-center space-y-3">
             <AlertCircle className="w-8 h-8 text-destructive mx-auto" />
             <p className="font-bold text-foreground">تعذر تحميل الإنجازات من الخادم</p>

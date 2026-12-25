@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { DashboardLayout } from '@/components/dashboard/dashboard-layout';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ErrorState } from '@/components/dashboard/api-feedback';
+import { FormSkeleton } from '@/components/dashboard/skeletons';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Award, Briefcase, ChevronRight, Lock, Star, TrendingDown, Users } from 'lucide-react';
@@ -54,8 +55,8 @@ export default function CoachDetailsPage() {
           رجوع لاختيار الخطة والمدرب
         </button>
 
-        {loading && <LoadingNote />}
-        {error && !loading && <p className="text-sm text-destructive">تعذر تحميل بيانات المدرب</p>}
+        {loading && <FormSkeleton fields={4} />}
+        {error && !loading && <ErrorState title="تعذّر تحميل بيانات المدرب" onRetry={() => window.location.reload()} />}
 
         {!loading && !error && coach && (
           <>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface PlatformStats {
   traineesCount: number;
@@ -66,6 +67,7 @@ export function StatsSection() {
   // Real platform counters from GET /stats. If the API is unreachable the
   // whole section is hidden — numbers are never invented.
   const [stats, setStats] = useState<PlatformStats | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,13 +76,28 @@ export function StatsSection() {
         const data = await api.get<PlatformStats>('/stats', { auth: false });
         if (!cancelled && data) setStats(data);
       } catch {
-        if (!cancelled) setStats(null);
+        if (!cancelled) setFailed(true);
       }
     })();
     return () => { cancelled = true; };
   }, []);
 
-  if (!stats) return null;
+  if (!stats) {
+    if (failed) return null;
+    return (
+      <section className="py-16 md:py-24 bg-background" role="status" aria-label="جاري تحميل إحصائيات المنصة">
+        <div className="container-custom" aria-hidden="true">
+          <div className="mx-auto mb-12 max-w-md space-y-3 text-center">
+            <Skeleton className="mx-auto h-4 w-28" />
+            <Skeleton className="mx-auto h-9 w-72 max-w-full rounded-xl" />
+          </div>
+          <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
+            {[0,1,2,3].map((i)=>(<div key={i} className="space-y-3 rounded-2xl border border-border bg-card p-6"><Skeleton className="h-11 w-11 rounded-xl" /><Skeleton className="h-9 w-20 rounded-lg" /><Skeleton className="h-4 w-28" /><Skeleton className="h-3 w-full" /></div>))}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const items = [
     {

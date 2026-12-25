@@ -3,7 +3,8 @@
 import { Fragment, useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { toast } from 'sonner';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { ErrorBanner } from '@/components/dashboard/api-feedback';
+import { TableSkeletonRows } from '@/components/dashboard/skeletons';
 import { AdminLayout } from '@/components/dashboard/admin-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +26,7 @@ type ContactRow = {
 export default function AdminContactMessagesPage() {
   const [messages, setMessages] = useState<ContactRow[]>([]);
   const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterRead, setFilterRead] = useState('all');
@@ -57,7 +59,7 @@ export default function AdminContactMessagesPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   const handleMarkRead = async (msg: ContactRow) => {
     if (msg.isRead) return;
@@ -120,29 +122,24 @@ export default function AdminContactMessagesPage() {
               رسائل التواصل
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">رسائل نموذج «تواصل معنا» من زوار الموقع — عدد الرسائل: {messages.length}</p>
-            {loading && <div className="mt-2"><LoadingNote /></div>}
           </div>
         </div>
 
-        {loadError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-            تعذر تحميل رسائل التواصل من الخادم — تحقق من الاتصال وحاول مجدداً.
-          </div>
-        )}
+        {loadError && <ErrorBanner message="تعذر تحميل رسائل التواصل من الخادم — تحقق من الاتصال وحاول مجدداً." onRetry={() => { setLoading(true); setLoadError(false); setReloadKey((k) => k + 1); }} />}
 
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">إجمالي الرسائل</p>
-            <p className="text-2xl font-black text-foreground">{totalCount}</p>
+            <p className="text-2xl font-black text-foreground">{loading ? '—' : (totalCount)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">غير مقروءة</p>
-            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{unreadCount}</p>
+            <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{loading ? '—' : (unreadCount)}</p>
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <p className="text-muted-foreground text-xs mb-1">مقروءة</p>
-            <p className="text-2xl font-black text-green-600 dark:text-green-400">{readCount}</p>
+            <p className="text-2xl font-black text-green-600 dark:text-green-400">{loading ? '—' : (readCount)}</p>
           </div>
         </div>
 
@@ -186,10 +183,12 @@ export default function AdminContactMessagesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredMessages.length === 0 && (
+                {loading ? (
+                  <TableSkeletonRows cols={7} />
+                ) : filteredMessages.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-6 py-10 text-center text-muted-foreground">
-                      {loading ? 'جاري تحميل البيانات...' : loadError ? 'تعذر تحميل البيانات من الخادم' : 'لا توجد رسائل تواصل لعرضها'}
+                    <td colSpan={7} className="px-6 py-12 text-center text-muted-foreground">
+                      لا توجد رسائل تواصل لعرضها
                     </td>
                   </tr>
                 )}

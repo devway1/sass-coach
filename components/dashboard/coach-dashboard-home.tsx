@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, getMyTrainees, getTraineeCheckIns, type CoachTrainee } from '@/lib/api';
-import { LoadingNote } from '@/components/dashboard/api-feedback';
+import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn, formatMonthLabel } from '@/lib/utils';
@@ -235,6 +235,8 @@ export function CoachDashboardHome() {
     { icon: CheckCircle2, label: 'المتابعات المسجلة', value: analytics ? String(analytics.checkInsCount) : '—', change: 'من عملائك', color: 'text-red-500', bg: 'bg-red-50 dark:bg-red-500/10' },
   ];
 
+  if (loading && !analytics) return <DashboardPageSkeleton variant="home" />;
+
   return (
     <div className="space-y-6">
       {/* Header — no «إضافة عميل» button: coaches cannot create accounts
@@ -244,7 +246,6 @@ export function CoachDashboardHome() {
         <div>
           <h1 className="text-2xl font-black text-foreground">لوحة المدرب</h1>
           <p className="text-muted-foreground text-sm mt-0.5">{todayLabel}</p>
-          <div className="mt-2">{loading && <LoadingNote />}</div>
         </div>
       </div>
 
