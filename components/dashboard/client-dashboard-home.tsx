@@ -298,7 +298,7 @@ export function ClientDashboardHome() {
           ) : null}
           {subsLoaded && !activeSub && !hasPendingSub && (
             <Link href="/dashboard/subscription">
-              <Button size="sm" className="rounded-xl h-8 text-xs bg-orange-500 hover:bg-orange-600 text-white font-bold">
+              <Button size="sm" className="rounded-xl h-8 text-xs bg-orange-600 hover:bg-orange-700 text-white font-bold">
                 اشترك الآن
               </Button>
             </Link>
@@ -327,7 +327,7 @@ export function ClientDashboardHome() {
             </p>
           </div>
           <Link href="/dashboard/profile">
-            <Button size="sm" className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold shrink-0">إكمال البيانات</Button>
+            <Button size="sm" className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold shrink-0">إكمال البيانات</Button>
           </Link>
         </div>
       )}

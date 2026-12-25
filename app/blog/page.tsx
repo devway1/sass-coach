@@ -216,7 +216,7 @@ export default function BlogPage() {
                     <span>{featured.readTime} قراءة</span>
                   </div>
                   <Link href={`/blog/${featured.id}`}>
-                    <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl w-fit">
+                    <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl w-fit">
                       اقرأ المقال كاملاً
                       <ArrowLeft className="w-4 h-4 mr-2" />
                     </Button>

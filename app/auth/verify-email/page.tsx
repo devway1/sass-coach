@@ -56,7 +56,7 @@ function VerifyEmailInner() {
             <CheckCircle2 className="w-10 h-10 text-green-500 mx-auto" />
             <h1 className="text-xl font-black text-foreground">تم تأكيد بريدك بنجاح 🎉</h1>
             <p className="text-muted-foreground">حسابك مفعّل الآن — يمكنك تسجيل الدخول وبدء رحلتك.</p>
-            <Link href="/auth/login" className="inline-block px-6 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold">
+            <Link href="/auth/login" className="inline-block px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold">
               تسجيل الدخول
             </Link>
           </div>
@@ -68,7 +68,7 @@ function VerifyEmailInner() {
             <h1 className="text-xl font-black text-foreground">تعذر تأكيد البريد</h1>
             <p className="text-muted-foreground">{errorMessage}</p>
             <p className="text-sm text-muted-foreground">روابط التأكيد تنتهي بعد 24 ساعة. أنشئ حساباً جديداً أو تواصل مع الدعم إن استمرت المشكلة.</p>
-            <Link href="/auth/login" className="inline-block px-6 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold">
+            <Link href="/auth/login" className="inline-block px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold">
               تسجيل الدخول
             </Link>
           </div>

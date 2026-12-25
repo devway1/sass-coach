@@ -435,7 +435,7 @@ export default function CoachNutritionPlansPage() {
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد الخطط: {plans.length}</p>
           </div>
-          <Button onClick={openCreate} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+          <Button onClick={openCreate} className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
             <Plus className="w-4 h-4 ml-2" />
             خطة جديدة
           </Button>
@@ -555,7 +555,7 @@ export default function CoachNutritionPlansPage() {
               <Button
                 onClick={() => openEdit(plan)}
                 disabled={editorLoading}
-                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm"
+                className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-sm"
               >
                 <Pencil className="w-4 h-4 ml-2" />
                 تعديل الخطة
@@ -878,7 +878,7 @@ export default function CoachNutritionPlansPage() {
                 <Button
                   onClick={() => void handleSave()}
                   disabled={saving}
-                  className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                  className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
                 >
                   {saving ? 'جاري الحفظ...' : editingId ? 'حفظ التعديلات' : 'إنشاء الخطة'}
                 </Button>
@@ -910,7 +910,7 @@ export default function CoachNutritionPlansPage() {
               </select>
             </div>
             <div className="flex gap-3">
-              <Button onClick={() => void handleDuplicate()} disabled={!dupTraineeId || duplicating} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              <Button onClick={() => void handleDuplicate()} disabled={!dupTraineeId || duplicating} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
                 {duplicating ? 'جاري النسخ...' : 'نسخ وفتح في المحرر'}
               </Button>
               <Button onClick={() => setDupTarget(null)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>

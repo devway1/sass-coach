@@ -383,7 +383,7 @@ export default function CoachTrainingProgramsPage() {
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد البرامج: {programs.length}</p>
           </div>
-          <Button onClick={openCreate} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+          <Button onClick={openCreate} className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
             <Plus className="w-4 h-4 ml-2" />
             برنامج جديد
           </Button>
@@ -826,7 +826,7 @@ export default function CoachTrainingProgramsPage() {
                 <Button
                   onClick={() => void handleSave()}
                   disabled={saving}
-                  className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                  className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
                 >
                   {saving ? 'جاري الحفظ...' : editingId ? 'حفظ التعديلات' : 'إنشاء البرنامج'}
                 </Button>
@@ -858,7 +858,7 @@ export default function CoachTrainingProgramsPage() {
               </select>
             </div>
             <div className="flex gap-3">
-              <Button onClick={() => void handleDuplicate()} disabled={!dupTraineeId || duplicating} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              <Button onClick={() => void handleDuplicate()} disabled={!dupTraineeId || duplicating} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
                 {duplicating ? 'جاري النسخ...' : 'نسخ وفتح في المحرر'}
               </Button>
               <Button onClick={() => setDupTarget(null)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>

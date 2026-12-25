@@ -154,7 +154,7 @@ function CoachSelectCard({ coach, selected, onSelect }: { coach: any; selected: 
           size="sm"
           disabled={!accepting}
           onClick={() => onSelect(coach.id)}
-          className={cn('rounded-lg flex-1 font-bold', selected ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-orange-500 hover:bg-orange-600 text-white')}
+          className={cn('rounded-lg flex-1 font-bold', selected ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-orange-600 hover:bg-orange-700 text-white')}
         >
           <UserCheck className="w-4 h-4 ml-1" />
           {selected ? 'تم الاختيار' : 'اختيار'}
@@ -618,7 +618,7 @@ function SubscriptionPageInner() {
                         )}
                       </div>
                       <div className="flex items-center gap-3 flex-wrap">
-                        <Button size="sm" onClick={doSwitch} disabled={switching || !switchCoach} className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold">
+                        <Button size="sm" onClick={doSwitch} disabled={switching || !switchCoach} className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold">
                           {switching ? 'جاري الحفظ...' : 'حفظ التغيير'}
                         </Button>
                         {!switchCoach && (
@@ -668,7 +668,7 @@ function SubscriptionPageInner() {
                               dir="ltr"
                               className="flex-1 min-w-40 rounded-xl border border-border bg-card px-3 py-2 text-sm font-bold text-foreground placeholder:font-normal placeholder:text-muted-foreground outline-none focus:border-orange-500"
                             />
-                            <Button size="sm" disabled={couponBusy} onClick={applyPendingCoupon} className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold">
+                            <Button size="sm" disabled={couponBusy} onClick={applyPendingCoupon} className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold">
                               {couponBusy ? 'جاري التحقق...' : 'تطبيق الكود'}
                             </Button>
                           </div>
@@ -742,7 +742,7 @@ function SubscriptionPageInner() {
                               إلغاء الصورة
                             </Button>
                           )}
-                          <Button onClick={doUploadProof} disabled={!proofFile || uploadingProof} className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold">
+                          <Button onClick={doUploadProof} disabled={!proofFile || uploadingProof} className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold">
                             {uploadingProof ? 'جاري الرفع...' : rejected ? 'إعادة رفع الإثبات' : 'إرسال الإثبات للمراجعة'}
                           </Button>
                           {!proofFile && <span className="text-xs text-muted-foreground">اختر صورة الإثبات أولاً عشان تقدر تبعتها</span>}
@@ -777,7 +777,7 @@ function SubscriptionPageInner() {
                           size="sm"
                           onClick={doSwitch}
                           disabled={switching || !switchCoach || !switchDirty}
-                          className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold shrink-0"
+                          className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold shrink-0"
                         >
                           {switching ? 'جاري الحفظ...' : switchDirty ? 'حفظ التغيير' : 'الاختيار محفوظ'}
                         </Button>
@@ -811,7 +811,7 @@ function SubscriptionPageInner() {
                       الاشتراك محتاج بيانات أساسية عشان مدربك يقدر يخدمك صح. الناقص:
                       {' '}<b className="text-foreground">{(completeness.missingEssential || []).map((f: string) => FIELD_LABELS[f] || f).join('، ')}</b>
                     </p>
-                    <Button className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold" onClick={() => router.push('/dashboard/profile')}>
+                    <Button className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold" onClick={() => router.push('/dashboard/profile')}>
                       إكمال بياناتي
                     </Button>
                   </div>
@@ -825,7 +825,7 @@ function SubscriptionPageInner() {
                       هتساعد مدربك يوصلك لأفضل نتيجة. اتعهد إنك هترجع تكملها؟
                     </p>
                     <div className="flex flex-wrap gap-3">
-                      <Button onClick={doPledge} disabled={pledging} className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold">
+                      <Button onClick={doPledge} disabled={pledging} className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold">
                         {pledging ? 'جاري التسجيل...' : 'أتعهد إني هرجع أكمل باقي بياناتي'}
                       </Button>
                       <Button variant="outline" className="rounded-xl" onClick={() => router.push('/dashboard/profile')}>أكملها الآن</Button>
@@ -891,7 +891,7 @@ function SubscriptionPageInner() {
                             dir="ltr"
                             className="flex-1 min-w-40 rounded-xl border border-border bg-card px-3 py-2 text-sm font-bold text-foreground placeholder:font-normal placeholder:text-muted-foreground outline-none focus:border-orange-500"
                           />
-                          <Button size="sm" disabled={wizCouponBusy} onClick={applyWizCoupon} className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold">
+                          <Button size="sm" disabled={wizCouponBusy} onClick={applyWizCoupon} className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold">
                             {wizCouponBusy ? 'جاري التحقق...' : 'تطبيق الكود'}
                           </Button>
                           {!selectedPackage && <span className="text-xs text-muted-foreground">اختر الباقة الأول عشان نتحقق من الكود على سعرها</span>}
@@ -925,7 +925,7 @@ function SubscriptionPageInner() {
                         <Button
                           disabled={!selectedPackage || !selectedCoach}
                           onClick={() => setConfirmOpen(true)}
-                          className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black shrink-0"
+                          className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-black shrink-0"
                         >
                           <CreditCard className="w-5 h-5 ml-2" />
                           اشترك الآن{selectedPkgObj ? ` في ${selectedPkgObj.name}` : ''}
@@ -1018,7 +1018,7 @@ function SubscriptionPageInner() {
           <div className="flex gap-3 justify-end">
             <AlertDialogCancel className="rounded-lg">تراجع</AlertDialogCancel>
             <AlertDialogAction
-              className="rounded-lg bg-orange-500 hover:bg-orange-600 text-white"
+              className="rounded-lg bg-orange-600 hover:bg-orange-700 text-white"
               disabled={subscribing}
               onClick={(e) => { e.preventDefault(); doSubscribe(); }}
             >

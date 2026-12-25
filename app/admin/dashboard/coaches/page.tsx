@@ -302,7 +302,7 @@ export default function AdminCoachesPage() {
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
                 <Plus className="w-4 h-4 ml-2" />
                 إضافة مدرب جديد
               </Button>
@@ -360,7 +360,7 @@ export default function AdminCoachesPage() {
                 <div className="flex gap-3 pt-4">
                   <Button
                     onClick={handleAddCoach}
-                    className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                    className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
                   >
                     إضافة المدرب
                   </Button>
@@ -606,7 +606,7 @@ export default function AdminCoachesPage() {
               <Label className="flex-1">يقبل عملاء جدد</Label>
             </div>
             <div className="flex gap-3 pt-2">
-              <Button onClick={saveEdit} disabled={editSaving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">{editSaving ? 'جاري الحفظ...' : 'حفظ التعديلات'}</Button>
+              <Button onClick={saveEdit} disabled={editSaving} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">{editSaving ? 'جاري الحفظ...' : 'حفظ التعديلات'}</Button>
               <Button onClick={() => setEditCoach(null)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
             </div>
           </div>

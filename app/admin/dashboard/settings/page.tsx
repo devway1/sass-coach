@@ -419,7 +419,7 @@ export default function AdminSettingsPage() {
                 </div>
               </div>
 
-              <Button onClick={handleSaveGeneral} disabled={saving || loading || !loaded} className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              <Button onClick={handleSaveGeneral} disabled={saving || loading || !loaded} className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
                 {saving ? 'جاري الحفظ...' : 'حفظ التغييرات'}
               </Button>
             </div>
@@ -521,7 +521,7 @@ export default function AdminSettingsPage() {
               <Button
                 onClick={handleSavePayNumbers}
                 disabled={savingPay || !loaded}
-                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
               >
                 {savingPay ? 'جاري الحفظ...' : 'حفظ أرقام الدفع'}
               </Button>
@@ -569,7 +569,7 @@ export default function AdminSettingsPage() {
               </div>
 
               <div className="flex flex-col sm:flex-row gap-3">
-                <Button onClick={handleSaveSmtp} disabled={savingSmtp || !loaded} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+                <Button onClick={handleSaveSmtp} disabled={savingSmtp || !loaded} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
                   {savingSmtp ? 'جاري الحفظ...' : 'حفظ إعدادات البريد'}
                 </Button>
                 <Button onClick={handleTestEmail} disabled={testingMail} variant="outline" className="flex-1 rounded-lg">
@@ -635,7 +635,7 @@ export default function AdminSettingsPage() {
                 <p className="text-xs text-muted-foreground">مدة صلاحية جلسة تسجيل الدخول — تُطبق على تسجيلات الدخول الجديدة فقط.</p>
               </div>
 
-              <Button onClick={handleSaveSessionLifetime} disabled={savingSecurity || !loaded} className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              <Button onClick={handleSaveSessionLifetime} disabled={savingSecurity || !loaded} className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
                 {savingSecurity ? 'جاري الحفظ...' : 'حفظ عمر الجلسة'}
               </Button>
 

@@ -344,7 +344,7 @@ export default function AdminClientsPage() {
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
                 <Plus className="w-4 h-4 ml-2" />
                 إضافة عميل جديد
               </Button>
@@ -375,7 +375,7 @@ export default function AdminClientsPage() {
                   <p className="text-xs text-muted-foreground">يمكنك إسناد مدرب للعميل وتعديل كل بياناته من «تعديل» في قائمة إجراءات العميل.</p>
                 </div>
                 <div className="flex gap-3 pt-4">
-                  <Button onClick={handleAddClient} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">إضافة العميل</Button>
+                  <Button onClick={handleAddClient} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">إضافة العميل</Button>
                   <Button onClick={() => setIsDialogOpen(false)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
                 </div>
               </div>
@@ -640,7 +640,7 @@ export default function AdminClientsPage() {
             </div>
           </div>
           <div className="flex gap-3 pt-2">
-            <Button onClick={saveEdit} disabled={editSaving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+            <Button onClick={saveEdit} disabled={editSaving} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
               {editSaving ? 'جاري الحفظ...' : 'حفظ التعديلات'}
             </Button>
             <Button onClick={() => setEditUser(null)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>

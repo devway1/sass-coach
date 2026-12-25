@@ -119,7 +119,7 @@ function PlanCell({
           </Link>
         ) : (
           <Link href={createHref}>
-            <Button size="sm" className="h-7 rounded-lg text-xs bg-orange-500 hover:bg-orange-600 text-white">
+            <Button size="sm" className="h-7 rounded-lg text-xs bg-orange-600 hover:bg-orange-700 text-white">
               <Plus className="w-3.5 h-3.5 ml-1" /> إنشاء
             </Button>
           </Link>

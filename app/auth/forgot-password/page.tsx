@@ -74,7 +74,7 @@ export default function ForgotPasswordPage() {
                 الرابط صالح لمدة ساعة واحدة. إذا لم تجد الرسالة، تحقق من مجلد الرسائل غير المرغوب فيها (Spam).
               </p>
               <Link href="/auth/login">
-                <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl h-12 px-8 font-semibold">
+                <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl h-12 px-8 font-semibold">
                   العودة إلى تسجيل الدخول
                   <ArrowRight className="w-4 h-4 mr-2 rotate-180" />
                 </Button>
@@ -117,7 +117,7 @@ export default function ForgotPasswordPage() {
                 <Button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-xl h-12 font-semibold"
+                  className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-xl h-12 font-semibold"
                 >
                   {isLoading ? (
                     <span className="flex items-center gap-2">

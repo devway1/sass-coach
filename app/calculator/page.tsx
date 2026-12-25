@@ -294,7 +294,7 @@ export default function CalculatorPage() {
                 <Button
                   onClick={calculate}
                   disabled={!isFormValid}
-                  className="w-full h-12 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-500/25"
+                  className="w-full h-12 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-lg shadow-orange-500/25"
                 >
                   <div className="flex items-center gap-2">
                     <Calculator className="w-4 h-4" />

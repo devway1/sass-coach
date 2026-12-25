@@ -80,7 +80,7 @@ export function AvatarUpload({ initialUrl, fallback = '؟' }: { initialUrl?: str
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={uploading}
-          className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+          className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
         >
           {uploading ? <Loader2 className="w-4 h-4 ml-2 animate-spin" /> : <Camera className="w-4 h-4 ml-2" />}
           {uploading ? 'جاري الرفع...' : 'تحميل صورة جديدة'}

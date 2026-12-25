@@ -23,6 +23,7 @@ export const viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://sass-coach.vercel.app'),
   title: {
     default: 'SASS-Coach | منصة التدريب الرياضي المتخصصة',
     template: '%s | SASS-Coach',
@@ -38,6 +39,7 @@ export const metadata: Metadata = {
     title: 'SASS-Coach | منصة التدريب الرياضي المتخصصة',
     description: 'منصة التدريب الرياضي الاحترافية - أنظمة غذائية مخصصة وبرامج تدريبية متكاملة',
     siteName: 'SASS-Coach',
+    images: ['/generated/arena-dark.webp'],
   },
   twitter: {
     card: 'summary_large_image',

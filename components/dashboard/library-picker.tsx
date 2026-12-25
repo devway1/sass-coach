@@ -125,7 +125,7 @@ export function LibraryExercisePicker({
           {canManage && (
             <Button
               type="button"
-              className="h-10 rounded-xl bg-orange-500 hover:bg-orange-600 text-white shrink-0"
+              className="h-10 rounded-xl bg-orange-600 hover:bg-orange-700 text-white shrink-0"
               onClick={() => { setEditing(null); setEditorOpen(true); }}
             >
               <Plus className="w-4 h-4 ml-1" />

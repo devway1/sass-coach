@@ -157,7 +157,7 @@ export default function LoginPage() {
                   className="input-field h-12 text-center text-lg tracking-[0.5em]"
                 />
               </div>
-              <Button onClick={handleVerifyOtp} disabled={verifyingOtp} className="w-full h-12 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold">
+              <Button onClick={handleVerifyOtp} disabled={verifyingOtp} className="w-full h-12 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold">
                 {verifyingOtp ? 'جاري التحقق...' : 'تحقق ودخول'}
               </Button>
               <button type="button" onClick={() => { setOtpStep(null); setOtpCode(''); }} className="text-sm text-muted-foreground hover:text-foreground">
@@ -221,7 +221,7 @@ export default function LoginPage() {
             <Button
               type="submit"
               disabled={isLoading}
-              className="w-full h-12 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-500/25"
+              className="w-full h-12 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-lg shadow-orange-500/25"
             >
               {isLoading ? (
                 <div className="flex items-center gap-2">

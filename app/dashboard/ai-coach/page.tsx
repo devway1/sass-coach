@@ -482,7 +482,7 @@ export default function AICoachPage() {
                   onClick={handleSend}
                   disabled={!newMessage.trim()}
                   size="sm"
-                  className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg h-9 w-9 p-0 shrink-0"
+                  className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg h-9 w-9 p-0 shrink-0"
                 >
                   <Send className="w-4 h-4" />
                 </Button>

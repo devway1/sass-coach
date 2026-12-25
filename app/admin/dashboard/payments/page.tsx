@@ -201,7 +201,7 @@ export default function AdminPaymentsPage() {
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">عدد المعاملات: {payments.length}</p>
           </div>
-          <button onClick={exportCsv} className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg font-medium transition-colors">
+          <button onClick={exportCsv} className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition-colors">
             <Download className="w-4 h-4" />
             تحميل التقرير
           </button>
@@ -321,7 +321,7 @@ export default function AdminPaymentsPage() {
                           <Button
                             size="sm"
                             onClick={() => setConfirmTarget(payment)}
-                            className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                            className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
                           >
                             <CheckCircle2 className="w-4 h-4 ml-1" />
                             تأكيد
@@ -366,7 +366,7 @@ export default function AdminPaymentsPage() {
             <AlertDialogAction
               onClick={(e) => { e.preventDefault(); handleConfirmPayment(); }}
               disabled={confirming}
-              className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+              className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
             >
               {confirming ? 'جاري التأكيد...' : 'تأكيد الدفع'}
             </AlertDialogAction>

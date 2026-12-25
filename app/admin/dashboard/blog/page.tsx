@@ -219,7 +219,7 @@ export default function AdminBlogPage() {
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button onClick={openCreateDialog} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              <Button onClick={openCreateDialog} className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
                 <Plus className="w-4 h-4 ml-2" />
                 مقالة جديدة
               </Button>
@@ -316,7 +316,7 @@ export default function AdminBlogPage() {
                 <div className="flex gap-3 pt-4">
                   <Button
                     onClick={handleAddPost}
-                    className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                    className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
                   >
                     {editingPost ? 'حفظ التعديلات' : 'إنشاء المقالة'}
                   </Button>

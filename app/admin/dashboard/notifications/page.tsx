@@ -187,7 +187,7 @@ export default function AdminNotificationsPage() {
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
                 <Plus className="w-4 h-4 ml-2" />
                 إشعار جديد
               </Button>
@@ -282,7 +282,7 @@ export default function AdminNotificationsPage() {
                   <Button
                     onClick={handleAddNotification}
                     disabled={sending}
-                    className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                    className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
                   >
                     {sending ? 'جاري الإرسال...' : 'إرسال الإشعار'}
                   </Button>

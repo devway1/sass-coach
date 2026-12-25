@@ -131,7 +131,7 @@ export function ServerUnreachableNote() {
       <div className="flex items-center justify-center gap-3">
         <button
           onClick={() => window.location.reload()}
-          className="px-5 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors"
+          className="px-5 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold transition-colors"
         >
           إعادة المحاولة
         </button>

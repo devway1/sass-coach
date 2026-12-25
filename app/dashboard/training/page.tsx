@@ -235,7 +235,7 @@ export default function TrainingPage() {
               <PlanChangeRequestButton
                 planType="WORKOUT"
                 planId={plan.id}
-                className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-10 shadow-lg shadow-orange-500/25"
+                className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl px-6 h-10 shadow-lg shadow-orange-500/25"
               />
             )}
           </div>

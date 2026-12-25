@@ -323,7 +323,7 @@ export default function CoachSettingsPage() {
               <Button
                 onClick={handleSaveProfile}
                 disabled={savingProfile || loading}
-                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
               >
                 {savingProfile ? 'جاري الحفظ...' : 'حفظ التغييرات'}
               </Button>
@@ -368,7 +368,7 @@ export default function CoachSettingsPage() {
               <Button
                 onClick={handleSaveSpecs}
                 disabled={savingSpecs || loading}
-                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
               >
                 {savingSpecs ? 'جاري الحفظ...' : 'حفظ التخصصات'}
               </Button>
@@ -430,7 +430,7 @@ export default function CoachSettingsPage() {
               <Button
                 onClick={handleChangePassword}
                 disabled={savingSecurity}
-                className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
               >
                 {savingSecurity ? 'جاري الحفظ...' : 'تغيير كلمة المرور'}
               </Button>

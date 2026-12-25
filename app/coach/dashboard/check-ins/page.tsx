@@ -886,7 +886,7 @@ export default function CoachCheckInsPage() {
                       <Button
                         onClick={() => handleSendFeedback(checkIn)}
                         disabled={sendingId === checkIn.id}
-                        className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                        className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
                       >
                         <Send className="w-4 h-4 ml-2" />
                         {sendingId === checkIn.id ? 'جاري الإرسال...' : reviewed ? 'تحديث الرد' : 'إرسال الرد'}

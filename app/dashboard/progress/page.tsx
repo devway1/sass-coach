@@ -133,7 +133,7 @@ function PhotoUploadSlot({
           <ImagePlus className="w-4 h-4 ml-1" />
           {file ? 'تغيير' : 'اختيار'}
         </Button>
-        <Button type="button" onClick={upload} disabled={!file || uploading} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+        <Button type="button" onClick={upload} disabled={!file || uploading} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
           {uploading ? <Loader2 className="w-4 h-4 ml-1 animate-spin" /> : <Upload className="w-4 h-4 ml-1" />}
           {uploading ? 'جاري الرفع...' : 'رفع'}
         </Button>
@@ -317,7 +317,7 @@ export default function ProgressPage() {
             )}
           </div>
           {eligibility?.allowed ? (
-            <Button onClick={() => setDialogOpen(true)} className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25">
+            <Button onClick={() => setDialogOpen(true)} className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25">
               <Plus className="w-4 h-4 ml-2" />
               إضافة متابعة
             </Button>
@@ -338,7 +338,7 @@ export default function ProgressPage() {
               <span className="text-muted-foreground"> — {eligibility.reason || 'تحتاج اشتراكاً نشطاً في خطة تشمل المتابعة الأسبوعية.'}</span>
             </p>
             <a href="/dashboard/subscription">
-              <Button size="sm" className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold shrink-0">اشترك الآن</Button>
+              <Button size="sm" className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold shrink-0">اشترك الآن</Button>
             </a>
           </div>
         )}
@@ -349,7 +349,7 @@ export default function ProgressPage() {
               <span className="text-muted-foreground"> — رقِّ خطتك من صفحة الاشتراك لتفعيل تسجيل المتابعات.</span>
             </p>
             <a href="/dashboard/subscription">
-              <Button size="sm" className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold shrink-0">ترقية الخطة</Button>
+              <Button size="sm" className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold shrink-0">ترقية الخطة</Button>
             </a>
           </div>
         )}
@@ -736,7 +736,7 @@ export default function ProgressPage() {
             </div>
             <div className="flex gap-3 pt-2">
               <Button onClick={handleAddCheckIn} disabled={submitting}
-                className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+                className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
                 {submitting ? 'جاري الحفظ...' : 'حفظ المتابعة'}
               </Button>
               <Button onClick={() => setDialogOpen(false)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>

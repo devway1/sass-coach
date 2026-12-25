@@ -22,7 +22,7 @@ export default function NotFound() {
         </div>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Link href="/">
-            <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl h-11 px-6 font-semibold w-full sm:w-auto">
+            <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl h-11 px-6 font-semibold w-full sm:w-auto">
               <Home className="w-4 h-4 ml-2" />
               الصفحة الرئيسية
             </Button>

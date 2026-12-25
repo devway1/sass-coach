@@ -311,7 +311,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 animate-fade-up p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

@@ -205,7 +205,7 @@ export function PlanChangeRequestButton({
                   إغلاق
                 </Button>
                 <Button
-                  className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl"
+                  className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl"
                   onClick={submit}
                   disabled={submitting || message.trim().length < 3}
                 >

@@ -143,7 +143,7 @@ export function CoachProfileExtras() {
           </div>
         </div>
         <div className="flex justify-end">
-          <Button onClick={handleSave} disabled={saving} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+          <Button onClick={handleSave} disabled={saving} className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
             <Save className="w-4 h-4 ml-2" />
             {saving ? 'جاري الحفظ...' : 'حفظ الملف المهني'}
           </Button>

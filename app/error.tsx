@@ -26,7 +26,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
             واجهت الصفحة مشكلة أثناء التحميل. حاول مرة أخرى — ولو استمرت المشكلة، حدّث الصفحة أو تواصل مع الدعم.
           </p>
         </div>
-        <Button onClick={reset} className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl h-11 px-6 font-semibold">
+        <Button onClick={reset} className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl h-11 px-6 font-semibold">
           <RotateCcw className="w-4 h-4 ml-2" />
           إعادة المحاولة
         </Button>

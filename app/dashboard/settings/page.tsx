@@ -301,7 +301,7 @@ export default function SettingsPage() {
                 <Input id="city" value={profile.city} onChange={(e) => handleProfileChange('city', e.target.value)} className="rounded-lg" />
               </div>
 
-              <Button onClick={handleSaveProfile} disabled={saving} className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg mt-4">
+              <Button onClick={handleSaveProfile} disabled={saving} className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-lg mt-4">
                 {saving ? 'جاري الحفظ...' : 'حفظ التغييرات'}
               </Button>
             </div>
@@ -396,7 +396,7 @@ export default function SettingsPage() {
                 />
               </div>
 
-              <Button onClick={handleChangePassword} disabled={changingPassword} className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg mt-4">
+              <Button onClick={handleChangePassword} disabled={changingPassword} className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-lg mt-4">
                 {changingPassword ? 'جاري التحديث...' : 'تحديث كلمة المرور'}
               </Button>
             </div>

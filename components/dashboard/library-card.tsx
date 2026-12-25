@@ -298,7 +298,7 @@ export function LibraryExerciseEditorDialog({
             <Input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} className="h-10 rounded-lg" dir="ltr" placeholder="https://…" />
           </div>
           <div className="flex gap-3 pt-1">
-            <Button onClick={handleSave} disabled={saving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+            <Button onClick={handleSave} disabled={saving} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
               {saving ? 'جاري الحفظ...' : initial ? 'حفظ التعديلات' : 'إضافة التمرين'}
             </Button>
             <Button onClick={() => onOpenChange(false)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>

@@ -342,7 +342,7 @@ export default function AdminPackagesPage() {
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+              <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
                 <Plus className="w-4 h-4 ml-2" />
                 إضافة باقة جديدة
               </Button>
@@ -423,7 +423,7 @@ export default function AdminPackagesPage() {
                 <div className="flex gap-3 pt-4">
                   <Button
                     onClick={handleAddPackage}
-                    className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
+                    className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg"
                   >
                     إضافة الباقة
                   </Button>
@@ -566,7 +566,7 @@ export default function AdminPackagesPage() {
               <h2 className="font-black text-foreground">كوبونات الخصم</h2>
               <p className="text-xs text-muted-foreground mt-0.5">تُطبق فعلياً عند إنشاء الاشتراك عبر /coupons/validate وخصم السعر.</p>
             </div>
-            <Button onClick={() => openCouponDialog()} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg" size="sm">
+            <Button onClick={() => openCouponDialog()} className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg" size="sm">
               <Plus className="w-4 h-4 ml-2" />
               إضافة كوبون
             </Button>
@@ -670,7 +670,7 @@ export default function AdminPackagesPage() {
               </div>
             </div>
             <div className="flex gap-3 pt-2">
-              <Button onClick={saveEdit} disabled={editSaving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">{editSaving ? 'جاري الحفظ...' : 'حفظ التعديلات'}</Button>
+              <Button onClick={saveEdit} disabled={editSaving} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">{editSaving ? 'جاري الحفظ...' : 'حفظ التعديلات'}</Button>
               <Button onClick={() => setEditPkg(null)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
             </div>
           </div>
@@ -760,7 +760,7 @@ export default function AdminPackagesPage() {
               })()}
             </div>
             <div className="flex gap-3 pt-2">
-              <Button onClick={saveCoupon} disabled={couponSaving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">{couponSaving ? 'جاري الحفظ...' : 'حفظ الكوبون'}</Button>
+              <Button onClick={saveCoupon} disabled={couponSaving} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">{couponSaving ? 'جاري الحفظ...' : 'حفظ الكوبون'}</Button>
               <Button onClick={() => setCouponDialogOpen(false)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
             </div>
           </div>

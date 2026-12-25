@@ -275,13 +275,13 @@ export default function RegisterPage() {
             <div className="rounded-2xl border border-orange-200 bg-orange-50 dark:bg-orange-500/10 dark:border-orange-500/30 p-8 text-center space-y-3">
               <h2 className="text-xl font-black text-foreground">التسجيل مغلق حالياً</h2>
               <p className="text-muted-foreground">أوقفت إدارة المنصة استقبال حسابات جديدة مؤقتاً. إذا كان لديك حساب بالفعل يمكنك تسجيل الدخول.</p>
-              <Link href="/auth/login" className="inline-block px-6 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold">تسجيل الدخول</Link>
+              <Link href="/auth/login" className="inline-block px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold">تسجيل الدخول</Link>
             </div>
           ) : verificationSentTo ? (
             <div className="rounded-2xl border border-green-200 bg-green-50 dark:bg-green-500/10 dark:border-green-500/30 p-8 text-center space-y-3">
               <h2 className="text-xl font-black text-foreground">تم إنشاء حسابك — خطوة أخيرة!</h2>
               <p className="text-muted-foreground">أرسلنا رابط تأكيد إلى <span className="font-bold text-foreground" dir="ltr">{verificationSentTo}</span>. افتح بريدك واضغط الرابط خلال 24 ساعة لتفعيل الحساب، ثم سجّل دخولك.</p>
-              <Link href="/auth/login" className="inline-block px-6 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold">الذهاب لتسجيل الدخول</Link>
+              <Link href="/auth/login" className="inline-block px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold">الذهاب لتسجيل الدخول</Link>
             </div>
           ) : (
           <>
@@ -800,7 +800,7 @@ export default function RegisterPage() {
             {currentStep < totalSteps ? (
               <Button
                 onClick={nextStep}
-                className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25"
+                className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl px-6 h-11 shadow-lg shadow-orange-500/25"
               >
                 التالي
                 <ChevronLeft className="w-4 h-4 mr-1" />
@@ -809,7 +809,7 @@ export default function RegisterPage() {
               <Button
                 onClick={handleSubmit}
                 disabled={isLoading}
-                className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl px-8 h-11 shadow-lg shadow-orange-500/25"
+                className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl px-8 h-11 shadow-lg shadow-orange-500/25"
               >
                 {isLoading ? (
                   <div className="flex items-center gap-2">

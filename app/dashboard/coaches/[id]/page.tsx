@@ -138,7 +138,7 @@ export default function CoachDetailsPage() {
                 التواصل مع المدرب يتاح بعد تأكيد الدفع وتفعيل اشتراكك.
               </p>
               <Button
-                className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold shrink-0"
+                className="rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold shrink-0"
                 onClick={() => router.push(`/dashboard/subscription?coach=${coachId}`)}
               >
                 اختيار هذا المدرب والمتابعة للاشتراك

@@ -215,7 +215,7 @@ export default function AdminStoriesPage() {
               {stories.length} قصة — {featuredCount} مميزة — {publishedCount} منشورة. القصص المنشورة تظهر في الموقع العام وتلهم العملاء الجدد.
             </p>
           </div>
-          <Button onClick={() => openStoryDialog()} className="bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+          <Button onClick={() => openStoryDialog()} className="bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
             <Plus className="w-4 h-4 ml-2" /> قصة نجاح جديدة
           </Button>
         </div>
@@ -375,7 +375,7 @@ export default function AdminStoriesPage() {
               <Label className="flex-1">قصة مميزة ⭐</Label>
             </div>
             <div className="flex gap-3 pt-2">
-              <Button onClick={saveStory} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">حفظ القصة</Button>
+              <Button onClick={saveStory} className="flex-1 bg-orange-600 hover:bg-orange-700 text-white rounded-lg">حفظ القصة</Button>
               <Button onClick={() => setStoryDialogOpen(false)} variant="outline" className="flex-1 rounded-lg">إلغاء</Button>
             </div>
           </div>

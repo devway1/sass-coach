@@ -285,7 +285,7 @@ export default function CoachTraineeDetailsPage() {
                   <Field label="طلبات تعديل معلقة" value={data.stats?.pendingChangeRequests ?? 0} />
                 </div>
                 <Link href={`/coach/dashboard/check-ins?traineeId=${data.id}`}>
-                  <Button className="w-full rounded-xl bg-orange-500 hover:bg-orange-600 text-white mt-1">
+                  <Button className="w-full rounded-xl bg-orange-600 hover:bg-orange-700 text-white mt-1">
                     <ClipboardCheck className="w-4 h-4 ml-1" />
                     فتح متابعات هذا المتدرب والرد عليها
                   </Button>
@@ -331,7 +331,7 @@ export default function CoachTraineeDetailsPage() {
                       </div>
                     ))}
                     <Link href={`${g.base}?trainee=${data.id}`}>
-                      <Button size="sm" className="rounded-lg bg-orange-500 hover:bg-orange-600 text-white">
+                      <Button size="sm" className="rounded-lg bg-orange-600 hover:bg-orange-700 text-white">
                         <Plus className="w-3.5 h-3.5 ml-1" />
                         إنشاء خطة {g.kind} جديدة
                       </Button>

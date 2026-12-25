@@ -133,7 +133,7 @@ export function ExerciseLibraryManager() {
             </p>
           </div>
           {canManage && (
-            <Button onClick={openCreate} className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl">
+            <Button onClick={openCreate} className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl">
               <Plus className="w-4 h-4 ml-1" />
               إضافة تمرين
             </Button>

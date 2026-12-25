@@ -264,7 +264,7 @@ export function TraineeDataForm({ onSaved }: Props) {
         </div>
       </div>
 
-      <Button onClick={handleSave} disabled={saving} className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-lg">
+      <Button onClick={handleSave} disabled={saving} className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-lg">
         {saving ? 'جاري الحفظ...' : 'حفظ بيانات التغذية والجيم'}
       </Button>
     </div>

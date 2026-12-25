@@ -254,7 +254,7 @@ export function PricingSection() {
                       className={cn(
                         'mt-auto w-full rounded-2xl font-bold py-6',
                         plan.isPopular
-                          ? 'bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/25'
+                          ? 'bg-orange-600 hover:bg-orange-700 text-white shadow-lg shadow-orange-500/25'
                           : 'bg-secondary hover:bg-secondary/80 text-secondary-foreground'
                       )}
                     >
@@ -272,7 +272,7 @@ export function PricingSection() {
                         className={cn(
                           'w-full rounded-2xl font-bold py-6',
                           plan.isPopular
-                            ? 'bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/25'
+                            ? 'bg-orange-600 hover:bg-orange-700 text-white shadow-lg shadow-orange-500/25'
                             : 'bg-secondary hover:bg-secondary/80 text-secondary-foreground'
                         )}
                       >

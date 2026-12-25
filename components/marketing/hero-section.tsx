@@ -82,7 +82,7 @@ export function HeroSection() {
       <div className="container-custom relative z-10 py-32 md:py-40">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
           {/* Left Content */}
-          <div className="space-y-8">
+          <div className="animate-fade-up space-y-8">
             {/* Badge */}
             <div className="flex items-center gap-3">
               <Badge className="border-orange-500/30 bg-card/80 px-4 py-1.5 text-sm font-semibold text-orange-700 hover:bg-orange-500/25 dark:text-orange-400 rounded-full">
@@ -119,7 +119,7 @@ export function HeroSection() {
               <Link href="/register">
                 <Button
                   size="lg"
-                  className="bg-orange-500 hover:bg-orange-400 text-white font-bold px-8 py-6 text-base rounded-2xl shadow-2xl shadow-orange-500/30 hover:shadow-orange-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto"
+                  className="bg-orange-600 hover:bg-orange-500 text-white font-bold px-8 py-6 text-base rounded-2xl shadow-2xl shadow-orange-500/30 hover:shadow-orange-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto"
                 >
                   ابدأ تحولك الآن
                   <ArrowLeft className="w-5 h-5 mr-2" />

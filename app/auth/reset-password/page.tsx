@@ -66,7 +66,7 @@ function ResetPasswordForm() {
           رابط إعادة تعيين كلمة المرور مفقود أو غير مكتمل. اطلب رابطاً جديداً من صفحة نسيت كلمة المرور.
         </p>
         <Link href="/auth/forgot-password">
-          <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl h-12 px-8 font-semibold">
+          <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl h-12 px-8 font-semibold">
             طلب رابط جديد
           </Button>
         </Link>
@@ -123,7 +123,7 @@ function ResetPasswordForm() {
         <Button
           type="submit"
           disabled={isLoading}
-          className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-xl h-12 font-semibold"
+          className="w-full bg-orange-600 hover:bg-orange-700 text-white rounded-xl h-12 font-semibold"
         >
           {isLoading ? (
             <span className="flex items-center gap-2">

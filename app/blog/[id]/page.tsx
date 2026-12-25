@@ -108,7 +108,7 @@ export default function BlogPostPage() {
                 لم نتمكن من العثور على هذا المقال — ربما تم حذفه أو تغيّر رابطه. تصفح أحدث المقالات من المدونة.
               </p>
               <Link href="/blog">
-                <Button className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl h-12 px-8 font-semibold">
+                <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl h-12 px-8 font-semibold">
                   تصفح المدونة
                 </Button>
               </Link>
@@ -121,7 +121,7 @@ export default function BlogPostPage() {
               <p className="text-muted-foreground leading-relaxed mb-8">{state.message}</p>
               <Button
                 onClick={() => setReloadKey((k) => k + 1)}
-                className="bg-orange-500 hover:bg-orange-600 text-white rounded-xl h-12 px-8 font-semibold"
+                className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl h-12 px-8 font-semibold"
               >
                 <RefreshCw className="w-4 h-4 ml-2" />
                 إعادة المحاولة
