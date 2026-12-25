@@ -742,9 +742,22 @@ export default function AdminPackagesPage() {
               <Label>تاريخ الانتهاء (اختياري)</Label>
               <Input type="date" value={couponForm.expiresAt} onChange={(e) => setCouponForm({ ...couponForm, expiresAt: e.target.value })} className="rounded-lg" />
             </div>
-            <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
-              <Switch checked={couponForm.isActive} onCheckedChange={(v) => setCouponForm({ ...couponForm, isActive: v })} />
-              <Label className="flex-1">الكوبون مفعّل</Label>
+            <div className="rounded-lg border border-border px-3 py-2 space-y-2">
+              <div className="flex items-center gap-3">
+                <Switch checked={couponForm.isActive} onCheckedChange={(v) => setCouponForm({ ...couponForm, isActive: v })} />
+                <Label className="flex-1">مفتاح تشغيل الكوبون</Label>
+              </div>
+              {(() => {
+                // Effective status mirrors backend validate(): the switch alone
+                // doesn't mean the coupon works — expiry/exhaustion override it.
+                const formExpired = !!couponForm.expiresAt && new Date(`${couponForm.expiresAt}T23:59:59`) < new Date();
+                const formMax = couponForm.maxUses === '' ? null : Number(couponForm.maxUses);
+                const exhausted = !!couponEdit && formMax != null && !Number.isNaN(formMax) && couponEdit.usedCount >= formMax;
+                if (!couponForm.isActive) return <p className="text-xs text-orange-600 dark:text-orange-400">الحالة الفعلية: معطّل يدويًا — مش هيشتغل مع العملاء.</p>;
+                if (formExpired) return <p className="text-xs text-red-600 dark:text-red-400">الحالة الفعلية: منتهي الصلاحية — رغم إن مفتاح التشغيل مفتوح، الكوبون مش هيشتغل مع العملاء لحد ما تمدد تاريخ الانتهاء.</p>;
+                if (exhausted) return <p className="text-xs text-red-600 dark:text-red-400">الحالة الفعلية: مستنفد — عدد الاستخدامات خلص، الكوبون مش هيشتغل مع العملاء لحد ما تزود الحد الأقصى.</p>;
+                return <p className="text-xs text-green-600 dark:text-green-400">الحالة الفعلية: شغال — العملاء يقدروا يستخدموا الكود.</p>;
+              })()}
             </div>
             <div className="flex gap-3 pt-2">
               <Button onClick={saveCoupon} disabled={couponSaving} className="flex-1 bg-orange-500 hover:bg-orange-600 text-white rounded-lg">{couponSaving ? 'جاري الحفظ...' : 'حفظ الكوبون'}</Button>
