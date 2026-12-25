@@ -273,8 +273,8 @@ export function CoachLayout({ children }: CoachLayoutProps) {
       </aside>
 
       <div className={cn('flex-1 flex flex-col min-w-0 transition-all duration-300', sidebarOpen ? 'lg:mr-60' : 'lg:mr-16')}>
-        <header className="sticky top-0 z-20 bg-card/95 backdrop-blur-sm border-b border-border">
-          <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 h-16 bg-card/95 backdrop-blur-sm border-b border-border">
+          <div className="px-4 sm:px-6 h-full flex items-center justify-between gap-4">
             <button onClick={() => setMobileSidebarOpen(true)} aria-label="فتح القائمة" className="lg:hidden text-muted-foreground hover:text-foreground">
               <Menu className="w-6 h-6" />
             </button>
