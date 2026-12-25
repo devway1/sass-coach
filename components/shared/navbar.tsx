@@ -38,7 +38,7 @@ const navLinks = [
   { href: '/contact', label: 'تواصل معنا' },
 ];
 
-export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
+export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' | 'home' }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
@@ -64,7 +64,17 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
   // themes, so it must use light colors — themed foreground is near-black in
   // light mode and disappears on the navy gradient. 'plain' pages start with
   // themed (light) content, so the header uses its solid style from the top.
-  const overHero = variant === 'hero' && !isScrolled;
+  const overHero = variant !== 'plain' && !isScrolled;
+  // Home hero is theme-aware (light gym in light mode, dark arena in dark
+  // mode); inner-page hero bands stay dark in both themes.
+  const heroText = variant === 'home' ? 'text-foreground dark:text-white' : 'text-white';
+  const heroLink = variant === 'home'
+    ? 'text-foreground/70 hover:text-foreground hover:bg-foreground/5 dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10'
+    : 'text-white/75 hover:text-white hover:bg-white/10';
+  const heroActive = variant === 'home' ? 'text-primary bg-accent dark:text-white dark:bg-white/[0.15]' : 'text-white bg-white/[0.15]';
+  const heroGhost = variant === 'home'
+    ? 'text-foreground hover:bg-foreground/5 hover:text-foreground dark:text-white dark:hover:bg-white/10 dark:hover:text-white'
+    : 'text-white hover:bg-white/10 hover:text-white';
   const solid = !overHero;
 
   return (
@@ -84,7 +94,7 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
               <Flame className="w-5 h-5 text-white" />
             </div>
             <div className="flex flex-col leading-none">
-              <span className={cn('font-bold text-lg', overHero ? 'text-white' : 'text-foreground')}>SASS-Coach</span>
+              <span className={cn('font-bold text-lg', overHero ? heroText : 'text-foreground')}>SASS-Coach</span>
               <span className="text-xs text-orange-500 font-semibold tracking-wider">PRO</span>
             </div>
           </Link>
@@ -95,7 +105,7 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
               link.children ? (
                 <DropdownMenu key={index}>
                   <DropdownMenuTrigger asChild>
-                    <button className={cn('flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200', overHero ? 'text-white/75 hover:text-white hover:bg-white/10' : 'text-foreground/70 hover:text-foreground hover:bg-accent')}>
+                    <button className={cn('flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200', overHero ? heroLink : 'text-foreground/70 hover:text-foreground hover:bg-accent')}>
                       {link.label}
                       <ChevronDown className="w-4 h-4" />
                     </button>
@@ -118,10 +128,10 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
                     'px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200',
                     pathname === link.href
                       ? overHero
-                        ? 'text-white bg-white/[0.15]'
+                        ? heroActive
                         : 'text-primary bg-accent'
                       : overHero
-                        ? 'text-white/75 hover:text-white hover:bg-white/10'
+                        ? heroLink
                         : 'text-foreground/70 hover:text-foreground hover:bg-accent'
                   )}
                 >
@@ -135,7 +145,7 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
               of seeing "login / start now" (QA 2026-11-30: /pricing header
               showed login buttons to a logged-in trainee). */}
           <div className="hidden lg:flex items-center gap-3">
-            <span className={cn(overHero && '[&_button]:text-white [&_button:hover]:bg-white/10')}>
+            <span className={cn(overHero && (variant === 'home' ? '[&_button]:text-foreground dark:[&_button]:text-white' : '[&_button]:text-white [&_button:hover]:bg-white/10'))}>
               <ThemeToggle />
             </span>
             {loggedIn ? (
@@ -147,7 +157,7 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
             ) : (
               <>
                 <Link href="/auth/login">
-                  <Button variant="ghost" size="sm" className={cn('font-semibold', overHero && 'text-white hover:bg-white/10 hover:text-white')}>
+                  <Button variant="ghost" size="sm" className={cn('font-semibold', overHero && heroGhost)}>
                     تسجيل الدخول
                   </Button>
                 </Link>
@@ -162,12 +172,12 @@ export function Navbar({ variant = 'hero' }: { variant?: 'hero' | 'plain' }) {
 
           {/* Mobile Menu */}
           <div className="flex items-center gap-2 lg:hidden">
-            <span className={cn(overHero && '[&_button]:text-white [&_button:hover]:bg-white/10')}>
+            <span className={cn(overHero && (variant === 'home' ? '[&_button]:text-foreground dark:[&_button]:text-white' : '[&_button]:text-white [&_button:hover]:bg-white/10'))}>
               <ThemeToggle />
             </span>
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="فتح القائمة" className={cn('rounded-xl', overHero && 'text-white hover:bg-white/10 hover:text-white')}>
+                <Button variant="ghost" size="icon" aria-label="فتح القائمة" className={cn('rounded-xl', overHero && heroGhost)}>
                   <Menu className="w-5 h-5" />
                 </Button>
               </SheetTrigger>

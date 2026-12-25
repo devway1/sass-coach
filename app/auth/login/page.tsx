@@ -262,13 +262,15 @@ export default function LoginPage() {
 
       {/* Right Side - Visual */}
       <div className="hidden lg:block relative w-1/2 xl:w-2/5">
-        <div className="absolute inset-0 gradient-hero">
+        <div className="absolute inset-0 bg-black">
+          {/* Generated decorative arena image — no fake person presented as a coach/client */}
           <img
-            src="https://images.pexels.com/photos/1552242/pexels-photo-1552242.jpeg?w=800"
-            alt="Login visual"
-            className="w-full h-full object-cover opacity-30 mix-blend-luminosity"
+            src="/generated/arena-dark.webp"
+            alt=""
+            aria-hidden="true"
+            className="h-full w-full object-cover opacity-80"
           />
-          <div className="absolute inset-0 gradient-hero opacity-90" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/20" />
         </div>
 
         {/* Content on image */}

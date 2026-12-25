@@ -14,7 +14,7 @@ import { CtaSection } from '@/components/marketing/cta-section';
 export default function HomePage() {
   return (
     <main className="min-h-screen bg-background">
-      <Navbar />
+      <Navbar variant="home" />
       <HeroSection />
       <StatsSection />
       <ServicesSection />

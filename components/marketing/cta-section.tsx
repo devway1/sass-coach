@@ -6,8 +6,9 @@ export function CtaSection() {
     <section className="section-padding bg-background">
       <div className="container-custom">
         <div className="relative rounded-3xl overflow-hidden">
-          {/* Background */}
-          <div className="absolute inset-0 gradient-hero" />
+          {/* Background — generated decorative arena image (no people) */}
+          <img src="/generated/arena-dark.webp" alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-black/55" />
           <div
             className="absolute inset-0"
             style={{

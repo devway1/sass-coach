@@ -54,8 +54,11 @@ export function HeroSection() {
 
   return (
     <section className="relative min-h-screen flex items-center overflow-hidden">
-      {/* Dark gradient background */}
-      <div className="absolute inset-0 gradient-hero" />
+      {/* Generated atmospheric gym backgrounds (decorative, no people):
+          warm light gym in light mode, dark arena in dark mode. */}
+      <img src="/generated/gym-light.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover dark:hidden" />
+      <img src="/generated/arena-dark.webp" alt="" aria-hidden="true" className="absolute inset-0 hidden h-full w-full object-cover dark:block" />
+      <div className="absolute inset-0 bg-gradient-to-l from-background/95 via-background/85 to-background/55 dark:from-background/90 dark:via-background/70 dark:to-background/30" />
 
       {/* Pattern overlay */}
       <div
@@ -82,7 +85,7 @@ export function HeroSection() {
           <div className="space-y-8">
             {/* Badge */}
             <div className="flex items-center gap-3">
-              <Badge className="bg-orange-500/20 text-orange-400 border-orange-500/30 hover:bg-orange-500/30 px-4 py-1.5 text-sm font-semibold rounded-full">
+              <Badge className="border-orange-500/30 bg-card/80 px-4 py-1.5 text-sm font-semibold text-orange-700 hover:bg-orange-500/25 dark:text-orange-400 rounded-full">
                 <Flame className="w-3.5 h-3.5 ml-1.5" />
                 المنصة الرائدة في التدريب الرياضي
               </Badge>
@@ -90,12 +93,12 @@ export function HeroSection() {
 
             {/* Main Heading */}
             <div className="space-y-4">
-              <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-white leading-[1.56] md:leading-[1.42] lg:leading-[1.33] tracking-tight">
+              <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-foreground leading-[1.56] md:leading-[1.42] lg:leading-[1.33] tracking-tight">
                 <span className="block">حوّل جسمك مع</span>
                 <span className="block gradient-text">أفضل مدرب</span>
                 <span className="block">في المنطقة</span>
               </h1>
-              <p className="text-lg text-gray-300 leading-relaxed max-w-md">
+              <p className="max-w-md text-lg leading-relaxed text-muted-foreground">
                 خطة غذائية وتدريبية مخصصة لك بالكامل مع متابعة أسبوعية احترافية تضمن وصولك لهدفك
                 في أقل وقت ممكن.
               </p>
@@ -104,7 +107,7 @@ export function HeroSection() {
             {/* Highlights */}
             <ul className="space-y-3">
               {highlights.map((item, i) => (
-                <li key={i} className="flex items-center gap-3 text-gray-200 text-sm">
+                <li key={i} className="flex items-center gap-3 text-sm font-medium text-foreground/85">
                   <CheckCircle2 className="w-5 h-5 text-orange-400 shrink-0" />
                   {item}
                 </li>
@@ -126,7 +129,7 @@ export function HeroSection() {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="bg-transparent border-white/20 text-white hover:bg-white/10 hover:border-white/40 font-semibold px-8 py-6 text-base rounded-2xl backdrop-blur-sm transition-all duration-300 w-full sm:w-auto"
+                  className="w-full rounded-2xl border-border bg-card/70 px-8 py-6 text-base font-semibold text-foreground backdrop-blur-sm transition-all duration-300 hover:border-primary/50 hover:bg-card sm:w-auto"
                 >
                   <Play className="w-4 h-4 ml-2" />
                   شاهد نتائج العملاء
@@ -188,11 +191,11 @@ export function HeroSection() {
 
         {/* Bottom Stats Bar — real counters; hidden entirely if /stats fails */}
         {stats && (
-          <div className="mt-20 grid grid-cols-3 gap-8 border-t border-white/10 pt-10">
+          <div className="mt-20 grid grid-cols-3 gap-8 border-t border-border pt-10">
             {heroStats.map((stat, index) => (
               <div key={index} className="text-center">
-                <div className="text-3xl md:text-4xl font-black text-white">{stat.value}</div>
-                <div className="text-sm text-gray-400 mt-1">{stat.label}</div>
+                <div className="text-3xl font-black tabular-nums text-foreground md:text-4xl">{stat.value}</div>
+                <div className="mt-1 text-sm text-muted-foreground">{stat.label}</div>
               </div>
             ))}
           </div>
@@ -201,7 +204,7 @@ export function HeroSection() {
 
       {/* Scroll indicator */}
       <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 animate-bounce">
-        <div className="w-5 h-8 rounded-full border-2 border-white/30 flex items-start justify-center pt-1.5">
+        <div className="w-5 h-8 rounded-full border-2 border-foreground/30 flex items-start justify-center pt-1.5">
           <div className="w-1 h-2 bg-orange-400 rounded-full animate-pulse" />
         </div>
       </div>
