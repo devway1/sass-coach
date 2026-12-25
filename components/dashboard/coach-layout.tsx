@@ -143,7 +143,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
           sidebarOpen ? 'w-60' : 'w-16'
         )}
       >
-        <div className="flex items-center justify-between px-4 py-5 border-b border-border">
+        <div className="flex items-center justify-between px-4 h-16 shrink-0 border-b border-border">
           {sidebarOpen ? (
             <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
               <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center shrink-0">
@@ -221,7 +221,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
           mobileSidebarOpen ? 'translate-x-0' : 'translate-x-full'
         )}
       >
-        <div className="flex items-center justify-between px-4 py-5 border-b border-border">
+        <div className="flex items-center justify-between px-4 h-16 shrink-0 border-b border-border">
           <Link href="/" className="flex items-center gap-2.5">
             <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-600 rounded-lg flex items-center justify-center">
               <Flame className="w-4 h-4 text-white" />
