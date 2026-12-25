@@ -255,11 +255,12 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                 <DropdownMenuTrigger asChild>
                   <button aria-label="قائمة الحساب" className="flex items-center gap-2 rounded-xl px-1.5 py-1 hover:bg-secondary/60 transition-colors text-right">
                     <span className="w-8 h-8 bg-orange-500/20 rounded-xl flex items-center justify-center overflow-hidden text-orange-500 font-bold text-sm shrink-0">
-                      {user?.avatar_url ? (
-                        <img src={user.avatar_url} alt={user.full_name || 'الأدمن'} className="w-full h-full object-cover" />
-                      ) : (
-                        (user?.full_name || '؟').trim().charAt(0)
-                      )}
+                      <span className="relative flex h-full w-full items-center justify-center">
+                        {(user?.full_name || '؟').trim().charAt(0)}
+                        {user?.avatar_url && (
+                          <img src={user.avatar_url} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                        )}
+                      </span>
                     </span>
                     <span className="hidden sm:flex flex-col leading-none">
                       <span className="text-sm font-semibold">{user?.full_name || 'مدير النظام'}</span>

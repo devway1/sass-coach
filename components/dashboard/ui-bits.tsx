@@ -26,7 +26,7 @@ export function PageHeader({
   return (
     <div className={cn('flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between', className)}>
       <div className="min-w-0">
-        <h1 className="flex items-center gap-2.5 text-2xl font-black tracking-tight text-foreground sm:text-[28px]">
+        <h1 className="flex items-center gap-2.5 text-[22px] font-black leading-snug tracking-tight text-foreground sm:text-[28px]">
           {Icon && (
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Icon className="h-5 w-5" />
@@ -36,7 +36,7 @@ export function PageHeader({
         </h1>
         {description && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 [&_button]:whitespace-nowrap [&_a]:whitespace-nowrap">{actions}</div>}
     </div>
   );
 }
@@ -73,21 +73,21 @@ export function StatCard({
     <>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold leading-snug text-muted-foreground">{label}</p>
+          <p className="line-clamp-2 min-h-[2.6em] text-[13px] font-semibold leading-snug text-muted-foreground">{label}</p>
           <p className="mt-1.5 whitespace-nowrap text-2xl font-black leading-none tabular-nums text-foreground sm:text-[28px]">
             {value}
             {suffix && <span className="ms-1 text-sm font-bold text-muted-foreground">{suffix}</span>}
           </p>
         </div>
-        <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', TONES[tone])}>
+        <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11', TONES[tone])}>
           <Icon className="h-5 w-5" />
         </span>
       </div>
-      {context && <p className="mt-3 text-xs font-medium leading-relaxed text-muted-foreground">{context}</p>}
+      {context && <p className="mt-auto pt-3 text-xs font-medium leading-relaxed text-muted-foreground">{context}</p>}
     </>
   );
   const cls =
-    'block min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm transition-[box-shadow,transform] duration-200 ease-out-strong';
+    'flex h-full min-w-0 flex-col rounded-2xl border border-border bg-card p-5 shadow-sm transition-[box-shadow,transform,border-color] duration-200 ease-out-strong hover:border-primary/30';
   if (href) {
     return (
       <Link href={href} className={cn(cls, 'hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}>
@@ -112,7 +112,7 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={cn('min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6', className)}>
+    <section className={cn('h-full min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6', className)}>
       {title && (
         <div className="mb-4 flex items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 font-extrabold text-foreground">

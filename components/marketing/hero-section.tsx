@@ -58,7 +58,9 @@ export function HeroSection() {
           warm light gym in light mode, dark arena in dark mode. */}
       <img src="/generated/gym-light.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover dark:hidden" />
       <img src="/generated/arena-dark.webp" alt="" aria-hidden="true" className="absolute inset-0 hidden h-full w-full object-cover dark:block" />
-      <div className="absolute inset-0 bg-gradient-to-l from-background/95 via-background/85 to-background/55 dark:from-background/90 dark:via-background/70 dark:to-background/30" />
+      <div className="absolute inset-0 bg-gradient-to-l from-background/95 via-background/90 to-background/70 dark:from-background/90 dark:via-background/70 dark:to-background/30" />
+      {/* Bottom fade so the hero melts into the next section */}
+      <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background to-transparent" />
 
       {/* Pattern overlay */}
       <div
@@ -98,7 +100,7 @@ export function HeroSection() {
                 <span className="block gradient-text">أفضل مدرب</span>
                 <span className="block">في المنطقة</span>
               </h1>
-              <p className="max-w-md text-lg leading-relaxed text-muted-foreground">
+              <p className="max-w-md text-lg font-medium leading-relaxed text-foreground/75">
                 خطة غذائية وتدريبية مخصصة لك بالكامل مع متابعة أسبوعية احترافية تضمن وصولك لهدفك
                 في أقل وقت ممكن.
               </p>
