@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 import { useEffect, useRef, useState } from 'react';
 import { api, uploadProgressPhoto, PHOTO_TYPE_LABELS, ProgressPhoto, ProgressPhotoType } from '@/lib/api';
@@ -57,7 +58,7 @@ export function StartingPhotos() {
               {loading ? (
                 <span className="text-xs text-muted-foreground">...</span>
               ) : photo ? (
-                <img src={photo.url} alt={PHOTO_TYPE_LABELS[type]} className="w-full h-full object-cover" />
+                <LightboxImage src={photo.url} alt={PHOTO_TYPE_LABELS[type]} className="w-full h-full object-cover" />
               ) : (
                 <div className="text-center text-muted-foreground px-2">
                   <Camera className="w-6 h-6 mx-auto mb-1 opacity-50" />

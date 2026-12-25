@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -118,8 +119,8 @@ export default function CoachDetailsPage() {
                       </div>
                       {(s.beforePhoto || s.afterPhoto) && (
                         <div className="grid grid-cols-2 gap-2">
-                          {s.beforePhoto && <img src={s.beforePhoto} alt="قبل" className="rounded-lg aspect-square object-cover w-full" />}
-                          {s.afterPhoto && <img src={s.afterPhoto} alt="بعد" className="rounded-lg aspect-square object-cover w-full" />}
+                          {s.beforePhoto && <LightboxImage src={s.beforePhoto} alt="قبل" className="rounded-lg aspect-square object-cover w-full" />}
+                          {s.afterPhoto && <LightboxImage src={s.afterPhoto} alt="بعد" className="rounded-lg aspect-square object-cover w-full" />}
                         </div>
                       )}
                       <p className="text-sm text-muted-foreground leading-relaxed">{s.story}</p>

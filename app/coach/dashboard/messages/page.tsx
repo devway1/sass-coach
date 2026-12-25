@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, uploadDocument } from '@/lib/api';
@@ -108,10 +109,7 @@ function MessageBubble({ message }: any) {
           )}
         >
           {message.fileUrl && message.type === 'IMAGE' && (
-            <a href={message.fileUrl} target="_blank" rel="noreferrer" className="block mb-1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={message.fileUrl} alt={message.content || 'صورة مرفقة'} className="max-w-[220px] w-full rounded-xl object-cover" />
-            </a>
+            <LightboxImage src={message.fileUrl} alt={message.content || 'صورة مرفقة'} className="max-w-[220px] w-full rounded-xl object-cover" />
           )}
           {message.fileUrl && message.type !== 'IMAGE' && (
             <a

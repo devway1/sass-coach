@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 /**
  * Coach: «تفاصيل المتدرب» — the trainee's complete file in one page:
@@ -194,14 +195,7 @@ export default function CoachTraineeDetailsPage() {
                       return (
                         <div key={slot} className="space-y-1.5">
                           {ph ? (
-                            <a href={ph.url} target="_blank" rel="noreferrer" className="block group">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={ph.url}
-                                alt={PHOTO_TYPE_LABELS[slot]}
-                                className="w-full aspect-[3/4] object-cover rounded-xl border border-border group-hover:opacity-90 transition-opacity"
-                              />
-                            </a>
+                            <LightboxImage src={ph.url} alt={PHOTO_TYPE_LABELS[slot]} className="w-full aspect-[3/4] object-cover rounded-xl border border-border hover:opacity-90 transition-opacity" />
                           ) : (
                             <div className="w-full aspect-[3/4] rounded-xl border border-dashed border-border flex items-center justify-center text-muted-foreground text-xs font-semibold bg-secondary/30">
                               لم تُرفع بعد

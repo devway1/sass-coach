@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
@@ -775,7 +776,7 @@ export default function CoachTrainingProgramsPage() {
                         <div className="flex items-center gap-2">
                           {ex.imageUrl && (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={ex.imageUrl} alt={ex.name} className="w-11 h-11 rounded-lg object-cover border border-border shrink-0" />
+                            <LightboxImage src={ex.imageUrl} alt={ex.name} className="w-11 h-11 rounded-lg object-cover border border-border shrink-0" />
                           )}
                           <Input
                             placeholder="رابط صورة التمرين (اختياري — تُجلب تلقائياً من المكتبة ويمكن تغييرها لهذه الخطة)"

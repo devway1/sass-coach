@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, uploadImage } from '@/lib/api';
@@ -258,7 +259,7 @@ export default function AdminBlogPage() {
                   <Label htmlFor="cover-image" className="text-sm font-medium">صورة الغلاف</Label>
                   {formData.coverImage && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={formData.coverImage} alt="غلاف المقالة" className="w-full h-40 object-cover rounded-lg border border-border" />
+                    <LightboxImage src={formData.coverImage} alt="غلاف المقالة" className="w-full h-40 object-cover rounded-lg border border-border" />
                   )}
                   <div className="flex gap-2">
                     <Input
@@ -408,7 +409,7 @@ export default function AdminBlogPage() {
                       <div className="flex items-center gap-3">
                         {post.coverImage && (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={post.coverImage} alt="" className="w-12 h-12 rounded-lg object-cover border border-border shrink-0" />
+                          <LightboxImage src={post.coverImage} alt="غلاف المقالة" className="w-12 h-12 rounded-lg object-cover border border-border shrink-0" />
                         )}
                         <div>
                           <p className="font-medium text-foreground">{post.title}</p>

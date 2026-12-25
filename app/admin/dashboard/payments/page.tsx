@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
@@ -301,10 +302,7 @@ export default function AdminPaymentsPage() {
                     <td className="px-6 py-4 text-muted-foreground text-sm">{payment.method}</td>
                     <td className="px-6 py-4">
                       {payment.proofImageUrl ? (
-                        <a href={payment.proofImageUrl} target="_blank" rel="noreferrer" title="فتح إثبات التحويل بحجم كامل">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={payment.proofImageUrl} alt="إثبات التحويل" className="w-11 h-11 rounded-lg object-cover border border-border hover:ring-2 hover:ring-orange-500/50" />
-                        </a>
+                        <LightboxImage src={payment.proofImageUrl} alt="إثبات التحويل" className="w-11 h-11 rounded-lg object-cover border border-border hover:ring-2 hover:ring-orange-500/50" />
                       ) : (
                         <span className="flex items-center gap-1 text-xs text-muted-foreground"><ImageIcon className="w-3.5 h-3.5" /> لا يوجد</span>
                       )}
@@ -388,10 +386,7 @@ export default function AdminPaymentsPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           {rejectTarget?.proofImageUrl && (
-            <a href={rejectTarget.proofImageUrl} target="_blank" rel="noreferrer" className="block">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={rejectTarget.proofImageUrl} alt="إثبات التحويل" className="w-full max-h-56 object-contain rounded-xl border border-border bg-secondary/30" />
-            </a>
+            <LightboxImage src={rejectTarget.proofImageUrl} alt="إثبات التحويل" className="w-full max-h-56 object-contain rounded-xl border border-border bg-secondary/30" />
           )}
           <div className="space-y-2">
             <Label className="font-semibold">سبب الرفض *</Label>

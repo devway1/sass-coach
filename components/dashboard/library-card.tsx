@@ -3,7 +3,7 @@
 /**
  * Shared exercise-library card (Ahmed's card spec, LIBRARY-PLAN.md):
  * - the image appears COMPLETE inside the card (object-contain, no crop);
- *   clicking it opens it fullscreen in a lightbox dialog;
+ *   clicking it opens the shared image lightbox (zoom/rotate);
  * - below the image: the exercise name in Arabic (primary, clear bold font)
  *   and in English — rendered ONCE when both names are the same (the ~880
  *   wger-imported exercises whose nameAr === nameEn);
@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { ImageLightbox } from '@/components/dashboard/image-lightbox';
 import {
   Dialog,
   DialogContent,
@@ -61,43 +62,39 @@ export type LibraryExercise = {
 
 export type LibraryCardExercise = LibraryExercise & { isActive?: boolean };
 
-function ImageLightbox({ ex, open, onOpenChange }: { ex: LibraryCardExercise; open: boolean; onOpenChange: (v: boolean) => void }) {
+function ExerciseImageViewer({ ex, open, onOpenChange }: { ex: LibraryCardExercise; open: boolean; onOpenChange: (v: boolean) => void }) {
   const [showEnd, setShowEnd] = useState(false);
   useEffect(() => { if (open) setShowEnd(false); }, [open ]);
   const src = showEnd && ex.imageEndUrl ? ex.imageEndUrl : ex.imageStartUrl;
+  const title = (
+    <>
+      {ex.nameAr}
+      {!isSameExerciseName(ex.nameAr, ex.nameEn) && (
+        <span className="text-sm text-white/70 font-semibold" dir="ltr"> · {ex.nameEn}</span>
+      )}
+    </>
+  );
+  if (!src) return null;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-2xl max-w-4xl w-[94vw] p-4">
-        <DialogHeader>
-          <DialogTitle className="text-right">
-            {ex.nameAr}
-            {!isSameExerciseName(ex.nameAr, ex.nameEn) && (
-              <span className="text-sm text-muted-foreground font-semibold" dir="ltr"> · {ex.nameEn}</span>
-            )}
-          </DialogTitle>
-        </DialogHeader>
-        {src ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={src}
-            alt={ex.nameAr}
-            className="w-full max-h-[76vh] object-contain rounded-xl bg-secondary/30"
-          />
-        ) : (
-          <div className="h-64 flex items-center justify-center text-5xl">🏋️</div>
-        )}
-        {ex.imageStartUrl && ex.imageEndUrl && (
-          <div className="flex gap-2 justify-center">
+    <ImageLightbox
+      src={src}
+      alt={ex.nameAr}
+      title={title}
+      open={open}
+      onClose={() => onOpenChange(false)}
+      extra={
+        ex.imageStartUrl && ex.imageEndUrl ? (
+          <>
             <Button size="sm" variant={!showEnd ? 'default' : 'outline'} className="rounded-lg" onClick={() => setShowEnd(false)}>
               وضع البداية
             </Button>
             <Button size="sm" variant={showEnd ? 'default' : 'outline'} className="rounded-lg" onClick={() => setShowEnd(true)}>
               وضع النهاية
             </Button>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+          </>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -192,7 +189,7 @@ export function LibraryExerciseCard({
         )}
       </div>
 
-      {lightboxOpen && <ImageLightbox ex={ex} open={lightboxOpen} onOpenChange={setLightboxOpen} />}
+      {lightboxOpen && <ExerciseImageViewer ex={ex} open={lightboxOpen} onOpenChange={setLightboxOpen} />}
     </div>
   );
 }

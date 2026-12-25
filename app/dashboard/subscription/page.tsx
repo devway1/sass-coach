@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -580,7 +581,7 @@ function SubscriptionPageInner() {
                         )}
                       </div>
                       {pay.proofImageUrl && (
-                        <img src={pay.proofImageUrl} alt="إثبات الدفع" className="w-24 h-24 object-cover rounded-xl border border-border" />
+                        <LightboxImage src={pay.proofImageUrl} alt="إثبات الدفع" className="w-24 h-24 object-cover rounded-xl border border-border" />
                       )}
                     </div>
                   )}
@@ -717,9 +718,9 @@ function SubscriptionPageInner() {
                           {proofPreview ? (
                             <div className="space-y-2">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={proofPreview} alt="معاينة إثبات التحويل" className="mx-auto max-h-52 rounded-xl border border-border object-contain" />
+                              <LightboxImage src={proofPreview} alt="معاينة إثبات التحويل" className="mx-auto max-h-52 rounded-xl border border-border object-contain" />
                               <p className="text-xs text-muted-foreground" dir="ltr">{proofFile?.name}</p>
-                              <p className="text-xs font-semibold text-orange-500">دي الصورة اللي هتتبعت — اضغط هنا لو عايز تغيّرها</p>
+                              <p className="text-xs font-semibold text-orange-500">دي الصورة اللي هتتبعت — اضغط على الصورة لتكبيرها، أو اضغط هنا لو عايز تغيّرها</p>
                             </div>
                           ) : (
                             <div className="space-y-1">

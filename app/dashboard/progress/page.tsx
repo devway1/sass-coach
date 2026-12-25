@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, PHOTO_TYPE_LABELS, ProgressPhoto, ProgressPhotoType, tokenStore, uploadProgressPhoto } from '@/lib/api';
@@ -117,7 +118,7 @@ function PhotoUploadSlot({
       <div className="aspect-square bg-secondary rounded-lg overflow-hidden flex items-center justify-center border-2 border-dashed border-border">
         {shown ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={shown} alt={PHOTO_TYPE_LABELS[type]} className="w-full h-full object-cover" />
+          <LightboxImage src={shown} alt={PHOTO_TYPE_LABELS[type]} className="w-full h-full object-cover" />
         ) : (
           <div className="text-center">
             <Camera className="w-6 h-6 text-muted-foreground mx-auto mb-1" />
@@ -580,7 +581,7 @@ export default function ProgressPage() {
                   {photos.map((photo) => (
                     <figure key={photo.id} className="border border-border rounded-xl overflow-hidden bg-secondary/20">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={photo.url} alt={PHOTO_TYPE_LABELS[photo.type] || photo.type} className="w-full aspect-square object-cover" />
+                      <LightboxImage src={photo.url} alt={PHOTO_TYPE_LABELS[photo.type] || photo.type} className="w-full aspect-square object-cover" />
                       <figcaption className="p-2 flex items-center justify-between text-xs">
                         <span className="font-bold text-foreground">{PHOTO_TYPE_LABELS[photo.type] || photo.type}</span>
                         <span className="text-muted-foreground">{formatShortDate(photo.createdAt)}</span>
@@ -653,7 +654,7 @@ export default function ProgressPage() {
                       <div key={type} className="aspect-square bg-secondary rounded-lg overflow-hidden flex items-center justify-center border-2 border-dashed border-border">
                         {photo ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={photo.url} alt={PHOTO_TYPE_LABELS[type]} className="w-full h-full object-cover" />
+                          <LightboxImage src={photo.url} alt={PHOTO_TYPE_LABELS[type]} className="w-full h-full object-cover" />
                         ) : (
                           <div className="text-center">
                             <Camera className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
@@ -670,7 +671,7 @@ export default function ProgressPage() {
                     {checkIn.photoList.filter((p) => p.type === 'SIDE').map((photo) => (
                       <div key={photo.id} className="aspect-square bg-secondary rounded-lg overflow-hidden border-2 border-dashed border-border">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={photo.url} alt={PHOTO_TYPE_LABELS.SIDE} className="w-full h-full object-cover" />
+                        <LightboxImage src={photo.url} alt={PHOTO_TYPE_LABELS.SIDE} className="w-full h-full object-cover" />
                       </div>
                     ))}
                   </div>

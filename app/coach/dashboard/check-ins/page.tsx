@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -721,7 +722,7 @@ export default function CoachCheckInsPage() {
               {standalonePhotos.filter((p) => isRealUrl(p.url)).map((p) => (
                 <figure key={p.id} className="border border-border rounded-xl overflow-hidden bg-secondary/20">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.url} alt={PHOTO_LABELS[p.type] || p.type} className="w-full aspect-square object-cover" />
+                  <LightboxImage src={p.url} alt={PHOTO_LABELS[p.type] || p.type} className="w-full aspect-square object-cover" />
                   <figcaption className="p-2 flex items-center justify-between text-xs">
                     <span className="font-bold text-foreground">{PHOTO_LABELS[p.type] || p.type}</span>
                     <span className="text-muted-foreground">{formatDate(p.createdAt)}</span>
@@ -837,7 +838,7 @@ export default function CoachCheckInsPage() {
                               <div className="aspect-square bg-secondary rounded-lg overflow-hidden flex items-center justify-center border-2 border-dashed border-border">
                                 {photos.length > 0 ? (
                                   // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={photos[0].url} alt={PHOTO_TYPE_LABELS[type]} className="w-full h-full object-cover" />
+                                  <LightboxImage src={photos[0].url} alt={PHOTO_TYPE_LABELS[type]} className="w-full h-full object-cover" />
                                 ) : (
                                   <Camera className="w-5 h-5 text-muted-foreground" />
                                 )}

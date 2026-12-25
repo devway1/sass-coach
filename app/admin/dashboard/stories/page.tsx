@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 /**
  * Admin: قصص النجاح — standalone page (fixes round, new list item 2).
@@ -294,11 +295,11 @@ export default function AdminStoriesPage() {
                   <div className="grid grid-cols-2 gap-2">
                     {s.beforePhoto ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={s.beforePhoto} alt="قبل" className="h-32 w-full object-cover rounded-lg border border-border" />
+                      <LightboxImage src={s.beforePhoto} alt="قبل" className="h-32 w-full object-cover rounded-lg border border-border" />
                     ) : <div className="h-32 rounded-lg bg-secondary/40 flex items-center justify-center text-xs text-muted-foreground">لا توجد صورة «قبل»</div>}
                     {s.afterPhoto ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={s.afterPhoto} alt="بعد" className="h-32 w-full object-cover rounded-lg border border-border" />
+                      <LightboxImage src={s.afterPhoto} alt="بعد" className="h-32 w-full object-cover rounded-lg border border-border" />
                     ) : <div className="h-32 rounded-lg bg-secondary/40 flex items-center justify-center text-xs text-muted-foreground">لا توجد صورة «بعد»</div>}
                   </div>
                 )}
@@ -353,7 +354,7 @@ export default function AdminStoriesPage() {
                   <Label>صورة {which === 'before' ? '«قبل»' : '«بعد»'}</Label>
                   {(which === 'before' ? storyForm.beforePhoto : storyForm.afterPhoto) && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={which === 'before' ? storyForm.beforePhoto : storyForm.afterPhoto} alt="" className="h-28 w-full object-cover rounded-lg border border-border" />
+                    <LightboxImage src={which === 'before' ? storyForm.beforePhoto : storyForm.afterPhoto} alt="صورة قصة النجاح" className="h-28 w-full object-cover rounded-lg border border-border" />
                   )}
                   <div className="flex gap-2">
                     <Input dir="ltr" placeholder="https://..." value={which === 'before' ? storyForm.beforePhoto : storyForm.afterPhoto} onChange={(e) => setStoryForm({ ...storyForm, [which === 'before' ? 'beforePhoto' : 'afterPhoto']: e.target.value })} className="rounded-lg flex-1" />

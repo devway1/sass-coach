@@ -1,4 +1,5 @@
 'use client';
+import { LightboxImage } from '@/components/dashboard/image-lightbox';
 
 import { useCallback, useEffect, useState } from 'react';
 import { api, tokenStore } from '@/lib/api';
@@ -98,7 +99,7 @@ function ExerciseCard({ exercise }: { exercise: ExRow }) {
     <div className="rounded-2xl p-5 border bg-card border-border transition-all duration-200">
       {exercise.imageUrl && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={exercise.imageUrl} alt={exercise.name} className="w-full h-40 object-cover rounded-xl mb-4 border border-border" loading="lazy" />
+        <LightboxImage src={exercise.imageUrl} alt={exercise.name} className="w-full h-40 object-cover rounded-xl mb-4 border border-border" loading="lazy" />
       )}
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-start gap-3 flex-1">
