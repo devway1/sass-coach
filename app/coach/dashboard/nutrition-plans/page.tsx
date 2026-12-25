@@ -429,7 +429,7 @@ export default function CoachNutritionPlansPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+            <h1 className="flex items-center gap-2.5 text-2xl font-black tracking-tight text-foreground sm:text-[28px]">
               <Utensils className="w-6 h-6 text-orange-500" />
               الأنظمة الغذائية
             </h1>
@@ -443,21 +443,21 @@ export default function CoachNutritionPlansPage() {
 
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">إجمالي الخطط</p>
             <p className="text-2xl font-black text-foreground">{loading ? '—' : (plans.length)}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">خطط نشطة</p>
             <p className="text-2xl font-black text-green-600 dark:text-green-400">{loading ? '—' : (plans.filter(p => p.status === 'ACTIVE').length)}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">متوسط السعرات</p>
             <p className="text-2xl font-black text-orange-600 dark:text-orange-400">
               {plans.length ? Math.round(plans.reduce((sum, p) => sum + p.calories, 0) / plans.length) : 0}
             </p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">متوسط البروتين</p>
             <p className="text-2xl font-black text-blue-600 dark:text-blue-400">
               {plans.length ? Math.round(plans.reduce((sum, p) => sum + p.protein, 0) / plans.length) : 0}g

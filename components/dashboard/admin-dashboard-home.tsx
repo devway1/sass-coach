@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
+import { PageHeader, StatCard, type StatTone } from '@/components/dashboard/ui-bits';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn, formatShortDate } from '@/lib/utils';
@@ -106,25 +107,15 @@ export function AdminDashboardHome() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-foreground">لوحة الإدارة</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">نظرة شاملة على المنصة</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {loadError ? (
-            <Badge variant="outline" className="border-red-300 text-red-600 dark:text-red-400 font-semibold">
-              تعذر تحميل البيانات من الخادم
-            </Badge>
-          ) : (
-            <Badge className="bg-green-50 text-green-700 border-green-200 dark:bg-green-500/10 dark:text-green-400 dark:border-green-500/30">
-              <Activity className="w-3 h-3 ml-1" />
-              بيانات حقيقية من الخادم
-            </Badge>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="لوحة الإدارة"
+        description="نظرة شاملة على المنصة"
+        actions={loadError ? (
+          <Badge variant="outline" className="border-red-300 text-red-600 dark:text-red-400 font-semibold">تعذر تحميل البيانات من الخادم</Badge>
+        ) : (
+          <Badge variant="success"><Activity className="w-3 h-3" />بيانات حقيقية من الخادم</Badge>
+        )}
+      />
 
       {loadError && (
         <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 flex items-center justify-between gap-3">
@@ -140,19 +131,12 @@ export function AdminDashboardHome() {
       {/* Platform Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { icon: Users, label: 'إجمالي المستخدمين', value: stats ? String(stats.totalUsers) : dash, change: stats ? `${stats.totalTrainees} متدرب` : dash, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' },
-          { icon: UserCheck, label: 'الاشتراكات النشطة', value: stats ? String(stats.subscriptions?.active ?? 0) : dash, change: stats ? `${stats.subscriptions?.pending ?? 0} قيد الانتظار` : dash, color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-500/10' },
-          { icon: DollarSign, label: 'إجمالي الإيرادات المؤكدة', value: stats ? (stats.revenue?.total ?? 0).toLocaleString('ar-EG-u-nu-latn') : dash, suffix: ' ج.م', change: stats ? `${stats.revenue?.confirmedPayments ?? 0} عملية مؤكدة` : dash, color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-500/10' },
-          { icon: Globe, label: 'المدربين', value: stats ? String(stats.totalCoaches) : dash, change: stats ? `${stats.totalPackages} باقة مفعّلة` : dash, color: 'text-purple-500', bg: 'bg-purple-50 dark:bg-purple-500/10' },
+          { icon: Users, label: 'إجمالي المستخدمين', value: stats ? String(stats.totalUsers) : dash, change: stats ? `${stats.totalTrainees} متدرب` : dash, tone: 'blue' as StatTone },
+          { icon: UserCheck, label: 'الاشتراكات النشطة', value: stats ? String(stats.subscriptions?.active ?? 0) : dash, change: stats ? `${stats.subscriptions?.pending ?? 0} قيد الانتظار` : dash, tone: 'green' as StatTone },
+          { icon: DollarSign, label: 'إجمالي الإيرادات المؤكدة', value: stats ? (stats.revenue?.total ?? 0).toLocaleString('ar-EG-u-nu-latn') : dash, suffix: ' ج.م', change: stats ? `${stats.revenue?.confirmedPayments ?? 0} عملية مؤكدة` : dash, tone: 'orange' as StatTone },
+          { icon: Globe, label: 'المدربين', value: stats ? String(stats.totalCoaches) : dash, change: stats ? `${stats.totalPackages} باقة مفعّلة` : dash, tone: 'purple' as StatTone },
         ].map((stat, i) => (
-          <div key={i} className={cn('rounded-2xl p-5 border border-border', stat.bg)}>
-            <stat.icon className={cn('w-5 h-5 mb-3', stat.color)} />
-            <div className="text-2xl font-black text-foreground">
-              {stat.value}{stat.suffix}
-            </div>
-            <div className="text-xs text-muted-foreground mt-0.5">{stat.label}</div>
-            <div className={cn('text-xs font-semibold mt-2', stat.color)}>{stat.change}</div>
-          </div>
+          <StatCard key={i} icon={stat.icon} label={stat.label} value={stat.value} suffix={stat.suffix} context={stat.change} tone={stat.tone} />
         ))}
       </div>
 
@@ -259,7 +243,7 @@ export function AdminDashboardHome() {
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-foreground text-sm">{coach.name}</div>
                     <div className="text-xs text-muted-foreground">
-                      {coach.traineesCount} عميل{coach.rating != null ? ` • ⭐ ${coach.rating}` : ''}
+                      {coach.traineesCount} عميل{coach.rating != null ? ` • تقييم ${coach.rating}` : ''}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
@@ -328,17 +312,14 @@ export function AdminDashboardHome() {
       {/* Quick Admin Actions */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { href: '/admin/dashboard/clients', icon: Users, label: 'إدارة العملاء', color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' },
-          { href: '/admin/dashboard/coaches', icon: UserCheck, label: 'إدارة المدربين', color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-500/10' },
-          { href: '/admin/dashboard/packages', icon: Package, label: 'إدارة الباقات', color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-500/10' },
-          { href: '/admin/dashboard/payments', icon: DollarSign, label: 'المدفوعات', color: 'text-purple-500', bg: 'bg-purple-50 dark:bg-purple-500/10' },
+          { href: '/admin/dashboard/clients', icon: Users, label: 'إدارة العملاء', tone: 'blue' as StatTone },
+          { href: '/admin/dashboard/coaches', icon: UserCheck, label: 'إدارة المدربين', tone: 'green' as StatTone },
+          { href: '/admin/dashboard/packages', icon: Package, label: 'إدارة الباقات', tone: 'orange' as StatTone },
+          { href: '/admin/dashboard/payments', icon: DollarSign, label: 'المدفوعات', tone: 'purple' as StatTone },
         ].map((action, i) => (
           <Link key={i} href={action.href}>
-            <div className={cn(
-              'rounded-2xl p-4 border border-border text-center hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 cursor-pointer',
-              action.bg
-            )}>
-              <action.icon className={cn('w-6 h-6 mx-auto mb-2', action.color)} />
+            <div className="rounded-2xl border border-border bg-card p-4 text-center shadow-sm transition-[box-shadow,transform] duration-200 ease-out-strong hover:-translate-y-0.5 hover:shadow-md">
+              <span className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><action.icon className="h-5 w-5" /></span>
               <p className="text-xs font-semibold text-foreground">{action.label}</p>
             </div>
           </Link>

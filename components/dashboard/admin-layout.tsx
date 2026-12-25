@@ -107,7 +107,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-secondary/30 flex">
+    <div className="flex min-h-screen bg-background">
       <aside
         className={cn(
           'hidden lg:flex flex-col bg-card border-l border-border transition-all duration-300 fixed right-0 top-0 bottom-0 z-30',
@@ -291,7 +291,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

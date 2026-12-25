@@ -195,7 +195,7 @@ export default function AdminPaymentsPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+            <h1 className="flex items-center gap-2.5 text-2xl font-black tracking-tight text-foreground sm:text-[28px]">
               <CreditCard className="w-6 h-6 text-orange-500" />
               إدارة المدفوعات
             </h1>
@@ -211,20 +211,20 @@ export default function AdminPaymentsPage() {
 
         {/* Stats — revenue from confirmed payments only */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">إجمالي الإيرادات (المؤكدة فقط)</p>
             <p className="text-2xl font-black text-green-600 dark:text-green-400">{totalRevenue.toLocaleString('ar-EG-u-nu-latn')} {mainCurrency}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">المعاملات المؤكدة</p>
             <p className="text-2xl font-black text-foreground">{loading ? '—' : (confirmedCount)}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">قيد الانتظار</p>
             <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{loading ? '—' : (pendingPayments.length)}</p>
             <p className="text-xs text-muted-foreground mt-1">بمبلغ {pendingAmount.toLocaleString('ar-EG-u-nu-latn')} {mainCurrency}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">فشلت</p>
             <p className="text-2xl font-black text-red-600 dark:text-red-400">{loading ? '—' : (failedCount)}</p>
           </div>

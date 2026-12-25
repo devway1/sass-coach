@@ -204,7 +204,7 @@ export default function SettingsPage() {
             at the top while the long forms scroll underneath. */}
         <div className="sticky top-16 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-4 pb-3 bg-secondary/30 backdrop-blur-sm">
           <div>
-            <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+            <h1 className="flex items-center gap-2.5 text-2xl font-black tracking-tight text-foreground sm:text-[28px]">
               <Settings className="w-6 h-6 text-orange-500" />
               الإعدادات
             </h1>

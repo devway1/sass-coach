@@ -124,7 +124,7 @@ export function ExerciseLibraryManager() {
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+            <h1 className="flex items-center gap-2.5 text-2xl font-black tracking-tight text-foreground sm:text-[28px]">
               <BookOpen className="w-6 h-6 text-orange-500" />
               مكتبة التمارين المرجعية
             </h1>

@@ -377,7 +377,7 @@ export default function CoachTrainingProgramsPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+            <h1 className="flex items-center gap-2.5 text-2xl font-black tracking-tight text-foreground sm:text-[28px]">
               <Dumbbell className="w-6 h-6 text-orange-500" />
               البرامج التدريبية
             </h1>
@@ -391,19 +391,19 @@ export default function CoachTrainingProgramsPage() {
 
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">إجمالي البرامج</p>
             <p className="text-2xl font-black text-foreground">{loading ? '—' : (programs.length)}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">برامج نشطة</p>
             <p className="text-2xl font-black text-green-600 dark:text-green-400">{loading ? '—' : (programs.filter(p => p.status === 'ACTIVE').length)}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">عملاء لديهم برامج</p>
             <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{loading ? '—' : (new Set(programs.map((p) => p.traineeId).filter(Boolean)).size)}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">إجمالي التمارين</p>
             <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{loading ? '—' : (programs.reduce((sum, p) => sum + p.exercises, 0))}</p>
           </div>

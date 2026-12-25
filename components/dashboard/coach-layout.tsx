@@ -139,7 +139,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
   }
 
   return (
-    <div className="min-h-screen bg-secondary/30 flex">
+    <div className="flex min-h-screen bg-background">
       {/* Sidebar */}
       <aside
         className={cn(
@@ -311,7 +311,7 @@ export function CoachLayout({ children }: CoachLayoutProps) {
             </div>
           </div>
         </header>
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

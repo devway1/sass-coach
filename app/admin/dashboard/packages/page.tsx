@@ -334,7 +334,7 @@ export default function AdminPackagesPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+            <h1 className="flex items-center gap-2.5 text-2xl font-black tracking-tight text-foreground sm:text-[28px]">
               <Box className="w-6 h-6 text-orange-500" />
               إدارة الباقات
             </h1>
@@ -444,17 +444,17 @@ export default function AdminPackagesPage() {
 
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">إجمالي الباقات</p>
             <p className="text-2xl font-black text-foreground">{loading ? '—' : (packages.length)}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">الباقات المفعّلة</p>
             <p className="text-2xl font-black text-green-600 dark:text-green-400">
               {packages.filter((p) => p.isActive).length}
             </p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">متوسط السعر</p>
             <p className="text-2xl font-black text-orange-600 dark:text-orange-400">
               {packages.length > 0

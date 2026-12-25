@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, getMyTrainees, getTraineeCheckIns, type CoachTrainee } from '@/lib/api';
 import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
+import { PageHeader, StatCard, type StatTone } from '@/components/dashboard/ui-bits';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn, formatMonthLabel } from '@/lib/utils';
@@ -229,10 +230,10 @@ export function CoachDashboardHome() {
     ? Math.round(revenueTotal / monthlySeries.length)
     : 0;
   const statCards = [
-    { icon: Users, label: 'إجمالي العملاء', value: analytics ? String(analytics.traineesCount) : '—', change: 'مرتبطون بحسابك', color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-500/10' },
-    { icon: Flame, label: 'العملاء النشطون', value: loading ? '—' : String(activeClients), change: 'حسابات مفعّلة', color: 'text-green-500', bg: 'bg-green-50 dark:bg-green-500/10' },
-    { icon: TrendingUp, label: 'الخطط (تدريب + غذاء)', value: analytics ? String(analytics.workoutPlans + analytics.nutritionPlans) : '—', change: analytics ? `${analytics.workoutPlans} تدريبية · ${analytics.nutritionPlans} غذائية` : '', color: 'text-orange-500', bg: 'bg-orange-50 dark:bg-orange-500/10' },
-    { icon: CheckCircle2, label: 'المتابعات المسجلة', value: analytics ? String(analytics.checkInsCount) : '—', change: 'من عملائك', color: 'text-red-500', bg: 'bg-red-50 dark:bg-red-500/10' },
+    { icon: Users, label: 'إجمالي العملاء', value: analytics ? String(analytics.traineesCount) : '—', change: 'مرتبطون بحسابك', tone: 'blue' as StatTone },
+    { icon: Flame, label: 'العملاء النشطون', value: loading ? '—' : String(activeClients), change: 'حسابات مفعّلة', tone: 'green' as StatTone },
+    { icon: TrendingUp, label: 'الخطط (تدريب + غذاء)', value: analytics ? String(analytics.workoutPlans + analytics.nutritionPlans) : '—', change: analytics ? `${analytics.workoutPlans} تدريبية · ${analytics.nutritionPlans} غذائية` : '', tone: 'orange' as StatTone },
+    { icon: CheckCircle2, label: 'المتابعات المسجلة', value: analytics ? String(analytics.checkInsCount) : '—', change: 'من عملائك', tone: 'red' as StatTone },
   ];
 
   if (loading && !analytics) return <DashboardPageSkeleton variant="home" />;
@@ -242,12 +243,7 @@ export function CoachDashboardHome() {
       {/* Header — no «إضافة عميل» button: coaches cannot create accounts
           (admin-only); the old button linked to /coach/clients/new, a route
           that never existed (404). */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-foreground">لوحة المدرب</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">{todayLabel}</p>
-        </div>
-      </div>
+      <PageHeader title="لوحة المدرب" description={todayLabel} />
 
       {error && (
         <div className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-red-200 bg-red-50 dark:border-red-500/20 dark:bg-red-500/10">
@@ -264,12 +260,7 @@ export function CoachDashboardHome() {
       {/* Key Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {statCards.map((stat, i) => (
-          <div key={i} className={cn('rounded-2xl p-5 border border-border', stat.bg)}>
-            <stat.icon className={cn('w-5 h-5 mb-3', stat.color)} />
-            <div className="text-2xl font-black text-foreground">{stat.value}</div>
-            <div className="text-xs text-muted-foreground mt-0.5">{stat.label}</div>
-            {stat.change && <div className={cn('text-xs font-medium mt-2', stat.color)}>{stat.change}</div>}
-          </div>
+          <StatCard key={i} icon={stat.icon} label={stat.label} value={stat.value} context={stat.change || undefined} tone={stat.tone} />
         ))}
       </div>
 

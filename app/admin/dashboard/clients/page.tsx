@@ -336,7 +336,7 @@ export default function AdminClientsPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+            <h1 className="flex items-center gap-2.5 text-2xl font-black tracking-tight text-foreground sm:text-[28px]">
               <Users className="w-6 h-6 text-orange-500" />
               إدارة العملاء
             </h1>
@@ -387,23 +387,23 @@ export default function AdminClientsPage() {
 
         {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">إجمالي العملاء</p>
             <p className="text-2xl font-black text-foreground">{loading ? '—' : (clients.length)}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">العملاء النشطون</p>
             <p className="text-2xl font-black text-green-600 dark:text-green-400">{loading ? '—' : (clients.filter(c => c.status === 'active').length)}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">العملاء غير النشطين</p>
             <p className="text-2xl font-black text-orange-600 dark:text-orange-400">{loading ? '—' : (clients.filter(c => c.status === 'inactive').length)}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">انضموا هذا الشهر</p>
             <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{loading ? '—' : (joinedThisMonth)}</p>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4">
+          <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm">
             <p className="text-muted-foreground text-xs mb-1">غير مُسند</p>
             {/* Same predicate as the coach column: «غير مُسند» ⇔ no coachId. */}
             <p className="text-2xl font-black text-purple-600 dark:text-purple-400">{loading ? '—' : (clients.filter(c => !c.coachId).length)}</p>

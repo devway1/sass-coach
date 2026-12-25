@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, tokenStore } from '@/lib/api';
 import { useAuthStore } from '@/store';
 import { DashboardPageSkeleton } from '@/components/dashboard/skeletons';
+import { StatCard, type StatTone } from '@/components/dashboard/ui-bits';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -268,7 +269,7 @@ export function ClientDashboardHome() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-foreground">
-            مرحباً{firstName ? `، ${firstName}` : ''}! 👋
+            مرحباً{firstName ? `، ${firstName}` : ''}
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">
             {programWeek ? `الأسبوع ${programWeek} من برنامجك — واصل التقدم!` : 'لوحة متابعة تقدمك وخططك اليومية'}
@@ -344,8 +345,7 @@ export function ClientDashboardHome() {
                 : checkInsCount === 1
                 ? 'أول متابعة مسجلة'
                 : 'لا توجد متابعات بعد',
-            bg: 'bg-blue-50 dark:bg-blue-500/10',
-            iconColor: 'text-blue-500',
+            tone: 'blue' as StatTone,
           },
           {
             icon: Target,
@@ -355,38 +355,26 @@ export function ClientDashboardHome() {
               targetWeight != null && currentWeight != null
                 ? currentWeight - targetWeight > 0
                   ? `${(currentWeight - targetWeight).toFixed(1)} كجم متبقي`
-                  : 'وصلت إلى وزنك المستهدف 🎉'
+                  : 'وصلت إلى وزنك المستهدف'
                 : 'لم يُحدد هدف بعد',
-            bg: 'bg-orange-50 dark:bg-orange-500/10',
-            iconColor: 'text-orange-500',
+            tone: 'orange' as StatTone,
           },
           {
             icon: CalendarCheck,
             label: 'المتابعات المسجلة',
             value: progress ? `${checkInsCount}` : '—',
             change: lastCheckInDate ? `آخر متابعة ${lastCheckInDate}` : 'لا توجد متابعات بعد',
-            bg: 'bg-purple-50 dark:bg-purple-500/10',
-            iconColor: 'text-purple-500',
+            tone: 'purple' as StatTone,
           },
           {
             icon: Award,
             label: 'نقاط الإنجازات',
             value: `${totalPoints}`,
             change: `${earned.length} إنجاز محقق`,
-            bg: 'bg-green-50 dark:bg-green-500/10',
-            iconColor: 'text-green-500',
+            tone: 'green' as StatTone,
           },
         ].map((stat, i) => (
-          <div key={i} className={cn('rounded-2xl p-5 border border-border', stat.bg)}>
-            <div className="flex items-start justify-between mb-3">
-              <stat.icon className={cn('w-5 h-5', stat.iconColor)} />
-              <span className="text-xs font-medium px-2 py-0.5 rounded-lg bg-secondary text-muted-foreground">
-                {stat.change}
-              </span>
-            </div>
-            <div className="text-2xl font-black text-foreground">{stat.value}</div>
-            <div className="text-xs text-muted-foreground mt-1">{stat.label}</div>
-          </div>
+          <StatCard key={i} icon={stat.icon} label={stat.label} value={stat.value} context={stat.change} tone={stat.tone} />
         ))}
       </div>
 
