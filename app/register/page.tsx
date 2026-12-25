@@ -286,13 +286,13 @@ export default function RegisterPage() {
           ) : (
           <>
           {/* Step Indicators */}
-          <div className="flex items-center justify-center gap-2 mb-8 overflow-x-auto pb-2">
+          <div className="mb-8 flex items-center justify-center gap-1 px-1 pb-2 sm:gap-2">
             {steps.map((step) => (
               <div key={step.id} className="flex items-center">
                 <button
                   onClick={() => step.id < currentStep && setCurrentStep(step.id)}
                   className={cn(
-                    'flex items-center justify-center w-9 h-9 rounded-full text-sm font-bold transition-all duration-200 shrink-0',
+                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-all duration-200 sm:h-9 sm:w-9',
                     step.id === currentStep
                       ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/30 scale-110'
                       : step.id < currentStep
@@ -309,7 +309,7 @@ export default function RegisterPage() {
                 {step.id < steps.length && (
                   <div
                     className={cn(
-                      'h-0.5 w-6 sm:w-10 mx-1 rounded transition-all duration-300',
+                      'mx-0.5 h-0.5 w-3 rounded transition-all duration-300 sm:mx-1 sm:w-10',
                       step.id < currentStep ? 'bg-green-500' : 'bg-border'
                     )}
                   />

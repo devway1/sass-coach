@@ -110,10 +110,10 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <div className="flex min-h-screen bg-[radial-gradient(ellipse_70%_50%_at_80%_-10%,hsl(17_96%_46%/0.14),transparent_60%)] bg-background">
       {/* Left Side - Form */}
       <div className="flex-1 flex flex-col justify-center px-6 py-12 lg:px-16 xl:px-20">
-        <div className="max-w-md w-full mx-auto">
+        <div className="mx-auto w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-lg sm:p-8 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
           {/* Header */}
           <div className="flex items-center justify-between mb-10">
             <Link href="/" className="flex items-center gap-2.5 group">

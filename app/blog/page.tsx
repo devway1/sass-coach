@@ -195,7 +195,7 @@ export default function BlogPage() {
                     <img loading="lazy" decoding="async"
                       src={featured.image}
                       alt={featured.title}
-                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" onError={(e) => { e.currentTarget.style.display = 'none'; }}
                     />
                   ) : null}
                 </div>
@@ -236,7 +236,7 @@ export default function BlogPage() {
                       <img loading="lazy" decoding="async"
                         src={post.image}
                         alt={post.title}
-                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" onError={(e) => { e.currentTarget.style.display = 'none'; }}
                       />
                     ) : null}
                   </div>
