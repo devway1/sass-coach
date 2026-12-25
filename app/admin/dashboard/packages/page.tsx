@@ -598,7 +598,16 @@ export default function AdminPackagesPage() {
                     <td className="px-6 py-3 text-muted-foreground">{c.usedCount}{c.maxUses != null ? ` / ${c.maxUses}` : ''}</td>
                     <td className="px-6 py-3 text-muted-foreground">{c.expiresAt ? String(c.expiresAt).slice(0, 10) : 'بدون انتهاء'}</td>
                     <td className="px-6 py-3">
-                      <Badge className={c.isActive ? 'bg-green-500/20 text-green-700 dark:text-green-400' : 'bg-orange-500/20 text-orange-700 dark:text-orange-400'}>{c.isActive ? 'مفعل' : 'معطل'}</Badge>
+                      {(() => {
+                        // Mirror backend validate(): inactive, expired, or exhausted
+                        // coupons are rejected for clients — the badge must say so.
+                        const expired = !!c.expiresAt && new Date(c.expiresAt) < new Date();
+                        const exhausted = c.maxUses != null && c.usedCount >= c.maxUses;
+                        if (!c.isActive) return <Badge className="bg-orange-500/20 text-orange-700 dark:text-orange-400">معطل</Badge>;
+                        if (expired) return <Badge className="bg-red-500/20 text-red-700 dark:text-red-400">منتهي</Badge>;
+                        if (exhausted) return <Badge className="bg-red-500/20 text-red-700 dark:text-red-400">مستنفد</Badge>;
+                        return <Badge className="bg-green-500/20 text-green-700 dark:text-green-400">مفعل</Badge>;
+                      })()}
                     </td>
                     <td className="px-6 py-3 text-center">
                       <div className="flex items-center justify-center gap-1">
