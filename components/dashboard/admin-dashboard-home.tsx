@@ -16,7 +16,7 @@ import {
   Package,
   ShieldCheck,
   Activity,
-  Globe,
+  Dumbbell,
 } from 'lucide-react';
 import {
   LineChart,
@@ -133,8 +133,8 @@ export function AdminDashboardHome() {
         {[
           { icon: Users, label: 'إجمالي المستخدمين', value: stats ? String(stats.totalUsers) : dash, change: stats ? `${stats.totalTrainees} متدرب` : dash, tone: 'blue' as StatTone },
           { icon: UserCheck, label: 'الاشتراكات النشطة', value: stats ? String(stats.subscriptions?.active ?? 0) : dash, change: stats ? `${stats.subscriptions?.pending ?? 0} قيد الانتظار` : dash, tone: 'green' as StatTone },
-          { icon: DollarSign, label: 'إجمالي الإيرادات المؤكدة', value: stats ? (stats.revenue?.total ?? 0).toLocaleString('ar-EG-u-nu-latn') : dash, suffix: ' ج.م', change: stats ? `${stats.revenue?.confirmedPayments ?? 0} عملية مؤكدة` : dash, tone: 'orange' as StatTone },
-          { icon: Globe, label: 'المدربين', value: stats ? String(stats.totalCoaches) : dash, change: stats ? `${stats.totalPackages} باقة مفعّلة` : dash, tone: 'purple' as StatTone },
+          { icon: DollarSign, label: 'الإيرادات المؤكدة', value: stats ? (stats.revenue?.total ?? 0).toLocaleString('ar-EG-u-nu-latn') : dash, suffix: ' ج.م', change: stats ? `${stats.revenue?.confirmedPayments ?? 0} عملية مؤكدة` : dash, tone: 'orange' as StatTone },
+          { icon: Dumbbell, label: 'المدربين', value: stats ? String(stats.totalCoaches) : dash, change: stats ? 'مدرب معتمد على المنصة' : dash, tone: 'purple' as StatTone },
         ].map((stat, i) => (
           <StatCard key={i} icon={stat.icon} label={stat.label} value={stat.value} suffix={stat.suffix} context={stat.change} tone={stat.tone} />
         ))}
