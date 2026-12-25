@@ -542,7 +542,7 @@ function SubscriptionPageInner() {
                           {pay && Number(pay.discountAmount) > 0 && (
                             <span className="text-green-500 font-semibold">
                               {' '}(بعد خصم {fmtMoney(pay.discountAmount)} {currencyLabel(pay.currency)}
-                              {pay.coupon?.code ? ` بكود ${pay.coupon.code}` : ''})
+                              {pay.coupon?.code ? <> بكود <bdi>{pay.coupon.code}</bdi></> : ''})
                             </span>
                           )}
                         </p>
@@ -646,7 +646,7 @@ function SubscriptionPageInner() {
                         {Number(pay.discountAmount) > 0 ? (
                           <div className="flex flex-wrap items-center gap-3 text-sm">
                             <span className="font-bold text-green-500">
-                              الكود {pay.coupon?.code || ''} مطبق — خصم {fmtMoney(pay.discountAmount)} {currencyLabel(pay.currency)}
+                              الكود <bdi>{pay.coupon?.code || ''}</bdi> مطبق — خصم {fmtMoney(pay.discountAmount)} {currencyLabel(pay.currency)}
                             </span>
                             <Button size="sm" variant="outline" className="rounded-lg" disabled={couponBusy} onClick={clearPendingCoupon}>
                               إزالة الكود
@@ -676,7 +676,7 @@ function SubscriptionPageInner() {
                               سعر الباقة: <span className="line-through">{fmtMoney(pendingSub.package.price)} {currencyLabel(pay.currency)}</span>
                             </p>
                             <p className="text-green-500 font-semibold">
-                              خصم الكود{pay.coupon?.code ? ` ${pay.coupon.code}` : ''}: −{fmtMoney(pay.discountAmount)} {currencyLabel(pay.currency)}
+                              خصم الكود{pay.coupon?.code ? <> <bdi>{pay.coupon.code}</bdi></> : ''}: −{fmtMoney(pay.discountAmount)} {currencyLabel(pay.currency)}
                             </p>
                           </>
                         )}
@@ -857,7 +857,7 @@ function SubscriptionPageInner() {
                       {wizCoupon ? (
                         <div className="flex flex-wrap items-center gap-3 text-sm">
                           <span className="font-bold text-green-500">
-                            الكود {wizCoupon.code} مطبق — خصم {fmtMoney(wizCoupon.discount)} {currencyLabel(selectedPkgObj?.currency)}
+                            الكود <bdi>{wizCoupon.code}</bdi> مطبق — خصم {fmtMoney(wizCoupon.discount)} {currencyLabel(selectedPkgObj?.currency)}
                             {selectedPkgObj ? `، والمبلغ بعد الخصم ${fmtMoney(wizCoupon.total)} ${currencyLabel(selectedPkgObj.currency)} بدل ${fmtMoney(selectedPkgObj.price)}` : ''}
                           </span>
                           <Button size="sm" variant="outline" className="rounded-lg" onClick={() => { setWizCoupon(null); setWizCouponInput(''); }}>
