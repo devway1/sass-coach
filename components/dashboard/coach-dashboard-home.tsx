@@ -317,7 +317,7 @@ export function CoachDashboardHome() {
                       <LabelList
                         dataKey="revenue"
                         position="top"
-                        formatter={(v: any) => (Number(v) > 0 ? Number(v).toLocaleString('en-US') : '')}
+                        formatter={(v: any) => (Number(v) > 0 ? Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '')}
                         style={{ fontSize: 11, fontWeight: 700, fill: 'hsl(var(--muted-foreground))' }}
                       />
                     </Bar>
