@@ -34,6 +34,9 @@ type PaymentRow = {
   proofImageUrl: string;
   rejectionReason: string;
   amount: number;
+  discountAmount: number;
+  couponCode: string;
+  packagePrice: number | null;
   currency: string;
   status: PaymentStatus;
   method: string;
@@ -84,6 +87,9 @@ export default function AdminPaymentsPage() {
             proofImageUrl: p.proofImageUrl || '',
             rejectionReason: p.rejectionReason || '',
             amount: Number(p.amount) || 0,
+            discountAmount: Number(p.discountAmount) || 0,
+            couponCode: p.coupon?.code || '',
+            packagePrice: p.subscription?.package?.price != null ? Number(p.subscription.package.price) : null,
             currency: currencyLabel(p.currency),
             status: normalizeStatus(p.status),
             method: getPaymentMethodLabel(p.method || ''),
@@ -165,9 +171,9 @@ export default function AdminPaymentsPage() {
       return;
     }
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const header = ['المعرف', 'العميل', 'البريد الإلكتروني', 'الباقة', 'المدرب المختار', 'المبلغ', 'العملة', 'الحالة', 'طريقة الدفع', 'التاريخ', 'سبب الرفض'];
+    const header = ['المعرف', 'العميل', 'البريد الإلكتروني', 'الباقة', 'المدرب المختار', 'المبلغ', 'العملة', 'كود الخصم', 'قيمة الخصم', 'الحالة', 'طريقة الدفع', 'التاريخ', 'سبب الرفض'];
     const lines = filteredPayments.map((p) => [
-      p.id, p.client, p.email, p.package, p.coach, p.amount, p.currency,
+      p.id, p.client, p.email, p.package, p.coach, p.amount, p.currency, p.couponCode || '', p.discountAmount || '',
       STATUS_META[p.status]?.label || p.status, getPaymentMethodLabel(p.method), p.date, p.rejectionReason || '',
     ].map(esc).join(','));
     const blob = new Blob(['\ufeff' + [header.map(esc).join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
@@ -283,7 +289,15 @@ export default function AdminPaymentsPage() {
                     <td className="px-6 py-4 font-medium text-foreground">{payment.client}</td>
                     <td className="px-6 py-4 text-muted-foreground">{payment.package}</td>
                     <td className="px-6 py-4 text-muted-foreground">{payment.coach}</td>
-                    <td className="px-6 py-4 font-bold text-foreground">{payment.amount} {payment.currency}</td>
+                    <td className="px-6 py-4 font-bold text-foreground">
+                      {payment.amount} {payment.currency}
+                      {payment.discountAmount > 0 && (
+                        <span className="block text-[11px] font-semibold text-green-600 dark:text-green-400 mt-0.5">
+                          كوبون {payment.couponCode} — خصم {payment.discountAmount} {payment.currency}
+                          {payment.packagePrice != null ? ` من سعر الباقة ${payment.packagePrice} ${payment.currency}` : ''}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-muted-foreground text-sm">{payment.method}</td>
                     <td className="px-6 py-4">
                       {payment.proofImageUrl ? (
@@ -344,7 +358,10 @@ export default function AdminPaymentsPage() {
             <AlertDialogTitle>تأكيد الدفع</AlertDialogTitle>
             <AlertDialogDescription>
               هل أنت متأكد من تأكيد دفع {confirmTarget?.client || ''} بمبلغ {confirmTarget?.amount} {confirmTarget?.currency}؟
-              سيتم تفعيل اشتراك العميل فور التأكيد ولا يمكن التراجع عن هذا الإجراء.
+              {confirmTarget && confirmTarget.discountAmount > 0
+                ? ` المبلغ أقل من سعر الباقة لأن العميل طبّق كود الخصم ${confirmTarget.couponCode} بخصم ${confirmTarget.discountAmount} ${confirmTarget.currency}.`
+                : ''}
+              {' '}سيتم تفعيل اشتراك العميل فور التأكيد ولا يمكن التراجع عن هذا الإجراء.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

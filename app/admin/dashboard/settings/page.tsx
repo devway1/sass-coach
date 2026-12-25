@@ -47,7 +47,7 @@ export default function AdminSettingsPage() {
     socialLinkedin: '',
   });
   // Owner payment numbers (spec item 14) — shown to trainees at checkout.
-  const [payNumbers, setPayNumbers] = useState({ vodafone: '', instapay: '' });
+  const [payNumbers, setPayNumbers] = useState({ vodafone: '', instapay: '', accountName: '' });
   const [savingPay, setSavingPay] = useState(false);
 
   // Users tab — every switch persists IMMEDIATELY to PlatformSettings and is
@@ -116,6 +116,7 @@ export default function AdminSettingsPage() {
           setPayNumbers({
             vodafone: str(obj.payment_vodafone_number),
             instapay: str(obj.payment_instapay_number),
+            accountName: str(obj.payment_account_name),
           });
           const bool = (v: any, dflt: boolean) => (v === undefined || v === null ? dflt : v === true || v === 'true');
           setUserSettings({
@@ -159,6 +160,7 @@ export default function AdminSettingsPage() {
       await api.put('/settings', {
         payment_vodafone_number: payNumbers.vodafone.trim(),
         payment_instapay_number: payNumbers.instapay.trim(),
+        payment_account_name: payNumbers.accountName.trim(),
       });
       toast.success('تم حفظ أرقام الدفع — ستظهر للمتدربين عند الاشتراك');
     } catch (e) {
@@ -501,6 +503,17 @@ export default function AdminSettingsPage() {
                     className="rounded-lg"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">اسم صاحب الحساب</Label>
+                <Input
+                  placeholder="الاسم اللي هيظهر للمتدرب جنب رقم التحويل عشان يتأكد إنه بيحوّل للشخص الصح"
+                  value={payNumbers.accountName}
+                  onChange={(e) => setPayNumbers({ ...payNumbers, accountName: e.target.value })}
+                  className="rounded-lg"
+                />
+                <p className="text-xs text-muted-foreground">اختياري — اتركه فارغاً لو مش عايز الاسم يظهر للمتدربين.</p>
               </div>
 
               <Button
