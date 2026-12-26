@@ -33,6 +33,7 @@ const navLinks = [
       { href: '/blog', label: 'المدونة' },
     ],
   },
+  { href: '/coaches', label: 'المدربين' },
   { href: '/about', label: 'من نحن' },
   { href: '/pricing', label: 'الباقات' },
   { href: '/contact', label: 'تواصل معنا' },

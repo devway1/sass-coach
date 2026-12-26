@@ -45,6 +45,7 @@ const footerLinks = {
   platform: {
     title: 'المنصة',
     links: [
+      { href: '/coaches', label: 'المدربين' },
       { href: '/calculator', label: 'حاسبة السعرات' },
       { href: '/results', label: 'نتائج العملاء' },
       { href: '/blog', label: 'المدونة' },

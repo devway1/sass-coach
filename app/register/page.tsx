@@ -228,7 +228,14 @@ export default function RegisterPage() {
           ? 'تم إنشاء حسابك بنجاح! اشتراكك قيد التفعيل — بانتظار تأكيد الدفع من الإدارة'
           : 'تم إنشاء حسابك بنجاح! أهلاً بك في SASS-Coach'
       );
-      router.push('/dashboard');
+      // A coach chosen on the public coaches page (?coach=id) carries through
+      // signup into the subscription wizard, preselected there.
+      const coachParam = new URLSearchParams(window.location.search).get('coach');
+      router.push(
+        !packageId && coachParam
+          ? `/dashboard/subscription?coach=${encodeURIComponent(coachParam)}`
+          : '/dashboard',
+      );
     } catch (err) {
       if (err instanceof ApiError) {
         toast.error(err.message || 'حدث خطأ أثناء إنشاء الحساب');

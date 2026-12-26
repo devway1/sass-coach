@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { api } from '@/lib/api';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -69,14 +70,16 @@ export function AboutTeam() {
             key={coach.id}
             className="bg-card border border-border rounded-3xl p-6 text-center hover:shadow-xl transition-all duration-300"
           >
-            <div className="w-28 h-28 rounded-2xl overflow-hidden mx-auto mb-4 shadow-lg bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center">
+            <Link href={`/coaches/${coach.id}`} aria-label={`الملف الكامل للمدرب ${coach.fullName}`} className="block w-28 h-28 rounded-2xl overflow-hidden mx-auto mb-4 shadow-lg bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center transition-transform duration-300 hover:scale-[1.03]">
               {coach.avatarUrl ? (
                 <img src={coach.avatarUrl} alt={coach.fullName} className="w-full h-full object-cover" />
               ) : (
                 <span className="text-3xl font-black text-white">{initials}</span>
               )}
-            </div>
-            <h3 className="font-black text-foreground text-lg">{coach.fullName}</h3>
+            </Link>
+            <h3 className="font-black text-foreground text-lg">
+              <Link href={`/coaches/${coach.id}`} className="transition-colors hover:text-orange-500">{coach.fullName}</Link>
+            </h3>
             <p className="text-orange-500 font-semibold text-sm mt-0.5 mb-3">
               {role}
               {profile.experienceYears != null ? ` · خبرة ${profile.experienceYears} سنوات` : ''}
